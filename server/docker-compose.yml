@@ -5,7 +5,8 @@ services:
   app:
     container_name: express-mongo
     restart: always
-    build: ./
+    build:
+      context: ./
     ports:
       - "8080:8080"
     volumes:
@@ -19,3 +20,14 @@ services:
     image: mongo
     ports:
       - "27017:27017"
+
+  web:
+    container_name: web
+    restart: always
+    build:
+      context: ./client
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./src:/app/src/
+      - ./public:/app/public/
