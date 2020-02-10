@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - server/**
+    branches:
+      - master
 
 jobs:
   build:
@@ -11,23 +13,19 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout
+        uses: actions/checkout@v1
       - name: Set up Docker Buildx
         id: buildx
         uses: crazy-max/ghaction-docker-buildx@v1
         with:
           version: latest
+      - name: Docker login
+        run: echo ${{ secrets.DOCKER_PASSWORD }} | docker login -u ${{ secrets.DOCKER_USERNAME }} --password-stdin
       - name: Run Buildx
-        working-directory: ./server
+        working-directory: ./server/
         run: |
-          docker buildx build \
+          ls && docker buildx build \
             --platform linux/386,linux/amd64,linux/arm64 \
-            --output "type=image,push=false" \
-            --tag yooooomi/your_spotify_server .
-
-      - uses: actions/checkout@master
-      - name: Publish to Registry
-        uses: elgohr/Publish-Docker-Github-Action@master
-        with:
-          name: yooooomi/your_spotify_server
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+            --output "type=image" --push \
+            --tag yooooomi/your_spotify_server ./
