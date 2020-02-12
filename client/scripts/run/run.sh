@@ -1,7 +1,4 @@
+#!/bin/sh
 
-
-for script in scripts/run/*.sh
-do
-    echo "Executing script $script"
-    sh "$script"
-done
+source /app/scripts/run/variables.sh
+source /app/scripts/run/serve.sh

@@ -1,0 +1,42 @@
+version: "3"
+
+services:
+  app:
+    container_name: express-mongo
+    restart: always
+    build:
+      context: ./server
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./server/src/:/app/src/
+    links:
+      - mongo
+    depends_on:
+      - mongo
+    environment:
+      - API_ENDPOINT=http://localhost:8080 # This MUST be included as a valid URL in the spotify dashboard
+      - CLIENT_ENDPOINT=http://localhost:3000
+      - SPOTIFY_PUBLIC=1bda6c1687914623bab9fbee30595f52
+      - SPOTIFY_SECRET=REDACTED
+  mongo:
+    container_name: mongo
+    image: mongo
+    ports:
+      - "27017:27017"
+
+  web:
+    container_name: web
+    restart: always
+    build:
+      context: ./client
+      args:
+        - ENVIRONMENT=DEV
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./client/src:/app/src/
+      - ./client/public:/app/public/
+    environment:
+      - API_ENDPOINT=http://localhost:8080
+    entrypoint: "/app/scripts/run/run_dev.sh"

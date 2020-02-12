@@ -7,14 +7,12 @@ services:
     build: ./server
     ports:
       - "8080:8080"
-    volumes:
-      - ./src/:/app/src/
     links:
       - mongo
     depends_on:
       - mongo
     environment:
-      - MY_ENDPOINT=http://localhost:8080 # This MUST be included as a valid URL in the spotify dashboard
+      - API_ENDPOINT=http://localhost:8080 # This MUST be included as a valid URL in the spotify dashboard
       - CLIENT_ENDPOINT=http://localhost:3000
       - SPOTIFY_PUBLIC=1bda6c1687914623bab9fbee30595f52
       - SPOTIFY_SECRET=REDACTED
@@ -30,8 +28,5 @@ services:
     build: ./client
     ports:
       - "3000:3000"
-    volumes:
-      - ./src:/app/src/
-      - ./public:/app/public/
     environment:
       - API_ENDPOINT=http://localhost:8080
