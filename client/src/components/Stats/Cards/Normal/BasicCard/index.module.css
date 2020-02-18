@@ -1,0 +1,18 @@
+
+
+.root {
+    text-align: left;
+    padding: 20px;
+}
+
+.more {
+    color: green;
+}
+
+.less {
+    color: red;
+}
+
+.middle {
+    margin: 15px 0px !important;
+}
