@@ -9,13 +9,13 @@ COPY scripts/ scripts/
 COPY package.json /app/package.json
 COPY package-lock.json /app/package-lock.json
 
+ARG NODE_ENV
+ENV NODE_ENV ${NODE_ENV:-production}
+
 RUN npm install
 
 COPY src/ /app/src/
 COPY public/ /app/public/
-
-ARG ENVIRONMENT
-ENV ENVIRONMENT ${ENVIRONMENT:-PRODUCTION}
 
 RUN sh scripts/build/*.sh
 
