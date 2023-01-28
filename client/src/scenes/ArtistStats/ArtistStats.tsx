@@ -13,6 +13,7 @@ import s from './index.module.css';
 import DayRepartition from './DayRepartition';
 import Text from '../../components/Text';
 import ArtistRank from './ArtistRank/ArtistRank';
+import InlineTrack from '../../components/InlineTrack';
 
 interface ArtistStatsProps {
   artistId: string;
@@ -77,7 +78,7 @@ export default function ArtistStats({ artistId, stats }: ArtistStatsProps) {
                   />
                   <div className={s.mlstat}>
                     <Text element="strong">
-                      {stats.firstLast.last.track.name}
+                      <InlineTrack track={stats.firstLast.last.track} />
                     </Text>
                     <Text>
                       Last listened on{' '}
@@ -98,7 +99,7 @@ export default function ArtistStats({ artistId, stats }: ArtistStatsProps) {
                   />
                   <div className={s.mlstat}>
                     <Text element="strong">
-                      {stats.firstLast.first.track.name}
+                      <InlineTrack track={stats.firstLast.first.track} />
                     </Text>
                     <Text>
                       First listened on{' '}
@@ -168,7 +169,9 @@ export default function ArtistStats({ artistId, stats }: ArtistStatsProps) {
                     alt="album cover"
                   />
                   <div className={s.mlstat}>
-                    <Text element="strong">{ml.track.name}</Text>
+                    <Text element="strong">
+                      <InlineTrack track={ml.track} />
+                    </Text>
                     <Text>{ml.count} times</Text>
                   </div>
                 </div>
