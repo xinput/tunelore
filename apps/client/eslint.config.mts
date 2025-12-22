@@ -10,7 +10,16 @@ import unusedImports from "eslint-plugin-unused-imports";
 
 export default defineConfig([
   { files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"], plugins: { js }, extends: ["js/recommended"], languageOptions: { globals: globals.browser } },
-  tseslint.configs.recommended,
+  ...tseslint.configs.recommended.map(config => ({
+    ...config,
+    languageOptions: {
+      ...config.languageOptions,
+      parserOptions: {
+        ...config.languageOptions?.parserOptions,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  })),
   { files: ["**/*.json"], plugins: { json }, language: "json/json", extends: ["json/recommended"] },
   // { files: ["**/*.css"], plugins: { css }, language: "css/css", extends: ["css/recommended"] },
   pluginReact.configs.flat.recommended,
