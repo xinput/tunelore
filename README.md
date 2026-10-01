@@ -1,198 +1,66 @@
-![Build CI](https://github.com/Yooooomi/your_spotify/workflows/Nightly%20build%20CI/badge.svg)
-![Release CI](https://github.com/Yooooomi/your_spotify/workflows/Release%20CI/badge.svg)
-[![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://www.paypal.com/donate/?hosted_button_id=BLAPT49PK9A8G)
+# Tunelore
 
-<p align='center'>
-  <img width="100%" src="https://user-images.githubusercontent.com/17204739/154752226-c2215a51-e20e-4ade-ac63-42c5abb25240.png">
-</p>
+**Tunelore** is a self-hosted companion for your Spotify account. It keeps a full record of what you listen to, tells you when artists you care about release new music, and alerts you when they play near you.
 
-# Your Spotify
+> **Status:** planning. Tunelore does not run yet. This README describes the target feature set.
 
-**YourSpotify** is a self-hosted application that tracks what you listen and offers you a dashboard to explore statistics about it!
-It's composed of a web server which polls the Spotify API every now and then and a web application on which you can explore your statistics.
+## Why
 
-# Table of contents
+Two gaps led to Tunelore:
 
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-  - [Using docker](#using-docker-compose)
-  - [Installing locally](#installing-locally-not-recommended)
-  - [Environment](#environment)
-  - [Advanced CORS settings](#advanced-cors-settings)
-- [Creating the Spotify application](#creating-the-spotify-application)
-- [Importing past history](#importing-past-history)
-  - [Supported import methods](#supported-import-methods)
-    - [Privacy data](#privacy-data)
-    - [Full privacy data](#full-privacy-data-recommended)
-  - [Troubleshoot](#troubleshoot)
-- [FAQ](#faq)
-- [External guides](#external-guides)
-- [Contributing](#contributing)
-- [Sponsoring](#sponsoring)
+- **Spotify forgets your history.** The API only exposes the last 50 played tracks. Long-term statistics need a service that records every play.
+- **Spotify dropped the "new releases from artists you follow" feed.** Release radar playlists are hit and miss. Concert announcements are easy to miss.
 
-# Prerequisites
+[your_spotify](https://github.com/Yooooomi/your_spotify) solves the first gap. Spotinews, a small personal app, solves the second. Tunelore merges both behind one login. Each side also makes the other better: listening history shows which artists matter to you, and that drives which releases and concerts you hear about.
 
-1. You have to own a Spotify application ID that you can create through their [dashboard](https://developer.spotify.com/dashboard/applications).
-2. You need to provide the **Server** environment the **public** AND **secret** key of the application (cf. [Installation](#installation)).
-3. You need to provide an **authorized** redirect URI to the `docker-compose` file.
+## Features
 
-> A tutorial is available at the end of this readme.
+### Listening statistics (from your_spotify)
 
-# Installation
+- Records every play by polling Spotify's recently played endpoint.
+- Imports past history from a Spotify privacy data export, including the full extended history.
+- Dashboard with listening time, top songs, artists and albums, and listening by hour and day.
+- Detail pages for each artist, album and track.
+- Longest listening sessions.
+- Multi-user, with an "affinity" view that compares the taste of several users.
+- Read-only sharing of your stats through a public link.
+- Settings for timezone, date format, dark mode, play count versus duration, and an artist blacklist.
 
-## Using `docker-compose`
+### New releases (from Spotinews)
 
-Follow the [docker-compose-example.yml](https://github.com/Yooooomi/your_spotify/blob/master/docker-compose-example.yml) to host your application through docker.
+- Watches your followed artists and detects new albums, singles and EPs.
+- Shows a feed of new releases with a direct Spotify link.
+- Notifies you once per release through Web Push and/or [ntfy](https://ntfy.sh).
 
-```yml
-services:
-  server:
-    image: yooooomi/your_spotify_server
-    restart: always
-    ports:
-      - "8080:8080"
-    links:
-      - mongo
-    depends_on:
-      - mongo
-    environment:
-      API_ENDPOINT: http://localhost:8080 # This MUST be included as a valid URL in the spotify dashboard (see below)
-      CLIENT_ENDPOINT: http://localhost:3000
-      SPOTIFY_PUBLIC: __your_spotify_client_id__
-      SPOTIFY_SECRET: __your_spotify_secret__
+### Concerts (from Spotinews)
 
-  web:
-    image: yooooomi/your_spotify_client
-    restart: always
-    ports:
-      - "3000:3000"
-    environment:
-      API_ENDPOINT: http://localhost:8080
+- Finds upcoming shows for your artists near a location and radius you choose.
+- Uses Eventim as the primary source, with Ticketmaster and JamBase as optional fallbacks.
+- Removes duplicate events and groups shows that share a venue and date, for example festivals.
+- Notifies you about new shows. Calendar export (`.ics`) for each event.
 
-  mongo:
-    container_name: mongo
-    image: mongo:8
-    volumes:
-      - ./your_spotify_db:/data/db
+### Combined (new in Tunelore)
 
-```
+- **Listening-aware alerts:** release and concert alerts can include artists you listen to a lot, not only artists you follow.
+- **Priority by play count:** artists you play most rank first in the feeds and concert list.
+- **One account:** one Spotify login and one set of user settings for everything.
 
-## Installing locally (not recommended)
+## Architecture
 
-You can follow the instructions [here](https://github.com/Yooooomi/your_spotify/blob/master/LOCAL_INSTALL.md). Note that you will still have to do the steps below.
+Tunelore keeps the your_spotify layout, so upstream fixes stay easy to merge:
 
-## Environment
+| Container | Role |
+| --- | --- |
+| `server` | Node.js/Express API (TypeScript). Polls Spotify, imports history, syncs releases and concerts, sends notifications. |
+| `client` | React web app (MUI), installable as a PWA for push notifications. |
+| `mongo` | MongoDB for listening history, releases, events and settings. |
 
-| Key | Default value (if any) | Description |
-| :--- | :--- | :--- |
-| CLIENT_ENDPOINT       | REQUIRED | The endpoint of your web application |
-| API_ENDPOINT          | REQUIRED | The endpoint of your server |
-| SPOTIFY_PUBLIC        | REQUIRED | The public key of your Spotify application (cf [Creating the Spotify Application](#creating-the-spotify-application)) |
-| SPOTIFY_SECRET        | REQUIRED | The secret key of your Spotify application (cf [Creating the Spotify Application](#creating-the-spotify-application)) |
-| TIMEZONE              | Europe/Paris | The timezone of your stats, only affects read requests since data is saved with UTC time |
-| MONGO_ENDPOINT        | mongodb://mongo:27017/your_spotify | The endpoint of the Mongo database, where **mongo** is the name of your service in the compose file |
-| PROMETHEUS_USERNAME             | _not defined_ | Prometheus basic auth username (see [here](https://github.com/Yooooomi/your_spotify/tree/master/apps/server#prometheus)) |
-| PROMETHEUS_PASSWORD             | _not defined_ | Prometheus basic auth password |
-| LOG_LEVEL             | info | The log level, debug is useful if you encouter any bugs |
-| CORS                  | _not defined_ | List of comma-separated origin allowed (not required; defaults to CLIENT_ENDPOINT) |
-| COOKIE_VALIDITY_MS    | 1h | Validity time of the authentication cookie, following [this pattern](https://github.com/vercel/ms) |
-| MAX_IMPORT_CACHE_SIZE | Infinite | The maximum element in the cache when importing data from an outside source, more cache means less requests to Spotify, resulting in faster imports |
-| MONGO_NO_ADMIN_RIGHTS | false | Do not ask for admin right on the Mongo database |
-| PORT                  | 8080 | The port of the server, **do not** modify if you're using docker |
-| FRAME_ANCESTORS       | _not defined_ | Sites allowed to frame the website, comma separated list of URLs (`i-want-a-security-vulnerability-and-want-to-allow-all-frame-ancestors` to allow every website) |
+Images target `amd64` and `arm64`, for example a Raspberry Pi.
 
-## Advanced CORS settings
+Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope in addition to the scopes your_spotify uses.
 
-**Manually specifying CORS configuration is not required for typical deployments.**  
-99.9% of users do not need to worry about this, it is handled automatically.
+## Credits and license
 
-If your use case requires the backend to be used from multiple frontend origins, you can manually adjust the `CORS` variable.
-For example, a value of `origin1,origin2` will allow `origin1` and `origin2`.
+Tunelore is a fork of [your_spotify](https://github.com/Yooooomi/your_spotify) by Yooooomi and includes features from Spotinews. Like your_spotify, it is licensed under the [GNU GPL v3.0](LICENSE).
 
-# Creating the Spotify Application
-
-For **YourSpotify** to work you need to provide a Spotify application **public** AND **secret** to the server environment.
-To do so, you need to create a **Spotify application** [here](https://developer.spotify.com/dashboard/applications).
-
-1. Click on **Create app**.
-2. Fill out all the information.
-3. Set the redirect URI, corresponding to your **server** location on the internet (or your local network) adding the suffix **/oauth/spotify/callback** (**/api/oauth/spotify/callback** if using the [linuxserver](https://github.com/linuxserver/docker-your_spotify) image).
-- i.e: `http://localhost:8080/oauth/spotify/callback` or `http://home.mydomain.com/your_spotify_backend/oauth/spotify/callback`
-4. Check **Web API**
-5. Check **I understand and agree**
-6. Hit **Settings** at the top right corner
-7. Copy the **public** and the **secret** key into your `docker-compose` file under the name of `SPOTIFY_PUBLIC` and `SPOTIFY_SECRET`
-   respectively.
-8. Once you have created your application, Spotify wants you to register the users that will be able to access the application. (You don't need to do that for the account that created the application)
-   1. Click the **User Management** button
-   2. Enter the required information, a name and the email the user's Spotify account has been created with.
-   3. (Optional) You can **Request extension** if you do not want to register the users by hand.
-
-# Importing past history
-
-By default, **YourSpotify** will only retrieve data for the past 24 hours once registered. This is a technical limitation. However, you can import previous data by two ways.
-
-The import process uses cache to limit requests to the Spotify API. By default, the cache size is unlimited, but you can limit is with the `MAX_IMPORT_CACHE_SIZE` env variable in the **server**.
-
-## Supported import methods
-
-### Privacy data
-
-> Takes a maximum of 5 days.
-> Only gets you the last year of history.
-
-- Request your **privacy data** at Spotify to have access to your history for the past year [here](https://www.spotify.com/us/account/privacy/).
-- Head to the **Settings** page and choose the **Account data** method.
-- Input your files starting with `StreamingHistoryX.json`.
-- Start your import.
-
-### Full privacy data (recommended)
-
-> Takes a maximum of 30 days.
-> Gets you the whole history since the creation of your account.
-
-- Request your **Full privacy data** to have access to your history data since the creation of the account [here](https://www.spotify.com/us/account/privacy/).
-- Head to the **Settings** page and choose the **Extended streaming history** method.
-- Input your files starting with `Streaming_History_Audio_YYYY-YYYY_X.json`.
-- Start your import.
-
-## Troubleshoot
-
-An import can fail:
-- If the server reboots.
-- If a request fails 10 times in a row.
-
-A failed import can be retried in the **Settings** page. Be sure to clean your failed imports if you do not want to retry it as it will remove the files used for it.
-
-It is safer to import data at account creation. Though **YourSpotify** detects duplicates, some may still be inserted.
-
-# FAQ
-
-> How can I block new registrations?
-
-From an admin account, go to the **Settings** page and hit the **Disable new registrations** button.
-
-> Songs don't seem to synchronize anymore.
-
-This can happen if you revoked access on your Spotify account. To re-sync the songs, go to settings and hit the **Relog to Spotify** button.
-
-> The web application is telling me it cannot retrieve global preferences.
-
-This means that your web application can't connect to the backend. Check that your **API_ENDPOINT** env variable is reachable from the device you're using the platform from.
-
-> A specific user does not use the application in the same timezone as the server, how can I set a specific timezone for him?
-
-Any user can set his proper timezone in the settings, it will be used for any computed statistics. The timezone of the device will be used for everything else, such as song history.
-
-# External guides
-
-- [BreadNet](https://breadnet.co.uk/your-spotify-2022) installation tutorial
-
-# Contributing
-
-If you have any issue or any idea that could make the project better, feel free to open an [issue](https://github.com/Yooooomi/your_spotify/issues/new/choose). I'd love to hear about new ideas or bugs you are encountering.
-
-# Sponsoring
-
-I work on this project on my spare time and try to fix issues as soon as I can. If you feel generous and think this project and my investment are worth a few cents, you can consider sponsoring it with the button on the right, many thanks.
-
+Tunelore is not affiliated with or endorsed by Spotify.
