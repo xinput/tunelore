@@ -2,6 +2,7 @@ import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
 import App from "./App";
 import store from "./services/redux";
+import { registerServiceWorker } from "./tunelore/push";
 import "./index.css";
 
 const element = document.getElementById("root");
@@ -12,3 +13,5 @@ root.render(
     <App />
   </Provider>,
 );
+
+registerServiceWorker();
