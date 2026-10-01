@@ -1,0 +1,121 @@
+name: Release
+
+# Auto-releases every push to main that passes CI: bumps the patch version
+# in all three package.json files, tags it, creates a GitHub release, and
+# triggers the Docker image build/publish. Versions are never bumped by hand.
+
+on:
+  # Runs only after CI passed for a push to main, so a broken commit never
+  # gets tagged or shipped as an image.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # The bump commit below is pushed by this same workflow; GitHub does not
+    # re-trigger workflows from GITHUB_TOKEN-authored pushes, but this guard
+    # is kept as a safety net in case the push credential ever changes. It
+    # checks the author, not the message, so a version bumped by hand is
+    # still released (see the Bump version step).
+    if: |
+      github.repository == 'xinput/tunelore' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_commit.author.email != '41898282+github-actions[bot]@users.noreply.github.com'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          # Release exactly the commit CI tested. If main moved on meanwhile,
+          # the bump push below fails and the newer commit's run releases.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Bump version
+        id: bump
+        run: |
+          set -euo pipefail
+          current=$(node -p "require('./package.json').version")
+
+          # A version bumped by hand has no tag yet: release it as is
+          # instead of skipping it or bumping a second time.
+          if ! git rev-parse -q --verify "refs/tags/v${current}" >/dev/null; then
+            echo "version=${current}" >> "$GITHUB_OUTPUT"
+            echo "bumped=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          IFS='.' read -r major minor patch <<< "$current"
+          new="${major}.${minor}.$((patch + 1))"
+
+          # The version lives in the root package.json and is mirrored into
+          # the server (its /version route reads it) and the client.
+          for dir in . apps/server apps/client; do
+            (cd "$dir" && npm version "$new" --no-git-tag-version --allow-same-version >/dev/null)
+          done
+
+          echo "version=${new}" >> "$GITHUB_OUTPUT"
+          echo "bumped=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release notes
+        run: |
+          set -euo pipefail
+          # Only Tunelore's own v* tags count; upstream tags may exist locally.
+          prev_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
+          if [ -n "$prev_tag" ]; then
+            range="${prev_tag}..HEAD"
+          else
+            range="HEAD"
+          fi
+          git log "$range" --pretty=format:'- %s' --no-merges > release_notes.txt
+          if [ ! -s release_notes.txt ]; then
+            echo "- chore: version bump" > release_notes.txt
+          fi
+
+      - name: Configure git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Commit version bump
+        if: steps.bump.outputs.bumped == 'true'
+        run: |
+          set -euo pipefail
+          git add package.json apps/server/package.json apps/client/package.json
+          git commit -m "chore: bump version to ${{ steps.bump.outputs.version }}"
+          git push origin HEAD:main
+
+      - name: Tag release
+        run: |
+          set -euo pipefail
+          tag="v${{ steps.bump.outputs.version }}"
+          git tag -a "$tag" -F release_notes.txt
+          git push origin "$tag"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v${{ steps.bump.outputs.version }}"
+          gh release create "$tag" --title "$tag" --notes-file release_notes.txt
+
+      - name: Trigger Docker image build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A GITHUB_TOKEN-authored tag push does not trigger docker.yml's own
+          # `push: tags: v*` listener, so dispatch it explicitly at the tag.
+          gh workflow run docker.yml --ref "v${{ steps.bump.outputs.version }}"
