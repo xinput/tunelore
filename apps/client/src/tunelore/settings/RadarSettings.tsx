@@ -336,7 +336,7 @@ export default function RadarSettings() {
           }
         />
         <SettingLine
-          left="Sync now"
+          left="Check for new releases and concerts"
           right={<Button onClick={() => void sync()}>Sync now</Button>}
         />
       </TitleCard>
@@ -384,7 +384,21 @@ export default function RadarSettings() {
           }
         />
         <SettingLine
-          left="Enable push on this device"
+          left={
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              Enable push on this device
+              {pushHelp && (
+                <Text size="small" greyed>
+                  {pushHelp}
+                </Text>
+              )}
+              {support === "supported" && isIos() && (
+                <Text size="small" greyed>
+                  {IOS_HINT}
+                </Text>
+              )}
+            </div>
+          }
           right={
             <Switch
               checked={pushOn}
@@ -395,10 +409,6 @@ export default function RadarSettings() {
             />
           }
         />
-        {pushHelp && <Text size="small">{pushHelp}</Text>}
-        {support === "supported" && isIos() && (
-          <Text size="small">{IOS_HINT}</Text>
-        )}
         <SettingLine
           left="Send test notification"
           right={
@@ -467,7 +477,14 @@ export default function RadarSettings() {
           }
         />
         <SettingLine
-          left="Fallback providers"
+          left={
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              Fallback providers
+              <Text size="small" greyed>
+                Ticketmaster and JamBase are used only when Eventim fails.
+              </Text>
+            </div>
+          }
           right={
             <Switch
               checked={settings.events.fallbackProviders}
@@ -479,9 +496,6 @@ export default function RadarSettings() {
             />
           }
         />
-        <Text size="small">
-          Ticketmaster and JamBase are used only when Eventim fails.
-        </Text>
       </TitleCard>
     </Masonry>
   );

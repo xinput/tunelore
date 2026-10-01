@@ -1,6 +1,6 @@
 import { CalendarMonth, InfoOutlined } from "@mui/icons-material";
 import { Button, Chip, IconButton, Tooltip } from "@mui/material";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 
 import CoverPlay from "../common/CoverPlay";
 import RadarRow from "../common/RadarRow";
@@ -20,6 +20,13 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
   const km = `${Math.round(event.distanceKm)} km`;
   const meta = [date, event.venueCity, event.venueName, km].filter(Boolean);
 
+  const lines: ReactNode[] = [meta.join(" · ")];
+  const lineTitles = [meta.join(" · ")];
+  if (event.artists.length > 0) {
+    lines.push(<EventArtists key="artists" artists={event.artists} />);
+    lineTitles.push(event.artists.map((a) => a.name).join(", "));
+  }
+
   return (
     <>
       <RadarRow
@@ -35,14 +42,8 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
           )
         }
         titleAttr={title}
-        lines={[
-          meta.join(" · "),
-          <EventArtists key="artists" artists={event.artists} />,
-        ]}
-        lineTitles={[
-          meta.join(" · "),
-          event.artists.map((a) => a.name).join(", "),
-        ]}
+        lines={lines}
+        lineTitles={lineTitles}
         actions={
           <>
             {link && (

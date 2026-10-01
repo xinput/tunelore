@@ -22,7 +22,7 @@ function formatReleaseDate(releaseDate: string) {
   return DateFormatter.toDayMonthYear(new Date(y!, m! - 1, d));
 }
 
-export default function ReleaseCard({ release }: { release: ReleaseFeedItem }) {
+export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
   const dispatch = useAppDispatch();
 
   const play = async () => {
@@ -51,6 +51,19 @@ export default function ReleaseCard({ release }: { release: ReleaseFeedItem }) {
     .filter(Boolean)
     .join(" · ");
 
+  const hasReason = release.reasons.followed || release.reasons.plays > 0;
+  const lines = [
+    <span key="meta">
+      <ArtistLink id={release.artistId} name={release.artistName} />
+      {` · ${typeLabel} · ${date}`}
+    </span>,
+  ];
+  const lineTitles = [`${release.artistName} · ${typeLabel} · ${date}`];
+  if (hasReason) {
+    lines.push(<ReasonBadge key="reason" reasons={release.reasons} />);
+    lineTitles.push(reasonTitle);
+  }
+
   return (
     <RadarRow
       media={
@@ -58,17 +71,8 @@ export default function ReleaseCard({ release }: { release: ReleaseFeedItem }) {
       }
       title={release.title}
       titleAttr={release.title}
-      lines={[
-        <span key="meta">
-          <ArtistLink id={release.artistId} name={release.artistName} />
-          {` · ${typeLabel} · ${date}`}
-        </span>,
-        <ReasonBadge key="reason" reasons={release.reasons} />,
-      ]}
-      lineTitles={[
-        `${release.artistName} · ${typeLabel} · ${date}`,
-        reasonTitle,
-      ]}
+      lines={lines}
+      lineTitles={lineTitles}
       actions={
         <Tooltip title="Open in Spotify">
           <IconButton
