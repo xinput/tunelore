@@ -20,6 +20,7 @@ interface SpotifyPlaylist {
   owner: { id: string };
 }
 
+// Tunelore
 export interface SpotifyAlbumItem {
   id: string;
   name: string;
@@ -29,6 +30,7 @@ export interface SpotifyAlbumItem {
   uri: string;
   external_urls: { spotify: string };
   images: { url: string }[];
+  artists: { id: string; name: string }[];
 }
 
 export class SpotifyAPI {
@@ -76,11 +78,6 @@ export class SpotifyAPI {
     return client.put("/me/player/play", { data: { uris: [trackUri] } });
   }
 
-  public async playContext(contextUri: string): Promise<void> {
-    const client = await this.checkToken();
-    await client.put("/me/player/play", { data: { context_uri: contextUri } });
-  }
-
   public async me() {
     const client = await this.checkToken();
     const res = await client.get("/me", { priority: "high" });
@@ -100,29 +97,6 @@ export class SpotifyAPI {
       items.push(...res.data.items);
     }
     return items;
-  }
-
-  public async followedArtists() {
-    const items: SpotifyArtist[] = [];
-
-    let nextUrl: string | null = "/me/following?type=artist&limit=50";
-    while (nextUrl) {
-      const thisUrl: string = nextUrl;
-
-      const client = await this.checkToken();
-      const res = await client.get(thisUrl);
-      nextUrl = res.data.artists.next;
-      items.push(...res.data.artists.items);
-    }
-    return items;
-  }
-
-  public async artistAlbums(id: string) {
-    const client = await this.checkToken();
-    const res = await client.get(
-      `/artists/${id}/albums?include_groups=album,single&limit=20&market=from_token`,
-    );
-    return res.data.items as SpotifyAlbumItem[];
   }
 
   private async handleAddIdsToPlaylist(id: string, ids: string[]) {
@@ -226,5 +200,39 @@ export class SpotifyAPI {
       }
       throw e;
     }
+  }
+
+  // Tunelore
+  public async playContext(contextUri: string): Promise<void> {
+    const client = await this.checkToken();
+    await client.put("/me/player/play", { data: { context_uri: contextUri } });
+  }
+
+  public async followedArtists() {
+    const items: SpotifyArtist[] = [];
+
+    let nextUrl: string | null = "/me/following?type=artist&limit=50";
+    while (nextUrl) {
+      const thisUrl: string = nextUrl;
+
+      const client = await this.checkToken();
+      const res = await client.get(thisUrl);
+      nextUrl = res.data.artists.next;
+      items.push(...res.data.artists.items);
+    }
+    return items;
+  }
+
+  /** Albums and singles are fetched apart so prolific artists keep their singles visible. */
+  public async artistAlbums(id: string) {
+    const items: SpotifyAlbumItem[] = [];
+    for (const group of ["album", "single"]) {
+      const client = await this.checkToken();
+      const res = await client.get(
+        `/artists/${id}/albums?include_groups=${group}&limit=20&market=from_token`,
+      );
+      items.push(...res.data.items);
+    }
+    return items;
   }
 }

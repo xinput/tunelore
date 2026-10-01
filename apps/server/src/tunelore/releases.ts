@@ -80,7 +80,7 @@ export async function runReleaseSync(
 
   const users = await getAllUsers(false);
   const watched = new Map<string, { userId: Types.ObjectId; ids: string[] }>();
-  const artists = new Map<string, { name: string; userId: string }>();
+  const artists = new Map<string, { name?: string; userId: string }>();
 
   for (const user of users) {
     try {
@@ -90,7 +90,7 @@ export async function runReleaseSync(
       watched.set(userId, { userId: user._id, ids });
       for (const id of ids) {
         if (!artists.has(id)) {
-          artists.set(id, { name: wl.names[id] ?? id, userId });
+          artists.set(id, { name: wl.names[id], userId });
         }
       }
     } catch (e) {
@@ -107,7 +107,14 @@ export async function runReleaseSync(
         if (item.release_date < since) {
           continue;
         }
-        const { firstSeenAt, ...fields } = toRelease(item, { id, name }, now);
+        // Played artists may have no name in the watchlist; never show an id.
+        const artistName =
+          name ?? item.artists.find((a) => a.id === id)?.name ?? id;
+        const { firstSeenAt, ...fields } = toRelease(
+          item,
+          { id, name: artistName },
+          now,
+        );
         await ReleaseModel.updateOne(
           { id: item.id },
           { $set: fields, $setOnInsert: { firstSeenAt } },

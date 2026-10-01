@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { SpotifyAlbumItem } from "../../src/tools/apis/spotifyApi";
+import {
+  SpotifyAPI,
+  type SpotifyAlbumItem,
+} from "../../src/tools/apis/spotifyApi";
 import { logger } from "../../src/tools/logger";
 import {
   AlertModel,
@@ -15,7 +18,7 @@ import {
   type ReleaseSpotify,
 } from "../../src/tunelore/releases";
 import { getSettings, setBaseline } from "../../src/tunelore/settings";
-import { makeUser, useMemoryMongo } from "./helpers";
+import { addPlays, makeUser, useMemoryMongo } from "./helpers";
 
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -36,6 +39,7 @@ const album = (
   uri: `spotify:album:${id}`,
   external_urls: { spotify: `https://open.spotify.com/album/${id}` },
   images: [{ url: `https://img/${id}` }],
+  artists: [{ id: "a", name: "A" }],
   ...o,
 });
 
@@ -70,6 +74,28 @@ describe("toRelease", () => {
       coverUrl: null,
       firstSeenAt: NOW,
     });
+  });
+});
+
+describe("SpotifyAPI.artistAlbums", () => {
+  it("fetches albums and singles separately and concatenates them", async () => {
+    const get = vi.fn(async (url: string) => ({
+      data: {
+        items: url.includes("include_groups=single")
+          ? [album("s1", { album_type: "single" })]
+          : [album("a1")],
+      },
+    }));
+    vi.spyOn(
+      SpotifyAPI.prototype as unknown as { checkToken: () => unknown },
+      "checkToken",
+    ).mockResolvedValue({ get });
+    const items = await new SpotifyAPI("u").artistAlbums("art");
+    expect(get.mock.calls.map((c) => c[0])).toEqual([
+      "/artists/art/albums?include_groups=album&limit=20&market=from_token",
+      "/artists/art/albums?include_groups=single&limit=20&market=from_token",
+    ]);
+    expect(items.map((i) => i.id)).toEqual(["a1", "s1"]);
   });
 });
 
@@ -198,6 +224,40 @@ describe("runReleaseSync", () => {
       now: () => NOW,
     });
     expect((await getGlobal()).releasesCheckedAt).toEqual(NOW);
+  });
+
+  it("names a release after the album's artist when the watchlist has no name", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "p", 20, new Date("2026-09-20T00:00:00Z"));
+    const spotify = {
+      followedArtists: async () => [],
+      artistAlbums: async () => [
+        album("r-p", { artists: [{ id: "p", name: "Played Artist" }] }),
+      ],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect((await ReleaseModel.findOne({ id: "r-p" }))?.artistName).toBe(
+      "Played Artist",
+    );
+  });
+
+  it("falls back to the artist id when no name is known anywhere", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "p", 20, new Date("2026-09-20T00:00:00Z"));
+    const spotify = {
+      followedArtists: async () => [],
+      artistAlbums: async () => [album("r-p", { artists: [] })],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect((await ReleaseModel.findOne({ id: "r-p" }))?.artistName).toBe("p");
   });
 
   describe("every artist fetch fails", () => {
