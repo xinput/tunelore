@@ -1,0 +1,8 @@
+:root {
+  --tunelore-teal: #00E5AB;
+  --tunelore-blue: #3B82F6;
+  --tunelore-bg: #0B0F14;
+  --tunelore-surface: #1A1F26;
+  --tunelore-text: #E5E7EB;
+  --tunelore-gradient: linear-gradient(135deg, var(--tunelore-teal), var(--tunelore-blue));
+}
