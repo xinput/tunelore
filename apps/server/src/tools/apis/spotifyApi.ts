@@ -86,6 +86,21 @@ export class SpotifyAPI {
     return items;
   }
 
+  public async followedArtists() {
+    const items: SpotifyArtist[] = [];
+
+    let nextUrl: string | null = "/me/following?type=artist&limit=50";
+    while (nextUrl) {
+      const thisUrl: string = nextUrl;
+
+      const client = await this.checkToken();
+      const res = await client.get(thisUrl);
+      nextUrl = res.data.artists.next;
+      items.push(...res.data.artists.items);
+    }
+    return items;
+  }
+
   private async handleAddIdsToPlaylist(id: string, ids: string[]) {
     const chunks = chunk(ids, 100);
     for (let i = 0; i < chunks.length; i += 1) {
