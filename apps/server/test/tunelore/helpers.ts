@@ -1,0 +1,96 @@
+import { MongoMemoryServer } from "mongodb-memory-server";
+import mongoose, { Types } from "mongoose";
+import { afterAll, beforeAll, beforeEach, vi, type Mock } from "vitest";
+
+import { InfosModel, UserModel } from "../../src/database/Models";
+import type { User } from "../../src/database/schemas/user";
+import {
+  AlertModel,
+  EventModel,
+  GlobalModel,
+  PushSubscriptionModel,
+  ReleaseModel,
+  SettingsModel,
+  WatchlistModel,
+} from "../../src/tunelore/models";
+
+const tuneloreModels = [
+  ReleaseModel,
+  EventModel,
+  GlobalModel,
+  SettingsModel,
+  WatchlistModel,
+  AlertModel,
+  PushSubscriptionModel,
+];
+
+export function useMemoryMongo(): void {
+  let server: MongoMemoryServer | undefined;
+
+  beforeAll(async () => {
+    server = await MongoMemoryServer.create();
+    await mongoose.connect(server.getUri());
+  });
+
+  beforeEach(async () => {
+    const collections = await mongoose.connection.db!.collections();
+    await Promise.all(collections.map((c) => c.deleteMany({})));
+    await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
+  });
+
+  afterAll(async () => {
+    await mongoose.disconnect();
+    await server?.stop();
+  });
+}
+
+let counter = 0;
+
+export async function makeUser(overrides: Partial<User> = {}): Promise<User> {
+  counter += 1;
+  const user = await UserModel.create({
+    username: `user${counter}`,
+    spotifyId: `spotify-user-${counter}`,
+    settings: { dateFormat: "default" },
+    ...overrides,
+  });
+  return user.toObject() as User;
+}
+
+export async function addPlays(
+  userId: Types.ObjectId | string,
+  artistId: string,
+  count: number,
+  playedAt: Date,
+): Promise<void> {
+  const docs = Array.from({ length: count }, (_, i) => ({
+    owner: userId,
+    id: `track-${artistId}-${i}`,
+    albumId: `album-${artistId}`,
+    primaryArtistId: artistId,
+    artistIds: [artistId],
+    durationMs: 180000,
+    played_at: playedAt,
+  }));
+  await InfosModel.insertMany(docs);
+}
+
+export function stubFetch(
+  handler: (url: URL, init?: RequestInit) => Response | Promise<Response>,
+): Mock {
+  const mock = vi.fn(
+    async (input: string | URL | Request, init?: RequestInit) => {
+      const raw = input instanceof Request ? input.url : input.toString();
+      return handler(new URL(raw), init);
+    },
+  );
+  vi.stubGlobal("fetch", mock);
+  return mock;
+}
+
+export function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}

@@ -1,0 +1,224 @@
+import { model, Schema, Types, type Document } from "mongoose";
+
+export type ReleaseType = "album" | "single" | "ep";
+export type EventProvider = "eventim" | "ticketmaster" | "jambase";
+export type AlertKind = "release" | "event";
+
+export interface Release {
+  id: string;
+  artistId: string;
+  artistName: string;
+  title: string;
+  type: ReleaseType;
+  releaseDate: string;
+  spotifyUrl: string;
+  spotifyUri: string;
+  coverUrl: string | null;
+  firstSeenAt: Date;
+}
+
+export interface TlEvent {
+  id: string;
+  provider: EventProvider;
+  artistName: string;
+  artistId: string | null;
+  eventName: string;
+  performers: string[];
+  venueName: string | null;
+  venueCity: string | null;
+  venueLat: number | null;
+  venueLon: number | null;
+  datetime: string;
+  ticketUrl: string | null;
+  eventUrl: string | null;
+  thumbUrl: string | null;
+}
+
+export interface TlGlobal {
+  vapidPublicKey: string;
+  vapidPrivateKey: string;
+  jambasePeriod: string | null;
+  jambaseCount: number;
+  releasesCheckedAt: Date | null;
+}
+
+export interface TlSettings {
+  userId: Types.ObjectId;
+  ntfy: { url: string | null; topic: string | null };
+  notify: { releases: boolean; events: boolean };
+  events: {
+    lat: number | null;
+    lon: number | null;
+    radiusKm: number;
+    intervalHours: 6 | 12 | 24 | 48 | 72 | 168;
+    fallbackProviders: boolean;
+    lastSyncAt: Date | null;
+  };
+  scope: { playThreshold: number; windowDays: number };
+  baselineAt: { releases: Date | null; events: Date | null };
+}
+
+export interface Watchlist {
+  userId: Types.ObjectId;
+  followedIds: string[];
+  playedIds: string[];
+  names: Record<string, string>;
+  followScopeMissing: boolean;
+  updatedAt: Date;
+}
+
+export interface Alert {
+  userId: Types.ObjectId;
+  kind: AlertKind;
+  itemId: string;
+  status: "notified" | "baseline";
+  at: Date;
+}
+
+export interface PushSubscription {
+  userId: Types.ObjectId;
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  createdAt: Date;
+}
+
+const releaseSchema = new Schema<Release>({
+  id: { type: String, required: true, unique: true },
+  artistId: { type: String, required: true, index: true },
+  artistName: { type: String, required: true },
+  title: { type: String, required: true },
+  type: { type: String, enum: ["album", "single", "ep"], required: true },
+  releaseDate: { type: String, required: true },
+  spotifyUrl: { type: String, required: true },
+  spotifyUri: { type: String, required: true },
+  coverUrl: { type: String, default: null },
+  firstSeenAt: { type: Date, default: () => new Date() },
+});
+
+const eventSchema = new Schema<TlEvent>({
+  id: { type: String, required: true, unique: true },
+  provider: {
+    type: String,
+    enum: ["eventim", "ticketmaster", "jambase"],
+    required: true,
+  },
+  artistName: { type: String, required: true },
+  artistId: { type: String, default: null, index: true },
+  eventName: { type: String, required: true },
+  performers: { type: [String], default: [] },
+  venueName: { type: String, default: null },
+  venueCity: { type: String, default: null },
+  venueLat: { type: Number, default: null },
+  venueLon: { type: Number, default: null },
+  datetime: { type: String, required: true },
+  ticketUrl: { type: String, default: null },
+  eventUrl: { type: String, default: null },
+  thumbUrl: { type: String, default: null },
+});
+
+const globalSchema = new Schema<TlGlobal>({
+  vapidPublicKey: { type: String, default: "" },
+  vapidPrivateKey: { type: String, default: "" },
+  jambasePeriod: { type: String, default: null },
+  jambaseCount: { type: Number, default: 0 },
+  releasesCheckedAt: { type: Date, default: null },
+});
+
+const settingsSchema = new Schema<TlSettings>(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true, unique: true },
+    ntfy: {
+      url: { type: String, default: null },
+      topic: { type: String, default: null },
+    },
+    notify: {
+      releases: { type: Boolean, default: true },
+      events: { type: Boolean, default: true },
+    },
+    events: {
+      lat: { type: Number, default: null },
+      lon: { type: Number, default: null },
+      radiusKm: { type: Number, default: 65 },
+      intervalHours: {
+        type: Number,
+        enum: [6, 12, 24, 48, 72, 168],
+        default: 24,
+      },
+      fallbackProviders: { type: Boolean, default: false },
+      lastSyncAt: { type: Date, default: null },
+    },
+    scope: {
+      playThreshold: { type: Number, default: 20 },
+      windowDays: { type: Number, default: 180 },
+    },
+    baselineAt: {
+      releases: { type: Date, default: null },
+      events: { type: Date, default: null },
+    },
+  },
+  { minimize: false },
+);
+
+const watchlistSchema = new Schema<Watchlist>(
+  {
+    userId: { type: Schema.Types.ObjectId, required: true, unique: true },
+    followedIds: { type: [String], default: [] },
+    playedIds: { type: [String], default: [] },
+    names: { type: Schema.Types.Mixed, default: {} },
+    followScopeMissing: { type: Boolean, default: false },
+    updatedAt: { type: Date, default: () => new Date() },
+  },
+  { minimize: false },
+);
+
+const alertSchema = new Schema<Alert>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  kind: { type: String, enum: ["release", "event"], required: true },
+  itemId: { type: String, required: true },
+  status: { type: String, enum: ["notified", "baseline"], required: true },
+  at: { type: Date, default: () => new Date() },
+});
+alertSchema.index({ userId: 1, kind: 1, itemId: 1 }, { unique: true });
+
+const pushSubscriptionSchema = new Schema<PushSubscription>({
+  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  endpoint: { type: String, required: true, unique: true },
+  keys: {
+    p256dh: { type: String, required: true },
+    auth: { type: String, required: true },
+  },
+  createdAt: { type: Date, default: () => new Date() },
+});
+
+export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
+export const EventModel = model("TlEvent", eventSchema, "tl_events");
+export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
+export const SettingsModel = model("TlSettings", settingsSchema, "tl_settings");
+export const WatchlistModel = model(
+  "TlWatchlist",
+  watchlistSchema,
+  "tl_watchlists",
+);
+export const AlertModel = model("TlAlert", alertSchema, "tl_alerts");
+export const PushSubscriptionModel = model(
+  "TlPushSubscription",
+  pushSubscriptionSchema,
+  "tl_push_subscriptions",
+);
+
+/** Get-or-create the single `tl_global` document. */
+export async function getGlobal(): Promise<TlGlobal & Document> {
+  const existing = await GlobalModel.findOne();
+  if (existing) {
+    return existing;
+  }
+  try {
+    return await GlobalModel.create({});
+  } catch (e) {
+    const raced = await GlobalModel.findOne();
+    if (raced) {
+      return raced;
+    }
+    throw e;
+  }
+}
