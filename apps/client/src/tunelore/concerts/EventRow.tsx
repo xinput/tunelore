@@ -4,10 +4,11 @@ import { ReactNode, useState } from "react";
 
 import CoverPlay from "../common/CoverPlay";
 import RadarRow from "../common/RadarRow";
+import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
 import { downloadIcs } from "../ics";
 import type { EventFeedItem } from "../types";
-import EventArtists, { formatEventDateTime } from "./EventArtists";
+import EventArtists from "./EventArtists";
 import EventDetailSheet from "./EventDetailSheet";
 
 import s from "./index.module.css";
@@ -30,11 +31,16 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
   return (
     <>
       <RadarRow
-        media={<CoverPlay src={event.thumbUrl} alt={title} />}
+        media={<CoverPlay src={event.thumbUrl} alt="" />}
         title={
           event.isFestival ? (
             <span className={s.titleLine}>
-              <Chip size="small" variant="outlined" label="Festival" />
+              <Chip
+                size="small"
+                variant="outlined"
+                label="Festival"
+                sx={{ flexShrink: 0 }}
+              />
               <span className={s.titleText}>{title}</span>
             </span>
           ) : (
@@ -59,13 +65,15 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
             )}
             <Tooltip title="Add to calendar">
               <IconButton
-                aria-label="Add to calendar"
+                aria-label={`Add ${title} to calendar`}
                 onClick={() => downloadIcs(event)}>
                 <CalendarMonth />
               </IconButton>
             </Tooltip>
             <Tooltip title="Details">
-              <IconButton aria-label="Details" onClick={() => setOpen(true)}>
+              <IconButton
+                aria-label={`Details for ${title}`}
+                onClick={() => setOpen(true)}>
                 <InfoOutlined />
               </IconButton>
             </Tooltip>

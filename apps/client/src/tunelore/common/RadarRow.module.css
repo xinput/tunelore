@@ -32,10 +32,6 @@
   white-space: nowrap;
 }
 
-.line {
-  color: var(--text-grey);
-}
-
 .actions {
   flex-shrink: 0;
   display: flex;

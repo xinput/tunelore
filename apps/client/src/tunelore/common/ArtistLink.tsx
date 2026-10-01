@@ -11,7 +11,11 @@ interface ArtistLinkProps {
 
 export default function ArtistLink({ id, name }: ArtistLinkProps) {
   if (!id) {
-    return <Text size="normal">{name}</Text>;
+    return (
+      <Text size="normal" noStyle>
+        {name}
+      </Text>
+    );
   }
   return (
     <Link to={`/artist/${id}`} className={s.root}>

@@ -8,10 +8,16 @@ const FALLBACK = "/no_data.png";
 interface CoverPlayProps {
   src: string | null;
   alt: string;
+  label?: string;
   onPlay?: () => void;
 }
 
-export default function CoverPlay({ src, alt, onPlay }: CoverPlayProps) {
+export default function CoverPlay({
+  src,
+  alt,
+  label = "Play",
+  onPlay,
+}: CoverPlayProps) {
   return (
     <div className={s.root}>
       <img
@@ -29,7 +35,7 @@ export default function CoverPlay({ src, alt, onPlay }: CoverPlayProps) {
         }}
       />
       {onPlay && (
-        <IconButton onClick={onPlay} aria-label="Play" data-cover-play>
+        <IconButton onClick={onPlay} aria-label={label} data-cover-play>
           <PlayArrow className={s.icon} />
         </IconButton>
       )}

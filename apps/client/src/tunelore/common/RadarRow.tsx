@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { ReactNode } from "react";
 
 import Text from "../../components/Text";
@@ -37,7 +36,8 @@ export default function RadarRow({
           <Text
             key={index}
             size="normal"
-            className={clsx(s.ellipsis, s.line)}
+            greyed
+            className={s.ellipsis}
             title={lineTitles?.[index]}>
             {line}
           </Text>

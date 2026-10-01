@@ -88,15 +88,6 @@ export const DateFormatter = {
       year: "numeric",
     }).format(date);
   },
-  toWeekdayDayMonthTime(date: Date) {
-    return new Intl.DateTimeFormat(currentUsedDateFormat, {
-      weekday: "short",
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date);
-  },
   toMonthString(date: Date) {
     return new Intl.DateTimeFormat(currentUsedDateFormat, {
       month: "long",
@@ -116,6 +107,24 @@ export const DateFormatter = {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  },
+  toWeekdayDayMonth(date: Date, withYear = false) {
+    return new Intl.DateTimeFormat(currentUsedDateFormat, {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: withYear ? "numeric" : undefined,
+    }).format(date);
+  },
+  toWeekdayDayMonthTime(date: Date, withYear = false) {
+    return new Intl.DateTimeFormat(currentUsedDateFormat, {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: withYear ? "numeric" : undefined,
       hour: "2-digit",
       minute: "2-digit",
     }).format(date);

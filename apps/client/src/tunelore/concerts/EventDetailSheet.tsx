@@ -1,9 +1,10 @@
 import { Button, Drawer, Typography } from "@mui/material";
 
+import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
 import { downloadIcs } from "../ics";
 import type { EventFeedItem } from "../types";
-import EventArtists, { formatEventDateTime } from "./EventArtists";
+import EventArtists from "./EventArtists";
 
 import s from "./index.module.css";
 

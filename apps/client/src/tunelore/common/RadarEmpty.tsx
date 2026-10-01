@@ -2,6 +2,8 @@ import { ReactNode } from "react";
 
 import Text from "../../components/Text";
 
+import s from "./RadarEmpty.module.css";
+
 export default function RadarEmpty({
   text,
   action,
@@ -10,20 +12,8 @@ export default function RadarEmpty({
   action?: ReactNode;
 }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        gap: 16,
-        padding: "48px 0",
-        textAlign: "center",
-      }}>
-      <img
-        src="/no_data_faded.png"
-        alt=""
-        style={{ maxWidth: 160, width: "100%" }}
-      />
+    <div className={s.root}>
+      <img src="/no_data_faded.png" alt="" className={s.image} />
       <Text size="normal">{text}</Text>
       {action}
     </div>

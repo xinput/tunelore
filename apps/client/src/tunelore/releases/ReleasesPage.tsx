@@ -1,3 +1,4 @@
+import { Check } from "@mui/icons-material";
 import { Chip } from "@mui/material";
 import { useMemo, useState } from "react";
 
@@ -87,6 +88,8 @@ export default function ReleasesPage() {
             label={t.label}
             variant="outlined"
             color={types.has(t.value) ? "primary" : "default"}
+            aria-pressed={types.has(t.value)}
+            icon={types.has(t.value) ? <Check fontSize="small" /> : undefined}
             onClick={() => setTypes(toggle(types, t.value))}
           />
         ))}
@@ -99,6 +102,8 @@ export default function ReleasesPage() {
             label={t.label}
             variant="outlined"
             color={sources.has(t.value) ? "primary" : "default"}
+            aria-pressed={sources.has(t.value)}
+            icon={sources.has(t.value) ? <Check fontSize="small" /> : undefined}
             onClick={() => setSources(toggle(sources, t.value))}
           />
         ))}

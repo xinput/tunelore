@@ -2,7 +2,6 @@ import { OpenInNew } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
 import axios from "axios";
 
-import { DateFormatter } from "../../services/date";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
@@ -10,17 +9,10 @@ import ArtistLink from "../common/ArtistLink";
 import CoverPlay from "../common/CoverPlay";
 import RadarRow from "../common/RadarRow";
 import ReasonBadge from "../common/ReasonBadge";
+import { formatReleaseDate } from "../dates";
 import type { ReleaseFeedItem } from "../types";
 
 const TYPE_LABELS = { album: "Album", single: "Single", ep: "EP" } as const;
-
-function formatReleaseDate(releaseDate: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate)) {
-    return releaseDate;
-  }
-  const [y, m, d] = releaseDate.split("-").map(Number);
-  return DateFormatter.toDayMonthYear(new Date(y!, m! - 1, d));
-}
 
 export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
   const dispatch = useAppDispatch();
@@ -67,7 +59,12 @@ export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
   return (
     <RadarRow
       media={
-        <CoverPlay src={release.coverUrl} alt={release.title} onPlay={play} />
+        <CoverPlay
+          src={release.coverUrl}
+          alt=""
+          label={`Play ${release.title}`}
+          onPlay={play}
+        />
       }
       title={release.title}
       titleAttr={release.title}
@@ -80,7 +77,7 @@ export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
             href={release.spotifyUrl}
             target="_blank"
             rel="noreferrer"
-            aria-label="Open in Spotify">
+            aria-label={`Open ${release.title} in Spotify`}>
             <OpenInNew />
           </IconButton>
         </Tooltip>
