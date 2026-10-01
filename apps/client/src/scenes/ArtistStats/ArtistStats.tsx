@@ -17,6 +17,7 @@ import ArtistRank from "./ArtistRank/ArtistRank";
 import DayRepartition from "./DayRepartition";
 import s from "./index.module.css";
 import { MostListenedTracksContextMenuButton } from "./mostListenedTracksContextMenuButton/mostListenedTracksContextMenuButton";
+import ArtistRadar from "../../tunelore/artist/ArtistRadar";
 
 interface ArtistStatsProps {
   artistId: string;
@@ -135,6 +136,9 @@ export default function ArtistStats({ artistId, stats }: ArtistStatsProps) {
                 stats={stats.dayRepartition}
                 className={s.chart}
               />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <ArtistRadar artistId={artistId} />
             </Grid>
           </Grid>
           <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
