@@ -301,17 +301,21 @@ describe("syncUserEvents", () => {
       expect((await getSettings(u._id)).events.lastSyncAt).toEqual(NOW);
     });
 
-    it("keeps partial Eventim results but retries the baseline", async () => {
+    it("baselines a partial result when some artists fail", async () => {
       const u = await userWithWatchlist({ a: "Artist A", b: "Artist B" });
       stubFetch((url) =>
         url.searchParams.get("search_term") === "Artist A"
           ? jsonResponse({ totalPages: 1, products: [e1] })
           : jsonResponse({}, 429),
       );
-      await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+      const notifier = vi.fn();
+      await syncUserEvents(u._id, { notifier, now: () => NOW });
       expect(await EventModel.find().distinct("id")).toEqual(["ev_e1_artista"]);
-      expect(await AlertModel.countDocuments()).toBe(0);
-      expect((await getSettings(u._id)).baselineAt.events).toBeNull();
+      expect(await AlertModel.find().distinct("status")).toEqual(["baseline"]);
+      const s = await getSettings(u._id);
+      expect(s.baselineAt.events).toEqual(NOW);
+      expect(s.events.lastSyncAt).toEqual(NOW);
+      expect(notifier).not.toHaveBeenCalled();
     });
 
     it("baselines on fallback events when Eventim fails", async () => {

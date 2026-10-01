@@ -89,12 +89,11 @@ export async function syncUserEvents(
     );
   }
 
-  // A failed first run would baseline too little and alert the rest later.
+  // A first run that fetched nothing would baseline nothing and alert all later.
   if (
-    eventim.hadError &&
     settings.baselineAt.events === null &&
-    tm.length === 0 &&
-    jb.length === 0
+    eventim.hadError &&
+    events.length === 0
   ) {
     logger.warn(
       `Tunelore: event providers failed for user ${userId} before the first baseline, retrying next tick`,
