@@ -133,5 +133,8 @@ export async function runReleaseSync(
     }
   }
 
-  await GlobalModel.updateOne({}, { $set: { releasesCheckedAt: now } });
+  await GlobalModel.updateOne(
+    { singleton: "global" },
+    { $set: { releasesCheckedAt: now } },
+  );
 }

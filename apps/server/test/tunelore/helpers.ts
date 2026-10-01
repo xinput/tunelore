@@ -94,3 +94,29 @@ export function jsonResponse(body: unknown, status = 200): Response {
     headers: { "content-type": "application/json" },
   });
 }
+
+/** Eventim search-API product fixture. */
+export function eventimProduct(
+  id: string,
+  name: string,
+  performers: string[],
+  o: { date?: string; geo?: Record<string, number> } = {},
+): Record<string, unknown> {
+  return {
+    productId: id,
+    name,
+    link: `/event/${id}/`,
+    imageUrl: `https://cdn.eventim.de/${id}.jpg`,
+    attractions: performers.map((p) => ({ name: p })),
+    typeAttributes: {
+      liveEntertainment: {
+        startDate: `${o.date ?? "2026-11-01"}T20:00:00`,
+        location: {
+          name: "Test Venue",
+          city: "Düsseldorf",
+          geoLocation: o.geo ?? { latitude: 51.2277, longitude: 6.7735 },
+        },
+      },
+    },
+  };
+}
