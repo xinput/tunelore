@@ -1,8 +1,13 @@
+import { sign } from "jsonwebtoken";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, vi, type Mock } from "vitest";
 
 import { InfosModel, UserModel } from "../../src/database/Models";
+import {
+  createPrivateData,
+  getPrivateData,
+} from "../../src/database/queries/privateData";
 import type { User } from "../../src/database/schemas/user";
 import {
   AlertModel,
@@ -153,4 +158,16 @@ export function eventFixture(id: string, o: Partial<TlEvent> = {}): TlEvent {
     datetime: "2026-11-01T20:00:00",
     ...o,
   });
+}
+
+/** Cookie header value that passes upstream `logged` for `userId`. */
+export async function authCookie(userId: string): Promise<string> {
+  if (!(await getPrivateData())) {
+    await createPrivateData();
+  }
+  const privateData = await getPrivateData();
+  const token = sign({ userId }, privateData!.jwtPrivateKey, {
+    expiresIn: "1h",
+  });
+  return `token=${token}`;
 }

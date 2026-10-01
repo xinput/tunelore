@@ -76,6 +76,11 @@ export class SpotifyAPI {
     return client.put("/me/player/play", { data: { uris: [trackUri] } });
   }
 
+  public async playContext(contextUri: string): Promise<void> {
+    const client = await this.checkToken();
+    await client.put("/me/player/play", { data: { context_uri: contextUri } });
+  }
+
   public async me() {
     const client = await this.checkToken();
     const res = await client.get("/me", { priority: "high" });

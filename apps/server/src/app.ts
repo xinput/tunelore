@@ -20,6 +20,7 @@ import { get } from "./tools/env";
 import { ErrorTypeToHTTPCode, YourSpotifyError } from "./tools/errors/error";
 import { logger, LogLevelAccepts } from "./tools/logger";
 import { measureRequestDuration } from "./tools/middleware";
+import { router as tuneloreRouter } from "./tunelore/routes";
 
 const app = express();
 const ALLOW_ALL_CORS =
@@ -99,6 +100,7 @@ app.use("/artist", artistRouter);
 app.use("/album", albumRouter);
 app.use("/track", trackRouter);
 app.use("/search", searchRouter);
+app.use("/tunelore", tuneloreRouter);
 app.use("/", importRouter);
 app.use("/", metricsRouter);
 

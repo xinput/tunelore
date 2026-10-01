@@ -1,0 +1,293 @@
+import { Types } from "mongoose";
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import webpush from "web-push";
+
+import { app } from "../../src/app";
+import { HttpError } from "../../src/tools/apis/queueHttpClient";
+import { SpotifyAPI } from "../../src/tools/apis/spotifyApi";
+import {
+  EventModel,
+  GlobalModel,
+  PushSubscriptionModel,
+  ReleaseModel,
+  WatchlistModel,
+} from "../../src/tunelore/models";
+import { updateSettings } from "../../src/tunelore/settings";
+import {
+  authCookie,
+  eventFixture,
+  makeUser,
+  releaseFixture,
+  useMemoryMongo,
+} from "./helpers";
+
+vi.mock("web-push", () => ({
+  default: {
+    generateVAPIDKeys: vi.fn(() => ({ publicKey: "pub", privateKey: "priv" })),
+    setVapidDetails: vi.fn(),
+    sendNotification: vi.fn(),
+  },
+}));
+vi.mock("../../src/tools/logger", () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  LogLevelAccepts: vi.fn(() => false),
+}));
+
+useMemoryMongo();
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.mocked(webpush.generateVAPIDKeys).mockClear();
+});
+
+const ALBUM = "spotify:album:4aawyAB9vmqN3uQ7FjRGTy";
+const SUB = {
+  endpoint: "https://push.example/abc",
+  keys: { p256dh: "p", auth: "a" },
+};
+
+async function login() {
+  const user = await makeUser();
+  return { user, cookie: await authCookie(user._id.toString()) };
+}
+
+function watch(
+  userId: Types.ObjectId,
+  ids: string[],
+  followScopeMissing = false,
+) {
+  return WatchlistModel.create({
+    userId,
+    followedIds: ids,
+    playedIds: [],
+    names: Object.fromEntries(ids.map((i) => [i, i.toUpperCase()])),
+    followScopeMissing,
+    updatedAt: new Date(),
+  });
+}
+
+const routes: [string, string][] = [
+  ["get", "/tunelore/releases"],
+  ["get", "/tunelore/events"],
+  ["get", "/tunelore/artist/a/radar"],
+  ["get", "/tunelore/settings"],
+  ["put", "/tunelore/settings"],
+  ["get", "/tunelore/push/key"],
+  ["post", "/tunelore/push/subscribe"],
+  ["delete", "/tunelore/push/subscribe"],
+  ["post", "/tunelore/notify/test"],
+  ["post", "/tunelore/play"],
+];
+
+describe("auth", () => {
+  it.each(routes)("%s %s rejects unauthenticated requests", async (m, path) => {
+    const res = await (request(app) as any)[m](path);
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("settings", () => {
+  it("PUT /tunelore/settings validates and saves", async () => {
+    const { cookie } = await login();
+    const bad = await request(app)
+      .put("/tunelore/settings")
+      .set("Cookie", cookie)
+      .send({ events: { intervalHours: 5 } });
+    expect(bad.status).toBe(400);
+    const ok = await request(app)
+      .put("/tunelore/settings")
+      .set("Cookie", cookie)
+      .send({ scope: { playThreshold: 10 } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.settings.scope.playThreshold).toBe(10);
+    expect(ok.body.followScopeMissing).toBe(false);
+  });
+
+  it("GET /tunelore/settings strips Mongo internals", async () => {
+    const { cookie } = await login();
+    const res = await request(app)
+      .get("/tunelore/settings")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.settings.scope).toEqual({
+      playThreshold: 20,
+      windowDays: 180,
+    });
+    for (const key of ["_id", "__v", "userId"]) {
+      expect(res.body.settings).not.toHaveProperty(key);
+    }
+  });
+
+  it("GET /tunelore/settings reports followScopeMissing", async () => {
+    const { user, cookie } = await login();
+    await watch(user._id, ["a"], true);
+    const res = await request(app)
+      .get("/tunelore/settings")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.followScopeMissing).toBe(true);
+  });
+});
+
+describe("feeds", () => {
+  it("GET /tunelore/releases returns the caller's feed only", async () => {
+    const a = await login();
+    const b = await login();
+    await watch(a.user._id, ["a"]);
+    await watch(b.user._id, ["b"]);
+    await ReleaseModel.create([
+      releaseFixture("r1", { artistId: "a" }),
+      releaseFixture("r2", { artistId: "b" }),
+    ]);
+    const res = await request(app)
+      .get("/tunelore/releases")
+      .set("Cookie", a.cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.map((r: { id: string }) => r.id)).toEqual(["r1"]);
+    expect(res.body[0].reasons).toEqual({ followed: true, plays: 0 });
+  });
+
+  it("GET /tunelore/events returns upcoming events near the caller", async () => {
+    const { user, cookie } = await login();
+    await updateSettings(user._id, { events: { lat: 51.2277, lon: 6.7735 } });
+    await watch(user._id, ["a"]);
+    await EventModel.create(
+      eventFixture("e1", { datetime: "2999-01-01T20:00:00" }),
+    );
+    const res = await request(app)
+      .get("/tunelore/events")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+  });
+
+  it("GET /tunelore/artist/:id/radar returns releases and events", async () => {
+    const { cookie } = await login();
+    await ReleaseModel.create(releaseFixture("r1", { artistId: "a" }));
+    const res = await request(app)
+      .get("/tunelore/artist/a/radar")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.releases.map((r: { id: string }) => r.id)).toEqual(["r1"]);
+    expect(res.body.events).toEqual([]);
+  });
+});
+
+describe("push", () => {
+  it("GET /tunelore/push/key creates and returns the VAPID public key", async () => {
+    const { cookie } = await login();
+    const first = await request(app)
+      .get("/tunelore/push/key")
+      .set("Cookie", cookie);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual({ publicKey: "pub" });
+    const second = await request(app)
+      .get("/tunelore/push/key")
+      .set("Cookie", cookie);
+    expect(second.body).toEqual({ publicKey: "pub" });
+    expect(webpush.generateVAPIDKeys).toHaveBeenCalledTimes(1);
+    expect((await GlobalModel.findOne({}))?.vapidPublicKey).toBe("pub");
+  });
+
+  it("push subscribe stores and unsubscribe removes only own endpoint", async () => {
+    const a = await login();
+    const b = await login();
+    const sub = await request(app)
+      .post("/tunelore/push/subscribe")
+      .set("Cookie", a.cookie)
+      .send(SUB);
+    expect(sub.status).toBe(201);
+    expect(await PushSubscriptionModel.countDocuments()).toBe(1);
+
+    const other = await request(app)
+      .delete("/tunelore/push/subscribe")
+      .set("Cookie", b.cookie)
+      .send({ endpoint: SUB.endpoint });
+    expect(other.status).toBe(204);
+    expect(await PushSubscriptionModel.countDocuments()).toBe(1);
+
+    const own = await request(app)
+      .delete("/tunelore/push/subscribe")
+      .set("Cookie", a.cookie)
+      .send({ endpoint: SUB.endpoint });
+    expect(own.status).toBe(204);
+    expect(await PushSubscriptionModel.countDocuments()).toBe(0);
+  });
+
+  it("subscribing the same endpoint again updates user and keys", async () => {
+    const a = await login();
+    const b = await login();
+    await request(app)
+      .post("/tunelore/push/subscribe")
+      .set("Cookie", a.cookie)
+      .send(SUB);
+    const res = await request(app)
+      .post("/tunelore/push/subscribe")
+      .set("Cookie", b.cookie)
+      .send({ ...SUB, keys: { p256dh: "p2", auth: "a2" } });
+    expect(res.status).toBe(201);
+    const docs = await PushSubscriptionModel.find().lean();
+    expect(docs).toHaveLength(1);
+    expect(docs[0]!.userId.toString()).toBe(b.user._id.toString());
+    expect(docs[0]!.keys).toEqual({ p256dh: "p2", auth: "a2" });
+  });
+
+  it("subscribe rejects an invalid body", async () => {
+    const { cookie } = await login();
+    const res = await request(app)
+      .post("/tunelore/push/subscribe")
+      .set("Cookie", cookie)
+      .send({ endpoint: "not a url", keys: { p256dh: "", auth: "a" } });
+    expect(res.status).toBe(400);
+    expect(await PushSubscriptionModel.countDocuments()).toBe(0);
+  });
+
+  it("POST /tunelore/notify/test reports delivery counts", async () => {
+    const { cookie } = await login();
+    const res = await request(app)
+      .post("/tunelore/notify/test")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ push: 0, ntfy: false });
+  });
+});
+
+describe("play", () => {
+  it("POST /tunelore/play rejects a non-album uri", async () => {
+    const { cookie } = await login();
+    const spy = vi.spyOn(SpotifyAPI.prototype, "playContext");
+    const res = await request(app)
+      .post("/tunelore/play")
+      .set("Cookie", cookie)
+      .send({ uri: "spotify:track:4aawyAB9vmqN3uQ7FjRGTy" });
+    expect(res.status).toBe(400);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("starts the album and answers 204", async () => {
+    const { cookie } = await login();
+    const spy = vi
+      .spyOn(SpotifyAPI.prototype, "playContext")
+      .mockResolvedValue(undefined);
+    const res = await request(app)
+      .post("/tunelore/play")
+      .set("Cookie", cookie)
+      .send({ uri: ALBUM });
+    expect(res.status).toBe(204);
+    expect(spy).toHaveBeenCalledWith(ALBUM);
+  });
+
+  it("maps a Spotify HttpError to 400 with spotifyStatus", async () => {
+    const { cookie } = await login();
+    vi.spyOn(SpotifyAPI.prototype, "playContext").mockRejectedValue(
+      new HttpError({ status: 404, statusText: "Not Found", body: "" }),
+    );
+    const res = await request(app)
+      .post("/tunelore/play")
+      .set("Cookie", cookie)
+      .send({ uri: ALBUM });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ spotifyStatus: 404 });
+  });
+});
