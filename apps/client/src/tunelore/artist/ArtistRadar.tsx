@@ -2,7 +2,7 @@ import Text from "../../components/Text";
 import TitleCard from "../../components/TitleCard";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
-import EventCard from "../concerts/EventCard";
+import EventRow from "../concerts/EventRow";
 import ReleaseRow from "../releases/ReleaseRow";
 
 import s from "../concerts/index.module.css";
@@ -43,7 +43,7 @@ export default function ArtistRadar({ artistId }: { artistId: string }) {
             Upcoming concerts
           </Text>
           {events.map((event) => (
-            <EventCard key={event.id} event={event} />
+            <EventRow key={event.id} event={event} />
           ))}
         </div>
       )}

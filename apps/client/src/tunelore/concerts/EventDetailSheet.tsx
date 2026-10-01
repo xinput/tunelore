@@ -42,7 +42,7 @@ export default function EventDetailSheet({
             {title}
           </Typography>
           <Typography color="text.secondary">
-            {formatEventDateTime(event.datetime, true)}
+            {formatEventDateTime(event.datetime)}
           </Typography>
           {venue && <Typography color="text.secondary">{venue}</Typography>}
           <Typography color="text.secondary">
@@ -54,7 +54,9 @@ export default function EventDetailSheet({
             <Typography variant="caption" color="text.secondary">
               {event.isFestival ? "Artists" : "Performers"}
             </Typography>
-            <EventArtists artists={event.artists} />
+            <Typography>
+              <EventArtists artists={event.artists} />
+            </Typography>
           </div>
         )}
         {link && (

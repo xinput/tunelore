@@ -1,15 +1,14 @@
+import { Button } from "@mui/material";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-import Header from "../../components/Header";
 import Loader from "../../components/Loader";
 import { tuneloreApi } from "../api";
-import EmptyFeed from "../common/EmptyFeed";
+import RadarEmpty from "../common/RadarEmpty";
+import RadarPage from "../common/RadarPage";
 import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
-import EventCard from "./EventCard";
-
-import s from "./index.module.css";
+import EventRow from "./EventRow";
 
 type Sort = "soonest" | "plays";
 
@@ -30,43 +29,38 @@ export default function ConcertsPage() {
   }, [events, sort]);
 
   return (
-    <div>
-      <Header
-        title="Concerts"
-        subtitle="Upcoming concerts near you"
-        hideInterval
-      />
-      <div className={s.content}>
-        {!events && !error && <Loader />}
-        {error && <EmptyFeed text="Could not load concerts." />}
-        {events && (
-          <>
-            <div className={s.toolbar}>
-              <SortSelect
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: "soonest", label: "Soonest" },
-                  { value: "plays", label: "Most played" },
-                ]}
-              />
-            </div>
-            {events.length === 0 && (
-              <div>
-                <EmptyFeed text="No concerts near you yet. Check your location and radius in Settings → Radar." />
-                <div style={{ textAlign: "center" }}>
-                  <Link to="/settings/radar">Open Radar settings</Link>
-                </div>
-              </div>
-            )}
-            <div className={s.list}>
-              {visible.map((e) => (
-                <EventCard key={e.id} event={e} />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    <RadarPage
+      title="Concerts"
+      subtitle="Upcoming concerts near you"
+      cardTitle="Upcoming concerts"
+      right={
+        events ? (
+          <SortSelect
+            label="Sort by"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "soonest", label: "Soonest" },
+              { value: "plays", label: "Most played" },
+            ]}
+          />
+        ) : undefined
+      }>
+      {!events && !error && <Loader />}
+      {error && <RadarEmpty text="Could not load concerts." />}
+      {events && events.length === 0 && (
+        <RadarEmpty
+          text="No concerts near you yet. Check your location and radius in Settings → Radar."
+          action={
+            <Button component={Link} to="/settings/radar">
+              Open Radar settings
+            </Button>
+          }
+        />
+      )}
+      {visible.map((e) => (
+        <EventRow key={e.id} event={e} />
+      ))}
+    </RadarPage>
   );
 }

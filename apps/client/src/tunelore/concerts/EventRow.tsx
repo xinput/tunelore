@@ -1,0 +1,81 @@
+import { CalendarMonth, InfoOutlined } from "@mui/icons-material";
+import { Button, Chip, IconButton, Tooltip } from "@mui/material";
+import { useState } from "react";
+
+import CoverPlay from "../common/CoverPlay";
+import RadarRow from "../common/RadarRow";
+import { getEventTitle } from "../eventTitle";
+import { downloadIcs } from "../ics";
+import type { EventFeedItem } from "../types";
+import EventArtists, { formatEventDateTime } from "./EventArtists";
+import EventDetailSheet from "./EventDetailSheet";
+
+import s from "./index.module.css";
+
+export default function EventRow({ event }: { event: EventFeedItem }) {
+  const [open, setOpen] = useState(false);
+  const title = getEventTitle(event);
+  const link = event.ticketUrl || event.eventUrl;
+  const date = formatEventDateTime(event.datetime);
+  const km = `${Math.round(event.distanceKm)} km`;
+  const meta = [date, event.venueCity, event.venueName, km].filter(Boolean);
+
+  return (
+    <>
+      <RadarRow
+        media={<CoverPlay src={event.thumbUrl} alt={title} />}
+        title={
+          event.isFestival ? (
+            <span className={s.titleLine}>
+              <Chip size="small" variant="outlined" label="Festival" />
+              <span className={s.titleText}>{title}</span>
+            </span>
+          ) : (
+            title
+          )
+        }
+        titleAttr={title}
+        lines={[
+          meta.join(" · "),
+          <EventArtists key="artists" artists={event.artists} />,
+        ]}
+        lineTitles={[
+          meta.join(" · "),
+          event.artists.map((a) => a.name).join(", "),
+        ]}
+        actions={
+          <>
+            {link && (
+              <Button
+                size="small"
+                variant="outlined"
+                component="a"
+                href={link}
+                target="_blank"
+                rel="noreferrer">
+                {event.ticketUrl ? "Tickets" : "Info"}
+              </Button>
+            )}
+            <Tooltip title="Add to calendar">
+              <IconButton
+                aria-label="Add to calendar"
+                onClick={() => downloadIcs(event)}>
+                <CalendarMonth />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Details">
+              <IconButton aria-label="Details" onClick={() => setOpen(true)}>
+                <InfoOutlined />
+              </IconButton>
+            </Tooltip>
+          </>
+        }
+      />
+      <EventDetailSheet
+        event={event}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
