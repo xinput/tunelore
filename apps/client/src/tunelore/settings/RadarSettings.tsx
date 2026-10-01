@@ -22,6 +22,7 @@ import {
   currentPushState,
   disablePush,
   enablePush,
+  isIos,
   pushSupport,
 } from "../push";
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
@@ -37,10 +38,6 @@ const INTERVALS: { value: IntervalHours; label: string }[] = [
 
 const IOS_HINT =
   'On iPhone, push works only after "Add to Home Screen" (iOS 16.4 or later).';
-
-const isIosDevice = () =>
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 interface NumberFieldProps {
   label: string;
@@ -218,7 +215,7 @@ export default function RadarSettings() {
   const sendTest = async () => {
     try {
       const { data: result } = await tuneloreApi.testNotification();
-      const { push, ntfy } = result as { push: number; ntfy: boolean };
+      const { push, ntfy } = result;
       dispatch(
         alertMessage({
           level: "info",
@@ -391,7 +388,7 @@ export default function RadarSettings() {
           }
         />
         {pushHelp && <Text size="small">{pushHelp}</Text>}
-        {support === "supported" && isIosDevice() && (
+        {support === "supported" && isIos() && (
           <Text size="small">{IOS_HINT}</Text>
         )}
         <SettingLine

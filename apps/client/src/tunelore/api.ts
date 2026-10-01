@@ -42,7 +42,7 @@ export const tuneloreApi = {
     axios.post("/tunelore/push/subscribe", sub),
   unsubscribe: (endpoint: string): Promise<{ data: void }> =>
     axios.delete("/tunelore/push/subscribe", { data: { endpoint } }),
-  testNotification: (): Promise<{ data: unknown }> =>
+  testNotification: (): Promise<{ data: { push: number; ntfy: boolean } }> =>
     axios.post("/tunelore/notify/test"),
   playAlbum: (uri: string): Promise<{ data: void }> =>
     axios.post("/tunelore/play", { uri }),

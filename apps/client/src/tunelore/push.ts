@@ -2,7 +2,7 @@ import { tuneloreApi } from "./api";
 
 export type PushSupport = "supported" | "ios-needs-home-screen" | "unsupported";
 
-function isIos(): boolean {
+export function isIos(): boolean {
   const ua = navigator.userAgent;
   if (/iPad|iPhone|iPod/.test(ua)) return true;
   // iPadOS reports a desktop Mac UA but has touch.
@@ -62,6 +62,7 @@ export async function enablePush(): Promise<
       return "unsupported";
     }
   }
+  if (!registration.active) await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     const { data } = await tuneloreApi.pushKey();
