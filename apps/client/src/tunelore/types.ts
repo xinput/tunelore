@@ -1,0 +1,85 @@
+export type ReleaseType = "album" | "single" | "ep";
+export type EventProvider = "eventim" | "ticketmaster" | "jambase";
+
+export interface Release {
+  id: string;
+  artistId: string;
+  artistName: string;
+  title: string;
+  type: ReleaseType;
+  releaseDate: string;
+  spotifyUrl: string;
+  spotifyUri: string;
+  coverUrl: string | null;
+  firstSeenAt: string;
+}
+
+export interface TlEvent {
+  id: string;
+  provider: EventProvider;
+  artistName: string;
+  artistId: string | null;
+  eventName: string;
+  performers: string[];
+  venueName: string | null;
+  venueCity: string | null;
+  venueLat: number | null;
+  venueLon: number | null;
+  datetime: string;
+  ticketUrl: string | null;
+  eventUrl: string | null;
+  thumbUrl: string | null;
+}
+
+export type DisplayEvent = TlEvent & {
+  isFestival: boolean;
+  festivalName: string | null;
+  artists: { name: string; artistId: string | null }[];
+};
+
+export type Reasons = { followed: boolean; plays: number };
+export type ReleaseFeedItem = Release & { reasons: Reasons };
+export type EventFeedItem = DisplayEvent & {
+  plays: number;
+  distanceKm: number;
+};
+
+export type IntervalHours = 6 | 12 | 24 | 48 | 72 | 168;
+
+export interface TlSettings {
+  ntfy: { url: string | null; topic: string | null };
+  notify: { releases: boolean; events: boolean };
+  events: {
+    lat: number | null;
+    lon: number | null;
+    radiusKm: number;
+    intervalHours: IntervalHours;
+    fallbackProviders: boolean;
+    lastSyncAt: string | null;
+  };
+  scope: { playThreshold: number; windowDays: number };
+  baselineAt: { releases: string | null; events: string | null };
+}
+
+export interface SettingsResponse {
+  settings: TlSettings;
+  followScopeMissing: boolean;
+}
+
+export type SettingsPatch = {
+  ntfy?: { url?: string | null; topic?: string | null };
+  notify?: { releases?: boolean; events?: boolean };
+  events?: {
+    lat?: number | null;
+    lon?: number | null;
+    radiusKm?: number;
+    intervalHours?: IntervalHours;
+    fallbackProviders?: boolean;
+  };
+  scope?: { playThreshold?: number; windowDays?: number };
+};
+
+export interface ArtistRadar {
+  releases: ReleaseFeedItem[];
+  events: EventFeedItem[];
+}
