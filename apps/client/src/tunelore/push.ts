@@ -43,14 +43,22 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+function keyMatches(sub: PushSubscription, key: Uint8Array): boolean {
+  const current = sub.options.applicationServerKey;
+  if (!current) return false;
+  const a = new Uint8Array(current);
+  return a.length === key.length && a.every((v, i) => v === key[i]);
+}
+
 // Must be called from a click handler (permission prompt needs a user gesture).
 export async function enablePush(): Promise<
-  "enabled" | "denied" | "unsupported"
+  "enabled" | "denied" | "dismissed" | "unsupported"
 > {
   if (pushSupport() !== "supported") return "unsupported";
   if (Notification.permission === "denied") return "denied";
   if (Notification.permission !== "granted") {
     const permission = await Notification.requestPermission();
+    if (permission === "default") return "dismissed";
     if (permission !== "granted") return "denied";
   }
   let registration = await navigator.serviceWorker.getRegistration();
@@ -64,11 +72,16 @@ export async function enablePush(): Promise<
   }
   if (!registration.active) await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
+  const { data } = await tuneloreApi.pushKey();
+  const serverKey = urlBase64ToUint8Array(data.publicKey);
+  if (subscription && !keyMatches(subscription, serverKey)) {
+    await subscription.unsubscribe();
+    subscription = null;
+  }
   if (!subscription) {
-    const { data } = await tuneloreApi.pushKey();
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(data.publicKey),
+      applicationServerKey: serverKey,
     });
   }
   await tuneloreApi.subscribe(subscription.toJSON());

@@ -195,6 +195,14 @@ export default function RadarSettings() {
         const result = await enablePush();
         setPushOn(result === "enabled");
         setPushDenied(result === "denied");
+        if (result === "dismissed") {
+          dispatch(
+            alertMessage({
+              level: "info",
+              message: "Notifications were not enabled",
+            }),
+          );
+        }
       } else {
         await disablePush();
         setPushOn(false);
@@ -250,7 +258,7 @@ export default function RadarSettings() {
     }
   };
 
-  const useMyLocation = () => {
+  const fillMyLocation = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       dispatch(
         alertMessage({
@@ -425,7 +433,7 @@ export default function RadarSettings() {
         />
         <SettingLine
           left="Location"
-          right={<Button onClick={useMyLocation}>Use my location</Button>}
+          right={<Button onClick={fillMyLocation}>Use my location</Button>}
         />
         <SettingLine
           left="Radius in km"
