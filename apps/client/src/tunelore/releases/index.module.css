@@ -28,7 +28,7 @@
   gap: 16px;
   padding: 8px;
   border-radius: 6px;
-  background-color: var(--background-paper, transparent);
+  background-color: var(--hover);
 }
 
 .cover {

@@ -1,5 +1,6 @@
 import { PlayArrow } from "@mui/icons-material";
 import { IconButton } from "@mui/material";
+import axios from "axios";
 import { Link } from "react-router-dom";
 
 import { DateFormatter } from "../../services/date";
@@ -28,7 +29,9 @@ export default function ReleaseCard({ release }: { release: ReleaseFeedItem }) {
     try {
       await tuneloreApi.playAlbum(release.spotifyUri);
     } catch (e) {
-      const status = (e as any)?.response?.data?.spotifyStatus;
+      const status = axios.isAxiosError(e)
+        ? e.response?.data?.spotifyStatus
+        : undefined;
       let message = "Could not play album";
       if (status === 404) {
         message = "Could not play the album, no active player detected";
@@ -45,7 +48,7 @@ export default function ReleaseCard({ release }: { release: ReleaseFeedItem }) {
         <img
           className={s.image}
           alt="cover"
-          src={release.coverUrl ?? "no_data.png"}
+          src={release.coverUrl ?? "/no_data.png"}
           height={64}
           width={64}
         />

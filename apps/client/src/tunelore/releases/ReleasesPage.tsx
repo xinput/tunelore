@@ -3,10 +3,10 @@ import { useMemo, useState } from "react";
 
 import Header from "../../components/Header";
 import Loader from "../../components/Loader";
-import { useAPI } from "../../services/hooks/hooks";
 import { tuneloreApi } from "../api";
 import EmptyFeed from "../common/EmptyFeed";
 import SortSelect from "../common/SortSelect";
+import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { ReleaseType } from "../types";
 import ReleaseCard from "./ReleaseCard";
 
@@ -36,7 +36,7 @@ function toggle<T>(set: Set<T>, value: T) {
 }
 
 export default function ReleasesPage() {
-  const releases = useAPI(tuneloreApi.releases);
+  const { data: releases, error } = useTuneloreFeed(tuneloreApi.releases);
   const [sort, setSort] = useState<Sort>("newest");
   const [types, setTypes] = useState<Set<ReleaseType>>(
     new Set(["album", "single", "ep"]),
@@ -73,7 +73,8 @@ export default function ReleasesPage() {
         hideInterval
       />
       <div className={s.content}>
-        {!releases && <Loader />}
+        {!releases && !error && <Loader />}
+        {error && <EmptyFeed text="Could not load releases." />}
         {releases && (
           <>
             <div className={s.toolbar}>
