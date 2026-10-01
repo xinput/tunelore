@@ -1,3 +1,4 @@
+import { logger } from "../logger";
 import { Version } from "../version";
 import { githubHttpClientFactory } from "./queuedHttpClient.providers";
 
@@ -68,13 +69,20 @@ export class GithubAPI {
   }
 
   static async lastVersion() {
-    const lastGithubTag = (await this.releases()).sort(
-      (a, b) =>
-        new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
-    )[0]?.tag_name;
-    if (!lastGithubTag) {
+    try {
+      const lastGithubTag = (await this.releases()).sort(
+        (a, b) =>
+          new Date(b.published_at).getTime() -
+          new Date(a.published_at).getTime(),
+      )[0]?.tag_name;
+      if (!lastGithubTag) {
+        return undefined;
+      }
+      return Version.from(lastGithubTag);
+    } catch (e) {
+      // The release repository is private: GitHub answers 404 without a token.
+      logger.debug(`Could not fetch the last release: ${e}`);
       return undefined;
     }
-    return Version.from(lastGithubTag);
   }
 }

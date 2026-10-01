@@ -16,6 +16,8 @@ permissions:
 
 jobs:
   build:
+    # A dispatch from a branch must never overwrite `latest`.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
