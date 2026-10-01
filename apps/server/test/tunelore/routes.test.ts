@@ -6,6 +6,7 @@ import webpush from "web-push";
 import { app } from "../../src/app";
 import { HttpError } from "../../src/tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../../src/tools/apis/spotifyApi";
+import { logger } from "../../src/tools/logger";
 import {
   EventModel,
   GlobalModel,
@@ -13,6 +14,7 @@ import {
   ReleaseModel,
   WatchlistModel,
 } from "../../src/tunelore/models";
+import { triggerSync } from "../../src/tunelore/scheduler";
 import { updateSettings } from "../../src/tunelore/settings";
 import {
   authCookie,
@@ -32,6 +34,11 @@ vi.mock("web-push", () => ({
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   LogLevelAccepts: vi.fn(() => false),
+}));
+
+vi.mock("../../src/tunelore/scheduler", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/tunelore/scheduler")>()),
+  triggerSync: vi.fn(),
 }));
 
 useMemoryMongo();
@@ -78,6 +85,7 @@ const routes: [string, string][] = [
   ["delete", "/tunelore/push/subscribe"],
   ["post", "/tunelore/notify/test"],
   ["post", "/tunelore/play"],
+  ["post", "/tunelore/sync"],
 ];
 
 describe("auth", () => {
@@ -289,5 +297,30 @@ describe("play", () => {
       .send({ uri: ALBUM });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ spotifyStatus: 404 });
+  });
+});
+
+describe("sync", () => {
+  beforeEach(() => {
+    vi.mocked(triggerSync).mockReset();
+  });
+
+  it("POST /tunelore/sync starts a sync and answers 202 at once", async () => {
+    const { cookie } = await login();
+    vi.mocked(triggerSync).mockReturnValue(new Promise<void>(() => {}));
+    const res = await request(app).post("/tunelore/sync").set("Cookie", cookie);
+    expect(res.status).toBe(202);
+    expect(triggerSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("POST /tunelore/sync logs a failing sync", async () => {
+    const { cookie } = await login();
+    const err = new Error("boom");
+    vi.mocked(triggerSync).mockRejectedValue(err);
+    const res = await request(app).post("/tunelore/sync").set("Cookie", cookie);
+    expect(res.status).toBe(202);
+    await vi.waitFor(() =>
+      expect(logger.error).toHaveBeenCalledWith("Tunelore: sync failed", err),
+    );
   });
 });

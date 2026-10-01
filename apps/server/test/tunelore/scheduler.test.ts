@@ -2,17 +2,26 @@ import cron from "node-cron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Lock } from "../../src/tools/lock";
+import { logger } from "../../src/tools/logger";
 import { runEventSync } from "../../src/tunelore/events/sync";
-import { tuneloreModels } from "../../src/tunelore/models";
+import { getGlobal, tuneloreModels } from "../../src/tunelore/models";
 import { initVapid } from "../../src/tunelore/notifications";
 import { runReleaseSync } from "../../src/tunelore/releases";
-import { startTunelore, withLock } from "../../src/tunelore/scheduler";
+import {
+  startTunelore,
+  triggerSync,
+  withLock,
+} from "../../src/tunelore/scheduler";
 
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 vi.mock("node-cron", () => ({
   default: { schedule: vi.fn(), validate: vi.fn() },
+}));
+vi.mock("../../src/tunelore/models", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/tunelore/models")>()),
+  getGlobal: vi.fn(),
 }));
 vi.mock("../../src/tunelore/notifications", () => ({
   initVapid: vi.fn().mockResolvedValue("key"),
@@ -57,13 +66,59 @@ describe("withLock", () => {
   });
 });
 
+describe("triggerSync", () => {
+  beforeEach(() => {
+    vi.mocked(runReleaseSync).mockClear();
+    vi.mocked(runEventSync).mockClear();
+  });
+
+  it("runs the release sync, then the event sync", async () => {
+    const order: string[] = [];
+    vi.mocked(runReleaseSync).mockImplementationOnce(async () => {
+      order.push("release");
+    });
+    vi.mocked(runEventSync).mockImplementationOnce(async () => {
+      order.push("event");
+    });
+    await triggerSync();
+    expect(order).toEqual(["release", "event"]);
+  });
+
+  it("skips a sync that is already running", async () => {
+    let release!: () => void;
+    vi.mocked(runReleaseSync).mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          release = r;
+        }),
+    );
+    const first = triggerSync();
+    await vi.waitFor(() => expect(runReleaseSync).toHaveBeenCalledTimes(1));
+    await triggerSync();
+    expect(runReleaseSync).toHaveBeenCalledTimes(1);
+    release();
+    await first;
+  });
+});
+
 describe("startTunelore", () => {
   beforeEach(() => {
     vi.mocked(cron.schedule).mockClear();
     vi.mocked(cron.validate).mockReset();
     vi.mocked(initVapid).mockClear();
+    vi.mocked(logger.error).mockClear();
+    vi.mocked(runReleaseSync).mockClear();
+    vi.mocked(runEventSync).mockClear();
+    vi.mocked(getGlobal).mockResolvedValue({
+      releasesCheckedAt: new Date("2026-09-30T08:00:00Z"),
+    } as never);
     delete process.env.RELEASE_CRON;
   });
+
+  const stubIndexes = () =>
+    tuneloreModels.forEach((m) =>
+      vi.spyOn(m, "syncIndexes").mockResolvedValue([] as never),
+    );
 
   it("syncs indexes, inits VAPID, then schedules both jobs", async () => {
     vi.mocked(cron.validate).mockReturnValue(true);
@@ -102,5 +157,38 @@ describe("startTunelore", () => {
     );
     await startTunelore();
     expect(vi.mocked(cron.schedule).mock.calls[0]![0]).toBe("0 8 * * *");
+  });
+
+  it("runs an initial sync when releases were never checked", async () => {
+    vi.mocked(cron.validate).mockReturnValue(true);
+    stubIndexes();
+    vi.mocked(getGlobal).mockResolvedValue({
+      releasesCheckedAt: null,
+    } as never);
+    await startTunelore();
+    await vi.waitFor(() => expect(runEventSync).toHaveBeenCalledTimes(1));
+    expect(runReleaseSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not run an initial sync after a previous release check", async () => {
+    vi.mocked(cron.validate).mockReturnValue(true);
+    stubIndexes();
+    await startTunelore();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(runReleaseSync).not.toHaveBeenCalled();
+    expect(runEventSync).not.toHaveBeenCalled();
+  });
+
+  it("still schedules both jobs when init fails", async () => {
+    vi.mocked(cron.validate).mockReturnValue(true);
+    tuneloreModels.forEach((m) =>
+      vi.spyOn(m, "syncIndexes").mockRejectedValue(new Error("db down")),
+    );
+    await expect(startTunelore()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      "Tunelore: init failed",
+      expect.any(Error),
+    );
+    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(2);
   });
 });

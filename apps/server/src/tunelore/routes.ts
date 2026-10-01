@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 
 import { HttpError } from "../tools/apis/queueHttpClient";
+import { logger } from "../tools/logger";
 import { logged, validate, withHttpClient } from "../tools/middleware";
 import type { LoggedRequest, SpotifyRequest } from "../tools/types";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
@@ -12,6 +13,7 @@ import {
   type TlSettings,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
+import { triggerSync } from "./scheduler";
 import { getSettings, settingsPatchSchema, updateSettings } from "./settings";
 
 export const router = Router();
@@ -118,4 +120,9 @@ router.post("/play", logged, withHttpClient, async (req, res) => {
     throw e;
   }
   res.status(204).end();
+});
+
+router.post("/sync", logged, (_req, res) => {
+  triggerSync().catch((e) => logger.error("Tunelore: sync failed", e));
+  res.status(202).end();
 });

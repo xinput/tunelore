@@ -4,7 +4,7 @@ import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
 import { getTuneloreEnv } from "./env";
 import { runEventSync } from "./events/sync";
-import { tuneloreModels } from "./models";
+import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { runReleaseSync } from "./releases";
 
@@ -38,10 +38,24 @@ export function withLock(
   };
 }
 
+const releaseJob = withLock(releaseLock, () => runReleaseSync());
+const eventJob = withLock(eventLock, () => runEventSync());
+
+/** Release sync, then event sync; a sync that is already running is skipped. */
+export async function triggerSync(): Promise<void> {
+  await releaseJob();
+  await eventJob();
+}
+
 export async function startTunelore(): Promise<void> {
-  // The tl_global singleton unique index must exist before getGlobal runs.
-  await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
-  await initVapid();
+  try {
+    // The tl_global singleton unique index must exist before getGlobal runs.
+    await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
+    await initVapid();
+  } catch (e) {
+    // Keep scheduling: syncs may recover, and /push/key inits VAPID lazily.
+    logger.error("Tunelore: init failed", e);
+  }
 
   let releaseCron = getTuneloreEnv().RELEASE_CRON;
   if (!cron.validate(releaseCron)) {
@@ -50,12 +64,11 @@ export async function startTunelore(): Promise<void> {
     );
     releaseCron = DEFAULT_RELEASE_CRON;
   }
-  cron.schedule(
-    releaseCron,
-    withLock(releaseLock, () => runReleaseSync()),
-  );
-  cron.schedule(
-    EVENT_CRON,
-    withLock(eventLock, () => runEventSync()),
-  );
+  cron.schedule(releaseCron, releaseJob);
+  cron.schedule(EVENT_CRON, eventJob);
+
+  // Fresh install: do not wait for the next RELEASE_CRON tick.
+  if ((await getGlobal()).releasesCheckedAt === null) {
+    void triggerSync();
+  }
 }
