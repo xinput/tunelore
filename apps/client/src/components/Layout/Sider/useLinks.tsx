@@ -16,6 +16,10 @@ import {
   ShareOutlined,
   Speed,
   SpeedOutlined,
+  NewReleases,
+  NewReleasesOutlined,
+  Event,
+  EventOutlined,
 } from "@mui/icons-material";
 import { useSelector } from "react-redux";
 import { selectAffinityEnabled } from "../../../services/redux/modules/settings/selector";
@@ -64,6 +68,23 @@ export function useLinks() {
           link: "/top/albums",
           icon: <AlbumOutlined />,
           iconOn: <Album />,
+        },
+      ],
+    },
+    {
+      label: "Radar",
+      items: [
+        {
+          label: "Releases",
+          link: "/releases",
+          icon: <NewReleasesOutlined />,
+          iconOn: <NewReleases />,
+        },
+        {
+          label: "Concerts",
+          link: "/concerts",
+          icon: <EventOutlined />,
+          iconOn: <Event />,
         },
       ],
     },
