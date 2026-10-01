@@ -7,7 +7,11 @@ import { SettingsModel, type AlertKind, type TlSettings } from "./models";
 export const settingsPatchSchema = z.strictObject({
   ntfy: z
     .strictObject({
-      url: z.url().nullable().optional(),
+      url: z
+        .url()
+        .refine((v) => /^https?:\/\//.test(v), "ntfy url must be http or https")
+        .nullable()
+        .optional(),
       topic: z
         .string()
         .regex(/^[A-Za-z0-9_-]{1,64}$/)

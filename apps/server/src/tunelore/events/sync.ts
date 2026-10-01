@@ -5,7 +5,7 @@ import { logger } from "../../tools/logger";
 import { deliverNew, type Notifier } from "../alerts";
 import { EventModel, WatchlistModel, type TlEvent } from "../models";
 import type { TlSettings } from "../models";
-import { logOnlyNotifier } from "../releases";
+import { notify } from "../notifications";
 import { getSettings, setEventsSyncedAt } from "../settings";
 import { watchedIds } from "../watchlist";
 import { deduplicateEvents } from "./dedupe";
@@ -18,10 +18,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export type EventSyncDeps = { notifier: Notifier; now: () => Date };
 
-const defaultDeps: EventSyncDeps = {
-  notifier: logOnlyNotifier,
-  now: () => new Date(),
-};
+const defaultDeps: EventSyncDeps = { notifier: notify, now: () => new Date() };
 
 export function isDue(settings: TlSettings, now: Date): boolean {
   const { lastSyncAt, intervalHours } = settings.events;

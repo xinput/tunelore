@@ -5,6 +5,7 @@ import { SpotifyAPI, type SpotifyAlbumItem } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { deliverNew, type Notifier } from "./alerts";
 import { GlobalModel, ReleaseModel, getGlobal, type Release } from "./models";
+import { notify } from "./notifications";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,16 +21,9 @@ export type ReleaseSyncDeps = {
   now: () => Date;
 };
 
-/** Placeholder notifier until real delivery lands; swap it here in one place. */
-export const logOnlyNotifier: Notifier = async (userId, kind, items) => {
-  logger.info(
-    `Tunelore would send ${items.length} ${kind} notification(s) to ${userId}`,
-  );
-};
-
 export const defaultDeps: ReleaseSyncDeps = {
   spotifyFor: (userId) => new SpotifyAPI(userId),
-  notifier: logOnlyNotifier,
+  notifier: notify,
   now: () => new Date(),
 };
 

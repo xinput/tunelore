@@ -62,6 +62,7 @@ it.each([
   [{ events: { lat: 91 } }],
   [{ scope: { playThreshold: 0 } }],
   [{ ntfy: { url: "not a url" } }],
+  [{ ntfy: { url: "file:///etc/passwd" } }],
   [{ ntfy: { topic: "has space" } }],
   [{ events: { radiusKm: 501 } }],
   [{ events: { lastSyncAt: new Date() } }],
