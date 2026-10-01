@@ -253,7 +253,7 @@ Client (`:3000`) and server (`:8080`) are separate origins. The service worker l
 
 ### Upstream merges
 
-Manual: `git fetch upstream && git merge upstream/master`. Conflicts are expected only in the hook-in files listed in section 2.
+Manual: `git fetch upstream && git merge upstream/master`. Conflicts are expected in the hook-in files listed in section 2, and also in: the three `package.json` version fields (keep ours), the deleted upstream workflows (keep deleted), `Dockerfile.server.production`, `apps/client/scripts/run/variables.sh`, `Sider.tsx` and `githubApi.ts`.
 
 ## 8. Testing
 

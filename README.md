@@ -62,12 +62,14 @@ Tunelore needs your own Spotify app (client ID and secret) from the [Spotify dev
 Tunelore ships as two images on GHCR (`ghcr.io/xinput/tunelore-server` and `ghcr.io/xinput/tunelore-client`, `linux/amd64`) plus MongoDB. The images are private, so log in first with `docker login ghcr.io` using a token with `read:packages`.
 
 ```sh
-export API_ENDPOINT=http://localhost:8080
-export CLIENT_ENDPOINT=http://localhost:3000
+export API_ENDPOINT=http://127.0.0.1:8080
+export CLIENT_ENDPOINT=http://127.0.0.1:3000
 export SPOTIFY_PUBLIC=<your Spotify client ID>
 export SPOTIFY_SECRET=<your Spotify client secret>
 docker compose -f docker-compose.tunelore.yml up -d
 ```
+
+Spotify rejects `localhost` redirect URIs, so use `127.0.0.1` and register `http://127.0.0.1:8080/oauth/spotify/callback` as the redirect URI in your Spotify app.
 
 Data is stored in `./tunelore_db`. The database is called `tunelore`.
 
@@ -92,6 +94,10 @@ Web Push (VAPID) keys are generated and stored in the database on first use, and
 4. Stop Spotinews.
 
 On iOS, Web Push only works after you add Tunelore to the home screen (Share, then Add to Home Screen) and open it from there.
+
+## Releases
+
+Every green push to `main` is released automatically. The release workflow bumps the version and pushes a version-bump commit to `main` as the bot, so run `git pull` before your next push.
 
 ## Credits and license
 
