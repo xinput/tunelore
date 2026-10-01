@@ -16,6 +16,7 @@ import {
 } from "../../src/tunelore/models";
 import {
   getSettings,
+  setBaseline,
   setEventsSyncedAt,
   updateSettings,
 } from "../../src/tunelore/settings";
@@ -182,9 +183,14 @@ describe("syncUserEvents", () => {
       updatedAt: NOW,
     });
     const f = stubFetch(() => jsonResponse({}));
+    vi.mocked(logger.info).mockClear();
     await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
     expect(f).not.toHaveBeenCalled();
     expect((await getSettings(u._id)).events.lastSyncAt).toBeNull();
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.stringContaining("has no location"),
+    );
+    expect(logger.info).not.toHaveBeenCalled();
   });
 
   it("skips a user without a watchlist", async () => {
@@ -251,6 +257,7 @@ describe("syncUserEvents", () => {
       process.env.TICKETMASTER_API_KEY = "tm_key";
       process.env.JAMBASE_API_KEY = "jb_key";
       const u = await userWithWatchlist({ a: "Artist A" }, true);
+      await setBaseline(u._id, "event", new Date("2026-09-01T00:00:00Z"));
       stubFetch((url) => {
         if (url.hostname === "public-api.eventim.com")
           return jsonResponse({}, 500);
@@ -258,6 +265,73 @@ describe("syncUserEvents", () => {
           return jsonResponse({}, 500);
         return jsonResponse({ events: [], pagination: { totalPages: 1 } });
       });
+      await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+      expect((await getSettings(u._id)).events.lastSyncAt).toEqual(NOW);
+    });
+  });
+
+  describe("failed first sync", () => {
+    const e1 = eventimProduct("e1", "Artist A", ["Artist A"], {
+      date: "2026-11-01",
+      geo: NEAR,
+    });
+
+    it("does not burn the baseline when Eventim fails", async () => {
+      const u = await userWithWatchlist();
+      let ok = false;
+      stubFetch(() =>
+        ok
+          ? jsonResponse({ totalPages: 1, products: [e1] })
+          : jsonResponse({}, 500),
+      );
+      const notifier = vi.fn();
+      await syncUserEvents(u._id, { notifier, now: () => NOW });
+      const s = await getSettings(u._id);
+      expect(s.baselineAt.events).toBeNull();
+      expect(s.events.lastSyncAt).toBeNull();
+      expect(await AlertModel.countDocuments()).toBe(0);
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("baseline"),
+      );
+
+      ok = true;
+      await syncUserEvents(u._id, { notifier, now: () => NOW });
+      expect(notifier).not.toHaveBeenCalled();
+      expect(await AlertModel.find().distinct("status")).toEqual(["baseline"]);
+      expect((await getSettings(u._id)).events.lastSyncAt).toEqual(NOW);
+    });
+
+    it("keeps partial Eventim results but retries the baseline", async () => {
+      const u = await userWithWatchlist({ a: "Artist A", b: "Artist B" });
+      stubFetch((url) =>
+        url.searchParams.get("search_term") === "Artist A"
+          ? jsonResponse({ totalPages: 1, products: [e1] })
+          : jsonResponse({}, 429),
+      );
+      await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+      expect(await EventModel.find().distinct("id")).toEqual(["ev_e1_artista"]);
+      expect(await AlertModel.countDocuments()).toBe(0);
+      expect((await getSettings(u._id)).baselineAt.events).toBeNull();
+    });
+
+    it("baselines on fallback events when Eventim fails", async () => {
+      process.env.TICKETMASTER_API_KEY = "tm_key";
+      const u = await userWithWatchlist({ a: "Artist A" }, true);
+      stubFetch((url) => {
+        if (url.hostname === "public-api.eventim.com")
+          return jsonResponse({}, 500);
+        if (url.hostname === "app.ticketmaster.com") return tmResponse();
+        return jsonResponse({ events: [], pagination: { totalPages: 1 } });
+      });
+      await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+      expect((await getSettings(u._id)).baselineAt.events).toEqual(NOW);
+      expect((await getSettings(u._id)).events.lastSyncAt).toEqual(NOW);
+    });
+
+    it("still delivers when Eventim fails after the baseline exists", async () => {
+      const u = await userWithWatchlist();
+      await setBaseline(u._id, "event", new Date("2026-09-01T00:00:00Z"));
+      stubFetch(() => jsonResponse({}, 500));
       await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
       expect((await getSettings(u._id)).events.lastSyncAt).toEqual(NOW);
     });

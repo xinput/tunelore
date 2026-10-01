@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { SpotifyAlbumItem } from "../../src/tools/apis/spotifyApi";
+import { logger } from "../../src/tools/logger";
 import {
   AlertModel,
   ReleaseModel,
+  getGlobal,
   type Release,
 } from "../../src/tunelore/models";
 import {
@@ -12,6 +14,7 @@ import {
   toRelease,
   type ReleaseSpotify,
 } from "../../src/tunelore/releases";
+import { getSettings, setBaseline } from "../../src/tunelore/settings";
 import { makeUser, useMemoryMongo } from "./helpers";
 
 vi.mock("../../src/tools/logger", () => ({
@@ -194,7 +197,59 @@ describe("runReleaseSync", () => {
       notifier: vi.fn(),
       now: () => NOW,
     });
-    const { getGlobal } = await import("../../src/tunelore/models");
     expect((await getGlobal()).releasesCheckedAt).toEqual(NOW);
+  });
+
+  describe("every artist fetch fails", () => {
+    const failing = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums: vi.fn(async () => {
+        throw new Error("spotify down");
+      }),
+    };
+
+    it("keeps the release baseline open and the lookback unchanged", async () => {
+      const u = await makeUser();
+      const notifier = vi.fn();
+      await runReleaseSync({
+        spotifyFor: () => failing as unknown as ReleaseSpotify,
+        notifier,
+        now: () => NOW,
+      });
+      expect((await getSettings(u._id)).baselineAt.releases).toBeNull();
+      expect((await getGlobal()).releasesCheckedAt).toBeNull();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("every artist"),
+      );
+
+      const ok = {
+        followedArtists: async () => [{ id: "a", name: "A" }],
+        artistAlbums: async () => [album("r1")],
+      };
+      await runReleaseSync({
+        spotifyFor: () => ok as unknown as ReleaseSpotify,
+        notifier,
+        now: () => NOW,
+      });
+      expect(notifier).not.toHaveBeenCalled();
+      expect(await AlertModel.find().distinct("status")).toEqual(["baseline"]);
+      expect((await getGlobal()).releasesCheckedAt).toEqual(NOW);
+    });
+
+    it("still runs delivery for users that already have a baseline", async () => {
+      const u = await makeUser();
+      await setBaseline(u._id, "release", new Date("2026-09-01T00:00:00Z"));
+      await ReleaseModel.create({
+        ...toRelease(album("known"), { id: "a", name: "A" }, NOW),
+      });
+      const notifier = vi.fn();
+      await runReleaseSync({
+        spotifyFor: () => failing as unknown as ReleaseSpotify,
+        notifier,
+        now: () => NOW,
+      });
+      expect(notifier).toHaveBeenCalledTimes(1);
+      expect((await getGlobal()).releasesCheckedAt).toBeNull();
+    });
   });
 });

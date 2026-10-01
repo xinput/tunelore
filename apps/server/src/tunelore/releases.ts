@@ -6,6 +6,7 @@ import { logger } from "../tools/logger";
 import { deliverNew, type Notifier } from "./alerts";
 import { GlobalModel, ReleaseModel, getGlobal, type Release } from "./models";
 import { notify } from "./notifications";
+import { getSettings } from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -97,9 +98,11 @@ export async function runReleaseSync(
     }
   }
 
+  let fetched = 0;
   for (const [id, { name, userId }] of artists) {
     try {
       const albums = await deps.spotifyFor(userId).artistAlbums(id);
+      fetched += 1;
       for (const item of albums) {
         if (item.release_date < since) {
           continue;
@@ -116,8 +119,22 @@ export async function runReleaseSync(
     }
   }
 
+  // Spotify outage: a first baseline now would be empty and later alert all.
+  const allFailed = artists.size > 0 && fetched === 0;
+  if (allFailed) {
+    logger.warn(
+      "Tunelore: release fetch failed for every artist; keeping baselines open and the lookback unchanged",
+    );
+  }
+
   for (const { userId, ids } of watched.values()) {
     try {
+      if (
+        allFailed &&
+        (await getSettings(userId)).baselineAt.releases === null
+      ) {
+        continue;
+      }
       const releases = await ReleaseModel.find({ artistId: { $in: ids } })
         .sort({ releaseDate: -1 })
         .lean();
@@ -127,8 +144,10 @@ export async function runReleaseSync(
     }
   }
 
-  await GlobalModel.updateOne(
-    { singleton: "global" },
-    { $set: { releasesCheckedAt: now } },
-  );
+  if (!allFailed) {
+    await GlobalModel.updateOne(
+      { singleton: "global" },
+      { $set: { releasesCheckedAt: now } },
+    );
+  }
 }

@@ -42,7 +42,7 @@ export async function syncUserEvents(
   const { lat, lon, radiusKm, fallbackProviders } = settings.events;
 
   if (lat === null || lon === null) {
-    logger.info(
+    logger.debug(
       `Tunelore: user ${userId} has no location, skipping event sync`,
     );
     return;
@@ -87,6 +87,19 @@ export async function syncUserEvents(
         updateOne: { filter: { id: e.id }, update: { $set: e }, upsert: true },
       })),
     );
+  }
+
+  // A failed first run would baseline too little and alert the rest later.
+  if (
+    eventim.hadError &&
+    settings.baselineAt.events === null &&
+    tm.length === 0 &&
+    jb.length === 0
+  ) {
+    logger.warn(
+      `Tunelore: event providers failed for user ${userId} before the first baseline, retrying next tick`,
+    );
+    return;
   }
 
   const day = today(now);
