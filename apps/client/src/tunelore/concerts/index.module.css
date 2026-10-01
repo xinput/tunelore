@@ -28,11 +28,11 @@
 }
 
 .card:hover {
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 .festival {
-  border-left: 3px solid var(--primary);
+  border-left: 3px solid var(--accent);
 }
 
 .thumb {

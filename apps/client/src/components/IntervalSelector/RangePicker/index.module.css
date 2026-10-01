@@ -50,7 +50,7 @@
 
 .lonelyHovered {
   color: var(--background) !important;
-  background-color: var(--primary) !important;
+  background-color: var(--accent) !important;
   border-radius: 40px !important;
 }
 
@@ -61,7 +61,7 @@
 
 .between {
   color: var(--background) !important;
-  background-color: var(--primary) !important;
+  background-color: var(--accent) !important;
 }
 
 .start {

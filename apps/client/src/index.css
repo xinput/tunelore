@@ -40,7 +40,6 @@ h6 {
   --track-options: 34px;
   --radius: 6px;
   --page-padding: 0 16px 16px 16px;
-  --accent: #00E5AB;
   --header-image-size: 60px;
   --secondary-dark: rgba(255, 255, 255, 0.15);
   --secondary-dark-hover: rgba(255, 255, 255, 0.25);
@@ -52,6 +51,9 @@ h6 {
 
   --primary-tuple: 229, 231, 235;
   --primary: rgb(var(--primary-tuple));
+
+  --accent: #00E5AB;
+  --accent-secondary: #3B82F6;
 
   --text-grey: rgb(90, 90, 90);
   --border-color: rgb(90, 90, 90);
@@ -80,6 +82,9 @@ h6 {
 
   --primary-tuple: 0, 0, 0;
   --primary: rgb(var(--primary-tuple));
+
+  --accent: #00875F;
+  --accent-secondary: #2563EB;
 
   --text-grey: rgb(90, 90, 90);
   --border-color: rgb(227, 229, 233);

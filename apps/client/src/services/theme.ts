@@ -22,7 +22,7 @@ export const useTheme = () => {
     palette: {
       mode: isDark ? "dark" : "light",
       primary: { main: isDark ? "#00E5AB" : "#00875F" },
-      secondary: { main: "#3B82F6" },
+      secondary: { main: isDark ? "#3B82F6" : "#2563EB" },
       ...(isDark && {
         background: { default: "#0B0F14", paper: "#1A1F26" },
         text: { primary: "#E5E7EB" },
@@ -44,7 +44,7 @@ export const useTheme = () => {
       },
       MuiPaper: { styleOverrides: { root: { backgroundImage: "unset" } } },
       MuiCheckbox: {
-        styleOverrides: { root: { color: "var(--primary) !important" } },
+        styleOverrides: { root: { color: "var(--accent) !important" } },
       },
       MuiSkeleton: { styleOverrides: { rectangular: { borderRadius: "6px" } } },
     },

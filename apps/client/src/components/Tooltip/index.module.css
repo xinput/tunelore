@@ -1,7 +1,7 @@
 .root {
   padding: 8px;
   background-color: var(--content-background);
-  border: solid 1px var(--primary) !important;
+  border: solid 1px var(--accent) !important;
   outline: none !important;
 }
 
