@@ -1,0 +1,133 @@
+import type { Types } from "mongoose";
+
+import { haversineKm, withinRadius } from "./events/geo";
+import { groupEventsForDisplay, type DisplayEvent } from "./events/group";
+import { feedEvents } from "./events/sync";
+import {
+  EventModel,
+  ReleaseModel,
+  WatchlistModel,
+  type Release,
+} from "./models";
+import { getPlayCounts } from "./playCounts";
+import { getSettings } from "./settings";
+import { watchedIds } from "./watchlist";
+
+export type Reasons = { followed: boolean; plays: number };
+export type ReleaseFeedItem = Release & { reasons: Reasons };
+export type EventFeedItem = DisplayEvent & {
+  plays: number;
+  distanceKm: number;
+};
+
+const RELEASE_LIMIT = 200;
+const RADAR_LIMIT = 3;
+
+type Scope = {
+  counts: Map<string, number>;
+  threshold: number;
+  followed: Set<string>;
+};
+
+async function loadScope(userId: Types.ObjectId, now: Date): Promise<Scope> {
+  const settings = await getSettings(userId);
+  const watchlist = await WatchlistModel.findOne({ userId }).lean();
+  return {
+    counts: await getPlayCounts(userId, settings.scope.windowDays, now),
+    threshold: settings.scope.playThreshold,
+    followed: new Set(watchlist?.followedIds ?? []),
+  };
+}
+
+/** Window play count when it reaches the threshold, else 0. */
+function playsFor(scope: Scope, artistId: string | null): number {
+  const count = artistId === null ? 0 : (scope.counts.get(artistId) ?? 0);
+  return count >= scope.threshold ? count : 0;
+}
+
+function toReleaseItem(scope: Scope, r: Release): ReleaseFeedItem {
+  return {
+    ...r,
+    reasons: {
+      followed: scope.followed.has(r.artistId),
+      plays: playsFor(scope, r.artistId),
+    },
+  };
+}
+
+function toEventItem(
+  scope: Scope,
+  e: DisplayEvent,
+  lat: number,
+  lon: number,
+): EventFeedItem {
+  return {
+    ...e,
+    plays: Math.max(0, ...e.artists.map((a) => playsFor(scope, a.artistId))),
+    distanceKm:
+      Math.round(haversineKm(lat, lon, e.venueLat!, e.venueLon!) * 10) / 10,
+  };
+}
+
+const newestFirst = { releaseDate: -1, firstSeenAt: -1 } as const;
+
+export async function releaseFeed(
+  userId: Types.ObjectId,
+  now = new Date(),
+): Promise<ReleaseFeedItem[]> {
+  const watchlist = await WatchlistModel.findOne({ userId }).lean();
+  if (!watchlist) {
+    return [];
+  }
+  const scope = await loadScope(userId, now);
+  const releases = await ReleaseModel.find({
+    artistId: { $in: watchedIds(watchlist) },
+  })
+    .sort(newestFirst)
+    .limit(RELEASE_LIMIT)
+    .lean();
+  return releases.map((r) => toReleaseItem(scope, r));
+}
+
+export async function eventFeed(
+  userId: Types.ObjectId,
+  now = new Date(),
+): Promise<EventFeedItem[]> {
+  const { events } = await getSettings(userId);
+  if (events.lat === null || events.lon === null) {
+    return [];
+  }
+  const { lat, lon } = events;
+  const scope = await loadScope(userId, now);
+  return groupEventsForDisplay(await feedEvents(userId, now)).map((e) =>
+    toEventItem(scope, e, lat, lon),
+  );
+}
+
+export async function artistRadar(
+  userId: Types.ObjectId,
+  artistId: string,
+  now = new Date(),
+): Promise<{ releases: ReleaseFeedItem[]; events: EventFeedItem[] }> {
+  const { events: loc } = await getSettings(userId);
+  const scope = await loadScope(userId, now);
+  const releases = await ReleaseModel.find({ artistId })
+    .sort(newestFirst)
+    .limit(RADAR_LIMIT)
+    .lean();
+
+  let events: EventFeedItem[] = [];
+  if (loc.lat !== null && loc.lon !== null) {
+    const { lat, lon, radiusKm } = loc;
+    const day = now.toISOString().slice(0, 10);
+    const found = await EventModel.find({ artistId, datetime: { $gte: day } })
+      .sort({ datetime: 1 })
+      .lean();
+    events = groupEventsForDisplay(
+      found.filter((e) => withinRadius(e, lat, lon, radiusKm)),
+    )
+      .slice(0, RADAR_LIMIT)
+      .map((e) => toEventItem(scope, e, lat, lon));
+  }
+  return { releases: releases.map((r) => toReleaseItem(scope, r)), events };
+}

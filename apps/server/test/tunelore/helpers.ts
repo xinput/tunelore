@@ -12,7 +12,10 @@ import {
   ReleaseModel,
   SettingsModel,
   WatchlistModel,
+  type Release,
+  type TlEvent,
 } from "../../src/tunelore/models";
+import { dedupeFixtureEvent } from "./events-fixtures";
 
 const tuneloreModels = [
   ReleaseModel,
@@ -119,4 +122,35 @@ export function eventimProduct(
       },
     },
   };
+}
+
+export function releaseFixture(id: string, o: Partial<Release> = {}): Release {
+  return {
+    id,
+    artistId: "a",
+    artistName: "A",
+    title: `Release ${id}`,
+    type: "album",
+    releaseDate: "2026-09-15",
+    spotifyUrl: `https://open.spotify.com/album/${id}`,
+    spotifyUri: `spotify:album:${id}`,
+    coverUrl: null,
+    firstSeenAt: new Date("2026-09-15T08:00:00Z"),
+    ...o,
+  };
+}
+
+/** Upcoming event near Düsseldorf by default; wraps the shared event builder. */
+export function eventFixture(id: string, o: Partial<TlEvent> = {}): TlEvent {
+  return dedupeFixtureEvent({
+    id,
+    artistName: "A",
+    artistId: "a",
+    eventName: "A",
+    venueName: `Venue ${id}`,
+    venueLat: 51.2277,
+    venueLon: 6.7735,
+    datetime: "2026-11-01T20:00:00",
+    ...o,
+  });
 }
