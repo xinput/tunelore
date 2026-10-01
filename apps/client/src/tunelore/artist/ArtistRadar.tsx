@@ -5,6 +5,8 @@ import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import EventRow from "../concerts/EventRow";
 import ReleaseRow from "../releases/ReleaseRow";
 
+import s from "./index.module.css";
+
 const MAX_ITEMS = 3;
 
 export default function ArtistRadar({ artistId }: { artistId: string }) {
@@ -36,7 +38,7 @@ export default function ArtistRadar({ artistId }: { artistId: string }) {
         </div>
       )}
       {events.length > 0 && (
-        <div style={{ marginTop: releases.length > 0 ? 8 : 0 }}>
+        <div className={releases.length > 0 ? s.second : undefined}>
           <Text element="strong" size="normal">
             Upcoming concerts
           </Text>

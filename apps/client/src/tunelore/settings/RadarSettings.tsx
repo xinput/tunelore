@@ -27,6 +27,8 @@ import {
 } from "../push";
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
 
+import s from "./index.module.css";
+
 const INTERVALS: { value: IntervalHours; label: string }[] = [
   { value: 6, label: "6 hours" },
   { value: 12, label: "12 hours" },
@@ -385,19 +387,19 @@ export default function RadarSettings() {
         />
         <SettingLine
           left={
-            <div style={{ display: "flex", flexDirection: "column" }}>
+            <span className={s.label}>
               Enable push on this device
               {pushHelp && (
-                <Text size="small" greyed>
+                <Text size="small" greyed className={s.help}>
                   {pushHelp}
                 </Text>
               )}
               {support === "supported" && isIos() && (
-                <Text size="small" greyed>
+                <Text size="small" greyed className={s.help}>
                   {IOS_HINT}
                 </Text>
               )}
-            </div>
+            </span>
           }
           right={
             <Switch
@@ -478,12 +480,12 @@ export default function RadarSettings() {
         />
         <SettingLine
           left={
-            <div style={{ display: "flex", flexDirection: "column" }}>
+            <span className={s.label}>
               Fallback providers
-              <Text size="small" greyed>
+              <Text size="small" greyed className={s.help}>
                 Ticketmaster and JamBase are used only when Eventim fails.
               </Text>
-            </div>
+            </span>
           }
           right={
             <Switch
