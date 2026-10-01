@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useCallback, useEffect, useState } from "react";
 
 export function useTuneloreFeed<T>(
@@ -17,7 +18,7 @@ export function useTuneloreFeed<T>(
         if (!cancelled) setData(result.data);
       })
       .catch((e) => {
-        console.error(e);
+        if (!(isAxiosError(e) && e.response?.status === 401)) console.error(e);
         if (!cancelled) setError(true);
       });
     return () => {

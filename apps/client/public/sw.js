@@ -20,8 +20,8 @@ self.addEventListener("push", (event) => {
       icon: "/logo192.png",
       badge: "/logo192.png",
       image: data.image,
-      tag: data.tag,
-      renotify: true,
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
       data: { uri: data.uri, url: data.url },
     }),
   );

@@ -111,7 +111,7 @@ export default function Settings() {
               </Masonry>
             }
           />
-          <Route path="/radar" element={<RadarSettings />} />
+          {!isPublic && <Route path="/radar" element={<RadarSettings />} />}
           <Route
             path="/statistics"
             element={

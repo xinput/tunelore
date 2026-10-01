@@ -1,5 +1,6 @@
 import Axios from "axios";
 
+import { api } from "../services/apis/api";
 import type {
   ArtistRadar,
   EventFeedItem,
@@ -18,7 +19,14 @@ axios.interceptors.response.use(
   (error) => {
     // Guests on share links get 401 on the artist radar and must stay on the page.
     const isRadar = /\/radar$/.test(error.config?.url ?? "");
-    if (error.response && error.response.status === 401 && !isRadar) {
+    const isGuestOnTunelore =
+      api.publicToken && (error.config?.url ?? "").includes("/tunelore/");
+    if (
+      error.response &&
+      error.response.status === 401 &&
+      !isRadar &&
+      !isGuestOnTunelore
+    ) {
       window.location.pathname = "/login";
     }
     return Promise.reject(error);
