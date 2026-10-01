@@ -2,8 +2,6 @@
 
 **Tunelore** is a self-hosted companion for your Spotify account. It keeps a full record of what you listen to, tells you when artists you care about release new music, and alerts you when they play near you.
 
-> **Status:** planning. Tunelore does not run yet. This README describes the target feature set.
-
 ## Why
 
 Two gaps led to Tunelore:
@@ -58,6 +56,42 @@ Tunelore keeps the your_spotify layout, so upstream fixes stay easy to merge:
 Images are built for `linux/amd64`.
 
 Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope in addition to the scopes your_spotify uses.
+
+## Run Tunelore
+
+Tunelore ships as two images on GHCR (`ghcr.io/xinput/tunelore-server` and `ghcr.io/xinput/tunelore-client`, `linux/amd64`) plus MongoDB. The images are private, so log in first with `docker login ghcr.io` using a token with `read:packages`.
+
+```sh
+export API_ENDPOINT=http://localhost:8080
+export CLIENT_ENDPOINT=http://localhost:3000
+export SPOTIFY_PUBLIC=<your Spotify client ID>
+export SPOTIFY_SECRET=<your Spotify client secret>
+docker compose -f docker-compose.tunelore.yml up -d
+```
+
+Data is stored in `./tunelore_db`. The database is called `tunelore`.
+
+### Environment variables
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `API_ENDPOINT`, `CLIENT_ENDPOINT` | yes | Public URLs of the server and the client. |
+| `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your existing Spotify app works. Add the new callback URL (`<API_ENDPOINT>/oauth/spotify/callback`) in the Spotify dashboard. |
+| `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file and the server image). |
+| `RELEASE_CRON` | no | Schedule for the release and concert sync. Default `0 8 * * *`. |
+| `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
+| `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
+
+Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. All upstream your_spotify variables keep working.
+
+### Cut-over from Spotinews
+
+1. Start Tunelore and log in with Spotify. Tunelore asks for a new scope, so you approve once more.
+2. Wait for the silent baseline sync. It records what already exists without sending alerts.
+3. Enable push on each device and configure ntfy in the settings.
+4. Stop Spotinews.
+
+On iOS, Web Push only works after you add Tunelore to the home screen (Share, then Add to Home Screen) and open it from there.
 
 ## Credits and license
 

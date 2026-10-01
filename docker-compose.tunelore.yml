@@ -1,0 +1,33 @@
+services:
+  server:
+    image: ghcr.io/xinput/tunelore-server:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - mongo
+    environment:
+      API_ENDPOINT: ${API_ENDPOINT} # public URL of the server, e.g. http://localhost:8080
+      CLIENT_ENDPOINT: ${CLIENT_ENDPOINT} # public URL of the client, e.g. http://localhost:3000
+      SPOTIFY_PUBLIC: ${SPOTIFY_PUBLIC}
+      SPOTIFY_SECRET: ${SPOTIFY_SECRET}
+      MONGO_ENDPOINT: mongodb://mongo:27017/tunelore
+      # Optional Tunelore settings:
+      # RELEASE_CRON: "0 8 * * *"
+      # TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY}
+      # JAMBASE_API_KEY: ${JAMBASE_API_KEY}
+      # EVENTS_DEFAULT_RADIUS_KM: "65"
+
+  client:
+    image: ghcr.io/xinput/tunelore-client:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      API_ENDPOINT: ${API_ENDPOINT}
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - ./tunelore_db:/data/db
