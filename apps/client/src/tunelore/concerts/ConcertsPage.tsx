@@ -53,7 +53,7 @@ export default function ConcertsPage() {
             </div>
             {events.length === 0 && (
               <div>
-                <EmptyFeed text="No concerts near you yet. Set your location in Settings → Radar." />
+                <EmptyFeed text="No concerts near you yet. Check your location and radius in Settings → Radar." />
                 <div style={{ textAlign: "center" }}>
                   <Link to="/settings/radar">Open Radar settings</Link>
                 </div>

@@ -52,7 +52,10 @@ export default function ReleasesPage() {
     const filtered = releases.filter(
       (r) =>
         types.has(r.type) &&
-        ((r.reasons.followed && sources.has("followed")) ||
+        ((!r.reasons.followed &&
+          r.reasons.plays === 0 &&
+          sources.size === SOURCES.length) ||
+          (r.reasons.followed && sources.has("followed")) ||
           (r.reasons.plays > 0 && sources.has("played"))),
     );
     if (sort === "plays") {

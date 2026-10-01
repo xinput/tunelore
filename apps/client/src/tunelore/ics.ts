@@ -71,6 +71,6 @@ export function downloadIcs(e: EventFeedItem): void {
     a.click();
   } finally {
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
