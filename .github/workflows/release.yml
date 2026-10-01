@@ -74,11 +74,11 @@ jobs:
           # Only Tunelore's own v* tags count; upstream tags may exist locally.
           prev_tag=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo "")
           if [ -n "$prev_tag" ]; then
-            range="${prev_tag}..HEAD"
+            git log "${prev_tag}..HEAD" --pretty=format:'- %s' --no-merges > release_notes.txt
           else
-            range="HEAD"
+            # No Tunelore release yet: the full log would be the upstream history.
+            echo "- First Tunelore release." > release_notes.txt
           fi
-          git log "$range" --pretty=format:'- %s' --no-merges > release_notes.txt
           if [ ! -s release_notes.txt ]; then
             echo "- chore: version bump" > release_notes.txt
           fi
