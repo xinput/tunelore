@@ -17,6 +17,8 @@ COPY apps/dev/tsconfig.json apps/dev/tsconfig.json
 COPY apps/client/package.json apps/client/package.json
 COPY apps/client/tsconfig.json apps/client/tsconfig.json
 COPY apps/client/rsbuild.config.ts apps/client/rsbuild.config.ts
+# pnpm requires every workspace importer recorded in the lockfile
+COPY apps/server/package.json apps/server/package.json
 
 RUN CI=true pnpm install --frozen-lockfile --dangerously-allow-all-builds
 
