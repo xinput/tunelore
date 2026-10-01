@@ -25,18 +25,13 @@ axios.interceptors.response.use(
   },
 );
 
-// The artist page forwards the share token of guests.
-const token = () => new URLSearchParams(window.location.search).get("token");
-
 export const tuneloreApi = {
   releases: (): Promise<{ data: ReleaseFeedItem[] }> =>
     axios.get("/tunelore/releases"),
   events: (): Promise<{ data: EventFeedItem[] }> =>
     axios.get("/tunelore/events"),
   artistRadar: (id: string): Promise<{ data: ArtistRadar }> =>
-    axios.get(`/tunelore/artist/${encodeURIComponent(id)}/radar`, {
-      params: { token: token() ?? undefined },
-    }),
+    axios.get(`/tunelore/artist/${encodeURIComponent(id)}/radar`),
   settings: (): Promise<{ data: SettingsResponse }> =>
     axios.get("/tunelore/settings"),
   updateSettings: (patch: SettingsPatch): Promise<{ data: SettingsResponse }> =>
