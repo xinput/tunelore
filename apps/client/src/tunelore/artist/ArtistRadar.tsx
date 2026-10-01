@@ -3,7 +3,7 @@ import TitleCard from "../../components/TitleCard";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import EventCard from "../concerts/EventCard";
-import ReleaseCard from "../releases/ReleaseCard";
+import ReleaseRow from "../releases/ReleaseRow";
 
 import s from "../concerts/index.module.css";
 
@@ -33,7 +33,7 @@ export default function ArtistRadar({ artistId }: { artistId: string }) {
             Latest releases
           </Text>
           {releases.map((release) => (
-            <ReleaseCard key={release.id} release={release} />
+            <ReleaseRow key={release.id} release={release} />
           ))}
         </div>
       )}

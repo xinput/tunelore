@@ -6,7 +6,7 @@ export default function ReasonBadge({ reasons }: { reasons: Reasons }) {
   return (
     <Stack direction="row" spacing={0.5}>
       {reasons.followed && (
-        <Chip size="small" color="primary" label="Followed" />
+        <Chip size="small" variant="outlined" label="Followed" />
       )}
       {reasons.plays > 0 && (
         <Chip

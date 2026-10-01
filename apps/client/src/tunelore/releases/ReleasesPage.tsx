@@ -1,14 +1,14 @@
 import { Chip } from "@mui/material";
 import { useMemo, useState } from "react";
 
-import Header from "../../components/Header";
 import Loader from "../../components/Loader";
 import { tuneloreApi } from "../api";
-import EmptyFeed from "../common/EmptyFeed";
+import RadarEmpty from "../common/RadarEmpty";
+import RadarPage from "../common/RadarPage";
 import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { ReleaseType } from "../types";
-import ReleaseCard from "./ReleaseCard";
+import ReleaseRow from "./ReleaseRow";
 
 import s from "./index.module.css";
 
@@ -68,64 +68,61 @@ export default function ReleasesPage() {
     return filtered;
   }, [releases, sort, types, sources]);
 
-  return (
-    <div>
-      <Header
-        title="Releases"
-        subtitle="New releases from artists you follow or play"
-        hideInterval
+  const toolbar = (
+    <div className={s.toolbar}>
+      <SortSelect
+        label="Sort by"
+        value={sort}
+        onChange={setSort}
+        options={[
+          { value: "newest", label: "Newest" },
+          { value: "plays", label: "Most played" },
+        ]}
       />
-      <div className={s.content}>
-        {!releases && !error && <Loader />}
-        {error && <EmptyFeed text="Could not load releases." />}
-        {releases && (
-          <>
-            <div className={s.toolbar}>
-              <SortSelect
-                value={sort}
-                onChange={setSort}
-                options={[
-                  { value: "newest", label: "Newest" },
-                  { value: "plays", label: "Most played" },
-                ]}
-              />
-              <div className={s.chips}>
-                {TYPES.map((t) => (
-                  <Chip
-                    key={t.value}
-                    label={t.label}
-                    color={types.has(t.value) ? "primary" : "default"}
-                    variant={types.has(t.value) ? "filled" : "outlined"}
-                    onClick={() => setTypes(toggle(types, t.value))}
-                  />
-                ))}
-              </div>
-              <div className={s.chips}>
-                {SOURCES.map((t) => (
-                  <Chip
-                    key={t.value}
-                    label={t.label}
-                    color={sources.has(t.value) ? "primary" : "default"}
-                    variant={sources.has(t.value) ? "filled" : "outlined"}
-                    onClick={() => setSources(toggle(sources, t.value))}
-                  />
-                ))}
-              </div>
-            </div>
-            {releases.length === 0 && (
-              <EmptyFeed text="Nothing yet. Tunelore checks for new releases every day." />
-            )}
-            {releases.length > 0 && visible.length === 0 && (
-              <EmptyFeed text="No release matches these filters." />
-            )}
-            <div className={s.list}>
-              {visible.map((r) => (
-                <ReleaseCard key={r.id} release={r} />
-              ))}
-            </div>
-          </>
-        )}
+      <div className={s.chips}>
+        {TYPES.map((t) => (
+          <Chip
+            key={t.value}
+            size="small"
+            label={t.label}
+            variant="outlined"
+            color={types.has(t.value) ? "primary" : "default"}
+            onClick={() => setTypes(toggle(types, t.value))}
+          />
+        ))}
+      </div>
+      <div className={s.chips}>
+        {SOURCES.map((t) => (
+          <Chip
+            key={t.value}
+            size="small"
+            label={t.label}
+            variant="outlined"
+            color={sources.has(t.value) ? "primary" : "default"}
+            onClick={() => setSources(toggle(sources, t.value))}
+          />
+        ))}
       </div>
     </div>
+  );
+
+  return (
+    <RadarPage
+      title="Releases"
+      subtitle="New releases from artists you follow or play"
+      cardTitle="Latest releases"
+      right={releases ? toolbar : undefined}>
+      {!releases && !error && <Loader />}
+      {error && <RadarEmpty text="Could not load releases." />}
+      {releases && releases.length === 0 && (
+        <RadarEmpty text="Nothing yet. Tunelore checks for new releases every day." />
+      )}
+      {releases && releases.length > 0 && visible.length === 0 && (
+        <RadarEmpty text="No release matches these filters." />
+      )}
+      {visible.map((r) => (
+        <ReleaseRow key={r.id} release={r} />
+      ))}
+    </RadarPage>
   );
 }
