@@ -128,6 +128,21 @@ export async function sendPush(
   return delivered;
 }
 
+/**
+ * HTTP header values must be Latin-1. Percent-encode a URL that is not;
+ * decoding first keeps already-encoded parts from being encoded twice.
+ */
+function headerUrl(u: string): string {
+  if (![...u].some((c) => c.codePointAt(0)! > 0xff)) {
+    return u;
+  }
+  try {
+    return encodeURI(decodeURI(u));
+  } catch {
+    return encodeURI(u);
+  }
+}
+
 /** Throws on a failed request; callers decide how to report it. */
 export async function sendNtfy(
   settings: TlSettings,
@@ -145,10 +160,10 @@ export async function sendNtfy(
     "Content-Type": "text/plain",
   };
   if (click) {
-    headers.Click = click;
+    headers.Click = headerUrl(click);
   }
   if (payload.image) {
-    headers.Attach = payload.image;
+    headers.Attach = headerUrl(payload.image);
   }
   const res = await fetch(`${url.replace(/\/+$/, "")}/${topic}`, {
     method: "POST",

@@ -10,27 +10,11 @@ import {
 } from "../../src/database/queries/privateData";
 import type { User } from "../../src/database/schemas/user";
 import {
-  AlertModel,
-  EventModel,
-  GlobalModel,
-  PushSubscriptionModel,
-  ReleaseModel,
-  SettingsModel,
-  WatchlistModel,
+  tuneloreModels,
   type Release,
   type TlEvent,
 } from "../../src/tunelore/models";
 import { dedupeFixtureEvent } from "./events-fixtures";
-
-const tuneloreModels = [
-  ReleaseModel,
-  EventModel,
-  GlobalModel,
-  SettingsModel,
-  WatchlistModel,
-  AlertModel,
-  PushSubscriptionModel,
-];
 
 export function useMemoryMongo(): void {
   let server: MongoMemoryServer | undefined;

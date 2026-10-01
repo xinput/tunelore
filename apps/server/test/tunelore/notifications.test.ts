@@ -2,7 +2,9 @@ import { Types } from "mongoose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import webpush from "web-push";
 
+import { deliverNew } from "../../src/tunelore/alerts";
 import {
+  AlertModel,
   GlobalModel,
   PushSubscriptionModel,
   SettingsModel,
@@ -19,6 +21,7 @@ import {
   sendTest,
   summaryPayload,
 } from "../../src/tunelore/notifications";
+import { setBaseline, updateSettings } from "../../src/tunelore/settings";
 import {
   eventFixture,
   makeUser,
@@ -402,6 +405,66 @@ describe("sendNtfy", () => {
       Buffer.from(headers.get("Title")!.slice(10, -2), "base64").toString(),
     ).toBe("New album: Sigur Rós 🎵 – Ára");
     expect(headers.get("Attach")).toBe("https://img/r.jpg");
+  });
+});
+
+describe("sendNtfy header URLs", () => {
+  it("percent-encodes non-Latin-1 Click and Attach urls", async () => {
+    const f = stubFetch(() => new Response(""));
+    await sendNtfy(ntfySettings("https://ntfy.sh", "t"), {
+      title: "T",
+      body: "B",
+      tag: "x",
+      url: "https://tix.example/show/🎸-night",
+      image: "https://img.example/ära/🎵.jpg",
+    });
+    const h = new Headers(f.mock.calls[0]![1]!.headers);
+    expect(h.get("Click")).toBe("https://tix.example/show/%F0%9F%8E%B8-night");
+    expect(h.get("Attach")).toBe(
+      "https://img.example/%C3%A4ra/%F0%9F%8E%B5.jpg",
+    );
+  });
+
+  it("leaves already encoded and plain urls unchanged", async () => {
+    const f = stubFetch(() => new Response(""));
+    await sendNtfy(ntfySettings("https://ntfy.sh", "t"), {
+      title: "T",
+      body: "B",
+      tag: "x",
+      url: "https://tix.example/show/%F0%9F%8E%B8?q=a%20b",
+      image: "https://img.example/r.jpg",
+    });
+    const h = new Headers(f.mock.calls[0]![1]!.headers);
+    expect(h.get("Click")).toBe(
+      "https://tix.example/show/%F0%9F%8E%B8?q=a%20b",
+    );
+    expect(h.get("Attach")).toBe("https://img.example/r.jpg");
+  });
+});
+
+describe("deliverNew with the default notifier", () => {
+  it("sends a web push and an ntfy POST for a new release", async () => {
+    const u = await userWithSub();
+    await updateSettings(u._id, {
+      ntfy: { url: "https://ntfy.example", topic: "tl" },
+    });
+    await setBaseline(u._id, "release", new Date("2026-09-01T00:00:00Z"));
+    const f = stubFetch(() => new Response(""));
+    const res = await deliverNew(
+      u._id,
+      "release",
+      [releaseFixture("r1")],
+      notify,
+    );
+    expect(res).toEqual({ baseline: false, sent: 1 });
+    expect(webpush.sendNotification).toHaveBeenCalledTimes(1);
+    expect(sentTitles()).toEqual(["New album: A – Release r1"]);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]![0])).toBe("https://ntfy.example/tl");
+    expect(f.mock.calls[0]![1]!.method).toBe("POST");
+    expect(
+      await AlertModel.countDocuments({ userId: u._id, status: "notified" }),
+    ).toBe(1);
   });
 });
 

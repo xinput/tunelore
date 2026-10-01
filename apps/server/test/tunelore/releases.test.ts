@@ -260,6 +260,29 @@ describe("runReleaseSync", () => {
     expect((await ReleaseModel.findOne({ id: "r-p" }))?.artistName).toBe("p");
   });
 
+  it("an artist both followed and played gives one alert and one notification", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "a", 25, new Date("2026-09-20T00:00:00Z"));
+    await setBaseline(u._id, "release", new Date("2026-09-01T00:00:00Z"));
+    const artistAlbums = vi.fn(async () => [album("r1")]);
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums,
+    };
+    const notifier = vi.fn();
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier,
+      now: () => NOW,
+    });
+    expect(artistAlbums).toHaveBeenCalledTimes(1);
+    expect(await AlertModel.countDocuments({ userId: u._id })).toBe(1);
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0]![2].map((r: Release) => r.id)).toEqual([
+      "r1",
+    ]);
+  });
+
   describe("every artist fetch fails", () => {
     const failing = {
       followedArtists: async () => [{ id: "a", name: "A" }],

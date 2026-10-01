@@ -15,14 +15,3 @@ export function getTuneloreEnv(): TuneloreEnv {
       Number.isFinite(radius) && radius > 0 ? radius : 65,
   };
 }
-
-/** Lazy view of the env so tests can set `process.env` before first access. */
-export const tuneloreEnv: TuneloreEnv = new Proxy({} as TuneloreEnv, {
-  get: (_target, key) => getTuneloreEnv()[key as keyof TuneloreEnv],
-  ownKeys: () => Reflect.ownKeys(getTuneloreEnv()),
-  getOwnPropertyDescriptor: (_target, key) => ({
-    enumerable: true,
-    configurable: true,
-    value: getTuneloreEnv()[key as keyof TuneloreEnv],
-  }),
-});
