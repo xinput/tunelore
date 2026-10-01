@@ -55,7 +55,7 @@ Tunelore keeps the your_spotify layout, so upstream fixes stay easy to merge:
 | `client` | React web app (MUI), installable as a PWA for push notifications. |
 | `mongo` | MongoDB for listening history, releases, events and settings. |
 
-Images target `amd64` and `arm64`, for example a Raspberry Pi.
+Images are built for `linux/amd64`.
 
 Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope in addition to the scopes your_spotify uses.
 
