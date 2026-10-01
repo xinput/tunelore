@@ -29,6 +29,7 @@ import Timezone from "./Timezone";
 import DateFormat from "./DateFormat";
 import { StatMeasurement } from "./StatMeasurement";
 import EnableAffinity from "./EnableAffinity";
+import RadarSettings from "../../tunelore/settings/RadarSettings";
 
 export default function Settings() {
   const settings = useSelector(selectSettings);
@@ -57,6 +58,7 @@ export default function Settings() {
       { url: "/settings/statistics", label: "Statistics" },
       !isPublic,
     ),
+    conditionalEntry({ url: "/settings/radar", label: "Radar" }, !isPublic),
     conditionalEntry(
       { url: "/settings/admin", label: "Admin" },
       user.admin && !isPublic,
@@ -109,6 +111,7 @@ export default function Settings() {
               </Masonry>
             }
           />
+          <Route path="/radar" element={<RadarSettings />} />
           <Route
             path="/statistics"
             element={

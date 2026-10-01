@@ -16,9 +16,9 @@ function isStandalone(): boolean {
 }
 
 export function pushSupport(): PushSupport {
+  if (typeof navigator === "undefined") return "unsupported";
   if (isIos() && !isStandalone()) return "ios-needs-home-screen";
   if (
-    typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
     !("PushManager" in window) ||
     !("Notification" in window)
@@ -53,7 +53,15 @@ export async function enablePush(): Promise<
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return "denied";
   }
-  const registration = await navigator.serviceWorker.ready;
+  let registration = await navigator.serviceWorker.getRegistration();
+  if (!registration) {
+    try {
+      registration = await navigator.serviceWorker.register("/sw.js");
+    } catch (error) {
+      console.error("Service worker registration failed", error);
+      return "unsupported";
+    }
+  }
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     const { data } = await tuneloreApi.pushKey();

@@ -1,0 +1,483 @@
+import {
+  Button,
+  MenuItem,
+  Select,
+  Switch,
+  TextField,
+  CircularProgress,
+} from "@mui/material";
+import axios from "axios";
+import { useEffect, useState } from "react";
+
+import Masonry from "../../components/Masonry";
+import Text from "../../components/Text";
+import TitleCard from "../../components/TitleCard";
+import SettingLine from "../../scenes/Settings/SettingLine";
+import { alertMessage } from "../../services/redux/modules/message/reducer";
+import { useAppDispatch } from "../../services/redux/tools";
+import { getSpotifyLogUrl } from "../../services/tools";
+import { tuneloreApi } from "../api";
+import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import {
+  currentPushState,
+  disablePush,
+  enablePush,
+  pushSupport,
+} from "../push";
+import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
+
+const INTERVALS: { value: IntervalHours; label: string }[] = [
+  { value: 6, label: "6 hours" },
+  { value: 12, label: "12 hours" },
+  { value: 24, label: "24 hours" },
+  { value: 48, label: "48 hours" },
+  { value: 72, label: "72 hours" },
+  { value: 168, label: "1 week" },
+];
+
+const IOS_HINT =
+  'On iPhone, push works only after "Add to Home Screen" (iOS 16.4 or later).';
+
+const isIosDevice = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+interface NumberFieldProps {
+  label: string;
+  value: number | null;
+  nullable?: boolean;
+  onCommit: (value: number | null) => Promise<boolean>;
+}
+
+// Saves on blur, only when the value changed. Reverts the draft if the save fails.
+function NumberField({ label, value, nullable, onCommit }: NumberFieldProps) {
+  const toText = (v: number | null) => (v === null ? "" : String(v));
+  const [draft, setDraft] = useState(toText(value));
+
+  useEffect(() => {
+    setDraft(toText(value));
+  }, [value]);
+
+  const commit = async () => {
+    const trimmed = draft.trim();
+    let next: number | null;
+    if (trimmed === "") {
+      next = null;
+    } else {
+      next = Number(trimmed);
+      if (!Number.isFinite(next)) {
+        await onCommit(Number.NaN);
+        setDraft(toText(value));
+        return;
+      }
+    }
+    if (next === value) {
+      setDraft(toText(value));
+      return;
+    }
+    if (next === null && !nullable) {
+      setDraft(toText(value));
+      return;
+    }
+    if (!(await onCommit(next))) setDraft(toText(value));
+  };
+
+  return (
+    <TextField
+      size="small"
+      type="number"
+      label={label}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        commit().catch(console.error);
+      }}
+    />
+  );
+}
+
+interface TextSettingProps {
+  label: string;
+  value: string | null;
+  onCommit: (value: string | null) => Promise<boolean>;
+}
+
+function TextSetting({ label, value, onCommit }: TextSettingProps) {
+  const [draft, setDraft] = useState(value ?? "");
+
+  useEffect(() => {
+    setDraft(value ?? "");
+  }, [value]);
+
+  const commit = async () => {
+    const next = draft.trim() === "" ? null : draft.trim();
+    if (next === value) {
+      setDraft(value ?? "");
+      return;
+    }
+    if (!(await onCommit(next))) setDraft(value ?? "");
+  };
+
+  return (
+    <TextField
+      size="small"
+      label={label}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        commit().catch(console.error);
+      }}
+    />
+  );
+}
+
+export default function RadarSettings() {
+  const dispatch = useAppDispatch();
+  const { data, error } = useTuneloreFeed(tuneloreApi.settings);
+  const [resp, setResp] = useState<SettingsResponse | null>(null);
+  const [pushOn, setPushOn] = useState(false);
+  const [pushDenied, setPushDenied] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const support = pushSupport();
+
+  useEffect(() => {
+    if (data) setResp(data);
+  }, [data]);
+
+  useEffect(() => {
+    currentPushState()
+      .then((state) => setPushOn(state === "on"))
+      .catch(console.error);
+    if (typeof Notification !== "undefined") {
+      setPushDenied(Notification.permission === "denied");
+    }
+  }, []);
+
+  if (error) {
+    return (
+      <TitleCard title="Radar">
+        <Text size="normal">Could not load Radar settings.</Text>
+      </TitleCard>
+    );
+  }
+  if (!resp) return <CircularProgress />;
+
+  const { settings, followScopeMissing } = resp;
+
+  const save = async (patch: SettingsPatch): Promise<boolean> => {
+    try {
+      const { data: next } = await tuneloreApi.updateSettings(patch);
+      setResp(next);
+      return true;
+    } catch (e) {
+      const invalid = axios.isAxiosError(e) && e.response?.status === 400;
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: invalid ? "Invalid value" : "Could not save settings",
+        }),
+      );
+      return false;
+    }
+  };
+
+  const saveNumber =
+    (apply: (v: number | null) => SettingsPatch) =>
+    async (v: number | null): Promise<boolean> => {
+      if (v !== null && Number.isNaN(v)) {
+        dispatch(alertMessage({ level: "error", message: "Invalid value" }));
+        return false;
+      }
+      return save(apply(v));
+    };
+
+  const togglePush = async (checked: boolean) => {
+    setPushBusy(true);
+    try {
+      if (checked) {
+        const result = await enablePush();
+        setPushOn(result === "enabled");
+        setPushDenied(result === "denied");
+      } else {
+        await disablePush();
+        setPushOn(false);
+      }
+    } catch (e) {
+      console.error(e);
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not change push notifications",
+        }),
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const sendTest = async () => {
+    try {
+      const { data: result } = await tuneloreApi.testNotification();
+      const { push, ntfy } = result as { push: number; ntfy: boolean };
+      dispatch(
+        alertMessage({
+          level: "info",
+          message: `Sent to ${push} device(s)${ntfy ? " and ntfy" : ""}`,
+        }),
+      );
+    } catch (e) {
+      console.error(e);
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not send test notification",
+        }),
+      );
+    }
+  };
+
+  const sync = async () => {
+    try {
+      await tuneloreApi.sync();
+      dispatch(
+        alertMessage({
+          level: "info",
+          message: "Sync started. New items appear in a few minutes.",
+        }),
+      );
+    } catch (e) {
+      console.error(e);
+      dispatch(
+        alertMessage({ level: "error", message: "Could not start sync" }),
+      );
+    }
+  };
+
+  const useMyLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not read your location",
+        }),
+      );
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const round = (n: number) => Math.round(n * 10000) / 10000;
+        save({
+          events: {
+            lat: round(pos.coords.latitude),
+            lon: round(pos.coords.longitude),
+          },
+        }).catch(console.error);
+      },
+      () =>
+        dispatch(
+          alertMessage({
+            level: "error",
+            message: "Could not read your location",
+          }),
+        ),
+    );
+  };
+
+  const pushDisabled =
+    support !== "supported" || pushBusy || (pushDenied && !pushOn);
+  let pushHelp: string | null = null;
+  if (support === "unsupported") pushHelp = "Not supported on this browser";
+  else if (support === "ios-needs-home-screen") pushHelp = IOS_HINT;
+  else if (pushDenied) {
+    pushHelp = "Notifications are blocked in the browser settings";
+  }
+
+  return (
+    <Masonry>
+      {followScopeMissing && (
+        <TitleCard title="Permission needed">
+          <Text size="normal">
+            Tunelore needs permission to read the artists you follow. Log in
+            again to grant it.
+          </Text>
+          <Button variant="contained" href={getSpotifyLogUrl()}>
+            Log in again
+          </Button>
+        </TitleCard>
+      )}
+      <TitleCard title="Alert scope">
+        <SettingLine
+          left="Play threshold"
+          right={
+            <NumberField
+              label="Plays"
+              value={settings.scope.playThreshold}
+              onCommit={saveNumber((v) => ({
+                scope: { playThreshold: v as number },
+              }))}
+            />
+          }
+        />
+        <SettingLine
+          left="Window in days"
+          right={
+            <NumberField
+              label="Days"
+              value={settings.scope.windowDays}
+              onCommit={saveNumber((v) => ({
+                scope: { windowDays: v as number },
+              }))}
+            />
+          }
+        />
+        <SettingLine
+          left="Sync now"
+          right={<Button onClick={() => void sync()}>Sync now</Button>}
+        />
+      </TitleCard>
+      <TitleCard title="Notifications">
+        <SettingLine
+          left="New releases"
+          right={
+            <Switch
+              checked={settings.notify.releases}
+              onChange={(_, checked) => {
+                save({ notify: { releases: checked } }).catch(console.error);
+              }}
+            />
+          }
+        />
+        <SettingLine
+          left="Concerts"
+          right={
+            <Switch
+              checked={settings.notify.events}
+              onChange={(_, checked) => {
+                save({ notify: { events: checked } }).catch(console.error);
+              }}
+            />
+          }
+        />
+        <SettingLine
+          left="ntfy URL"
+          right={
+            <TextSetting
+              label="URL"
+              value={settings.ntfy.url}
+              onCommit={(v) => save({ ntfy: { url: v } })}
+            />
+          }
+        />
+        <SettingLine
+          left="ntfy topic"
+          right={
+            <TextSetting
+              label="Topic"
+              value={settings.ntfy.topic}
+              onCommit={(v) => save({ ntfy: { topic: v } })}
+            />
+          }
+        />
+        <SettingLine
+          left="Enable push on this device"
+          right={
+            <Switch
+              checked={pushOn}
+              disabled={pushDisabled}
+              onChange={(_, checked) => {
+                void togglePush(checked);
+              }}
+            />
+          }
+        />
+        {pushHelp && <Text size="small">{pushHelp}</Text>}
+        {support === "supported" && isIosDevice() && (
+          <Text size="small">{IOS_HINT}</Text>
+        )}
+        <SettingLine
+          left="Send test notification"
+          right={
+            <Button onClick={() => void sendTest()}>
+              Send test notification
+            </Button>
+          }
+        />
+      </TitleCard>
+      <TitleCard title="Concerts">
+        <SettingLine
+          left="Latitude"
+          right={
+            <NumberField
+              label="Latitude"
+              nullable
+              value={settings.events.lat}
+              onCommit={saveNumber((v) => ({ events: { lat: v } }))}
+            />
+          }
+        />
+        <SettingLine
+          left="Longitude"
+          right={
+            <NumberField
+              label="Longitude"
+              nullable
+              value={settings.events.lon}
+              onCommit={saveNumber((v) => ({ events: { lon: v } }))}
+            />
+          }
+        />
+        <SettingLine
+          left="Location"
+          right={<Button onClick={useMyLocation}>Use my location</Button>}
+        />
+        <SettingLine
+          left="Radius in km"
+          right={
+            <NumberField
+              label="km"
+              value={settings.events.radiusKm}
+              onCommit={saveNumber((v) => ({
+                events: { radiusKm: v as number },
+              }))}
+            />
+          }
+        />
+        <SettingLine
+          left="Sync interval"
+          right={
+            <Select
+              size="small"
+              value={settings.events.intervalHours}
+              onChange={(e) => {
+                save({
+                  events: { intervalHours: e.target.value as IntervalHours },
+                }).catch(console.error);
+              }}>
+              {INTERVALS.map((i) => (
+                <MenuItem key={i.value} value={i.value}>
+                  {i.label}
+                </MenuItem>
+              ))}
+            </Select>
+          }
+        />
+        <SettingLine
+          left="Fallback providers"
+          right={
+            <Switch
+              checked={settings.events.fallbackProviders}
+              onChange={(_, checked) => {
+                save({ events: { fallbackProviders: checked } }).catch(
+                  console.error,
+                );
+              }}
+            />
+          }
+        />
+        <Text size="small">
+          Ticketmaster and JamBase are used only when Eventim fails.
+        </Text>
+      </TitleCard>
+    </Masonry>
+  );
+}
