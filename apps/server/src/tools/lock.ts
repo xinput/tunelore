@@ -4,7 +4,7 @@ interface PromiseStore {
   res: () => void;
 }
 
-class Lock {
+export class Lock {
   private name: string;
 
   private locked: boolean;

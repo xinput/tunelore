@@ -362,6 +362,17 @@ describe("sendNtfy", () => {
     expect(h.has("Attach")).toBe(false);
   });
 
+  it("strips trailing slashes from the ntfy url and sets a timeout signal", async () => {
+    const f = stubFetch(() => new Response(""));
+    await sendNtfy(
+      ntfySettings("https://ntfy.sh//", "mytopic"),
+      summaryPayload("release", 6),
+    );
+    const [url, init] = f.mock.calls[0]!;
+    expect(String(url)).toBe("https://ntfy.sh/mytopic");
+    expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("uses the microphone tag for events and omits absent headers", async () => {
     const f = stubFetch(() => new Response(""));
     await sendNtfy(

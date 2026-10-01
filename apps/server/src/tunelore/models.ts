@@ -214,6 +214,16 @@ export const PushSubscriptionModel = model(
   "tl_push_subscriptions",
 );
 
+export const tuneloreModels = [
+  ReleaseModel,
+  EventModel,
+  GlobalModel,
+  SettingsModel,
+  WatchlistModel,
+  AlertModel,
+  PushSubscriptionModel,
+];
+
 /** Get-or-create the single `tl_global` document (atomic, race-free). */
 export async function getGlobal(): Promise<TlGlobal & Document> {
   return GlobalModel.findOneAndUpdate(

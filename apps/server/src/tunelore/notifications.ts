@@ -150,10 +150,12 @@ export async function sendNtfy(
   if (payload.image) {
     headers.Attach = payload.image;
   }
-  const res = await fetch(`${url}/${topic}`, {
+  const res = await fetch(`${url.replace(/\/+$/, "")}/${topic}`, {
     method: "POST",
     headers,
     body: payload.body,
+    // A hung ntfy server must not hold the sync lock forever.
+    signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) {
     throw new Error(`ntfy responded ${res.status}`);

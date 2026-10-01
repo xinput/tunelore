@@ -6,6 +6,7 @@ import { fixRunningImportsAtStart } from "../database/queries/importer";
 import { dbLoop } from "../spotify/looper";
 import { get, getWithDefault } from "../tools/env";
 import { logger } from "../tools/logger";
+import { startTunelore } from "../tunelore/scheduler";
 
 export function startServer() {
   const port = getWithDefault("PORT", 8080);
@@ -56,6 +57,7 @@ export function startServer() {
         );
       }
       dbLoop().catch(logger.error);
+      startTunelore().catch(logger.error);
     })
     .catch(console.error);
 }
