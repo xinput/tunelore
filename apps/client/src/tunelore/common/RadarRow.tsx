@@ -10,6 +10,7 @@ interface RadarRowProps {
   title: ReactNode;
   titleAttr: string;
   lines: ReactNode[];
+  lineTitles?: string[];
   actions?: ReactNode;
 }
 
@@ -18,6 +19,7 @@ export default function RadarRow({
   title,
   titleAttr,
   lines,
+  lineTitles,
   actions,
 }: RadarRowProps) {
   return (
@@ -32,7 +34,11 @@ export default function RadarRow({
           {title}
         </Text>
         {lines.map((line, index) => (
-          <Text key={index} size="normal" className={clsx(s.ellipsis, s.line)}>
+          <Text
+            key={index}
+            size="normal"
+            className={clsx(s.ellipsis, s.line)}
+            title={lineTitles?.[index]}>
             {line}
           </Text>
         ))}

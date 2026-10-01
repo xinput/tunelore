@@ -43,3 +43,31 @@
   gap: 4px;
   margin-left: auto;
 }
+
+.media [data-cover-image],
+.media [data-cover-play] {
+  transition: opacity 150ms;
+}
+
+@media (hover: hover) and (min-width: 960px) {
+  .media [data-cover-play] {
+    opacity: 0;
+  }
+
+  .root:hover .media [data-cover-image],
+  .root:focus-within .media [data-cover-image] {
+    opacity: 0.4;
+  }
+
+  .root:hover .media [data-cover-play],
+  .root:focus-within .media [data-cover-play] {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .media [data-cover-image],
+  .media [data-cover-play] {
+    transition: none;
+  }
+}
