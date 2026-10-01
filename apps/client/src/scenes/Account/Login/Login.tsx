@@ -36,6 +36,7 @@ export default function Login() {
 
   return (
     <div className={s.root}>
+      <img src="/tunelore-splash-login.png" alt="Tunelore" className={s.splash} />
       <Text size="pagetitle" element="h1" className={s.title}>
         Login
       </Text>

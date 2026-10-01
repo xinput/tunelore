@@ -67,7 +67,7 @@ export default function Settings() {
     <div>
       <Header
         title="Settings"
-        subtitle="Here are the settings for Your Spotify, anyone with an account can access this page"
+        subtitle="Here are the settings for Tunelore, anyone with an account can access this page"
         hideInterval
       />
       <ButtonsHeader items={tabs} />

@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useMediaQuery } from "@mui/material";
 import { ThemeProvider } from "@mui/system";
-import { useSelector } from "react-redux";
 import Layout from "./components/Layout";
 import Message from "./components/Message";
 import PrivateRoute from "./components/PrivateRoute";
@@ -21,8 +19,7 @@ import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
 import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
 import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
 import Affinity from "./scenes/Collaborative/Affinity";
-import { useTheme } from "./services/theme";
-import { selectDarkMode } from "./services/redux/modules/user/selector";
+import { useIsDark, useTheme } from "./services/theme";
 import PlaylistDialog from "./components/PlaylistDialog";
 import TrackStats from "./scenes/TrackStats";
 import LongestSessions from "./scenes/LongestSessions";
@@ -34,19 +31,15 @@ import { ShortcutsContextProvider } from "./services/shortcuts";
 import "./App.css";
 
 function App() {
-  const dark = useSelector(selectDarkMode);
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
+  const isDark = useIsDark();
   const theme = useTheme();
 
   useDetectPointerType();
 
   useEffect(() => {
-    const vars =
-      dark === "dark" || (dark === "follow" && prefersDarkMode)
-        ? "dark-vars"
-        : "light-vars";
+    const vars = isDark ? "dark-vars" : "light-vars";
     document.body.setAttribute("class", vars);
-  }, [dark, prefersDarkMode]);
+  }, [isDark]);
 
   return (
     <ShortcutsContextProvider>

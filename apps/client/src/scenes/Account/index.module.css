@@ -8,6 +8,12 @@
   padding: var(--page-padding);
 }
 
+.splash {
+  width: 100%;
+  max-width: 960px;
+  height: auto;
+}
+
 .title {
   margin-bottom: 12px;
   text-align: center;
