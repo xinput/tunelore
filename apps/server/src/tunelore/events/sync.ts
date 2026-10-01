@@ -1,0 +1,139 @@
+import type { Types } from "mongoose";
+
+import { getAllUsers } from "../../database/queries/user";
+import { logger } from "../../tools/logger";
+import { deliverNew, type Notifier } from "../alerts";
+import { EventModel, WatchlistModel, type TlEvent } from "../models";
+import type { TlSettings } from "../models";
+import { logOnlyNotifier } from "../releases";
+import { getSettings, setEventsSyncedAt } from "../settings";
+import { watchedIds } from "../watchlist";
+import { deduplicateEvents } from "./dedupe";
+import { fetchEventimEvents } from "./eventim";
+import { withinRadius, type WatchedArtist } from "./geo";
+import { fetchJambaseEvents } from "./jambase";
+import { fetchTicketmasterEvents } from "./ticketmaster";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+export type EventSyncDeps = { notifier: Notifier; now: () => Date };
+
+const defaultDeps: EventSyncDeps = {
+  notifier: logOnlyNotifier,
+  now: () => new Date(),
+};
+
+export function isDue(settings: TlSettings, now: Date): boolean {
+  const { lastSyncAt, intervalHours } = settings.events;
+  return (
+    lastSyncAt === null ||
+    now.getTime() - lastSyncAt.getTime() >= intervalHours * HOUR_MS
+  );
+}
+
+function today(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export async function syncUserEvents(
+  userId: Types.ObjectId,
+  overrides: Partial<EventSyncDeps> = {},
+): Promise<void> {
+  const deps = { ...defaultDeps, ...overrides };
+  const now = deps.now();
+  const settings = await getSettings(userId);
+  const { lat, lon, radiusKm, fallbackProviders } = settings.events;
+
+  if (lat === null || lon === null) {
+    logger.info(
+      `Tunelore: user ${userId} has no location, skipping event sync`,
+    );
+    return;
+  }
+  const watchlist = await WatchlistModel.findOne({ userId }).lean();
+  if (!watchlist) {
+    return;
+  }
+
+  const artists: WatchedArtist[] = [];
+  for (const id of watchedIds(watchlist)) {
+    const name = watchlist.names[id];
+    if (name) {
+      artists.push({ id, name });
+    }
+  }
+
+  const eventim = await fetchEventimEvents(artists);
+  let tm: TlEvent[] = [];
+  let jb: TlEvent[] = [];
+  if (eventim.hadError && fallbackProviders) {
+    const [tmRes, jbRes] = await Promise.allSettled([
+      fetchTicketmasterEvents(lat, lon, radiusKm, artists),
+      fetchJambaseEvents(artists),
+    ]);
+    if (tmRes.status === "fulfilled") {
+      tm = tmRes.value;
+    } else {
+      logger.error("Tunelore: Ticketmaster fallback failed", tmRes.reason);
+    }
+    if (jbRes.status === "fulfilled") {
+      jb = jbRes.value;
+    } else {
+      logger.error("Tunelore: JamBase fallback failed", jbRes.reason);
+    }
+  }
+
+  const events = deduplicateEvents([...eventim.events, ...tm, ...jb]);
+  if (events.length > 0) {
+    await EventModel.bulkWrite(
+      events.map((e) => ({
+        updateOne: { filter: { id: e.id }, update: { $set: e }, upsert: true },
+      })),
+    );
+  }
+
+  const day = today(now);
+  const candidates = events.filter(
+    (e) =>
+      withinRadius(e, lat, lon, radiusKm) && e.datetime.slice(0, 10) >= day,
+  );
+  await deliverNew(userId, "event", candidates, deps.notifier, now);
+  await setEventsSyncedAt(userId, now);
+}
+
+export async function runEventSync(
+  overrides: Partial<EventSyncDeps> = {},
+): Promise<void> {
+  const deps = { ...defaultDeps, ...overrides };
+  const users = await getAllUsers(false);
+  for (const user of users) {
+    try {
+      if (isDue(await getSettings(user._id), deps.now())) {
+        await syncUserEvents(user._id, deps);
+      }
+    } catch (e) {
+      logger.error(`Tunelore event sync failed for user ${user._id}`, e);
+    }
+  }
+}
+
+/** Stored events for the user's watched artists: within radius and upcoming. */
+export async function feedEvents(
+  userId: Types.ObjectId,
+  now = new Date(),
+): Promise<TlEvent[]> {
+  const { events } = await getSettings(userId);
+  const watchlist = await WatchlistModel.findOne({ userId }).lean();
+  if (!watchlist || events.lat === null || events.lon === null) {
+    return [];
+  }
+  const { lat, lon, radiusKm } = events;
+  const day = today(now);
+  const found = await EventModel.find({
+    artistId: { $in: watchedIds(watchlist) },
+    datetime: { $gte: day },
+  })
+    .sort({ datetime: 1 })
+    .lean();
+  return found.filter((e) => withinRadius(e, lat, lon, radiusKm));
+}

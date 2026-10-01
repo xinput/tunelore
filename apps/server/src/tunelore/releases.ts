@@ -21,7 +21,7 @@ export type ReleaseSyncDeps = {
 };
 
 /** Placeholder notifier until real delivery lands; swap it here in one place. */
-const logOnlyNotifier: Notifier = async (userId, kind, items) => {
+export const logOnlyNotifier: Notifier = async (userId, kind, items) => {
   logger.info(
     `Tunelore would send ${items.length} ${kind} notification(s) to ${userId}`,
   );
