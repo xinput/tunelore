@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 25
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # mongodb-memory-server downloads a mongod binary on first use; cache it
+      # so a slow mirror cannot fail the test run.
+      - name: Cache mongodb-memory-server binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Typecheck server
+        run: pnpm --filter @your_spotify/server typecheck
+
+      - name: Typecheck client
+        run: pnpm --filter @your_spotify/client typecheck
+
+      # oxlint covers each whole app. oxfmt is limited to Tunelore paths: the
+      # upstream files are not oxfmt-clean and are not reformatted here.
+      - name: Lint server
+        working-directory: apps/server
+        run: |
+          pnpm exec oxlint -c ../dev/.oxlintrc.json .
+          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check src/tunelore test
+
+      - name: Lint client
+        working-directory: apps/client
+        run: |
+          pnpm exec oxlint -c ../dev/.oxlintrc.json .
+          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check src/tunelore public/sw.js
+
+      - name: Test server
+        run: pnpm --filter @your_spotify/server test
+
+      - name: Build client
+        run: pnpm --filter @your_spotify/client build
