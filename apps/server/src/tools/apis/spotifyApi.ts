@@ -20,6 +20,17 @@ interface SpotifyPlaylist {
   owner: { id: string };
 }
 
+export interface SpotifyAlbumItem {
+  id: string;
+  name: string;
+  album_type: "album" | "single" | "compilation";
+  total_tracks: number;
+  release_date: string;
+  uri: string;
+  external_urls: { spotify: string };
+  images: { url: string }[];
+}
+
 export class SpotifyAPI {
   constructor(private readonly userId: string) {}
 
@@ -99,6 +110,14 @@ export class SpotifyAPI {
       items.push(...res.data.artists.items);
     }
     return items;
+  }
+
+  public async artistAlbums(id: string) {
+    const client = await this.checkToken();
+    const res = await client.get(
+      `/artists/${id}/albums?include_groups=album,single&limit=20&market=from_token`,
+    );
+    return res.data.items as SpotifyAlbumItem[];
   }
 
   private async handleAddIdsToPlaylist(id: string, ids: string[]) {

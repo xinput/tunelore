@@ -56,3 +56,8 @@ it("uses tl_ collection names", () => {
   expect(ReleaseModel.collection.name).toBe("tl_releases");
   expect(AlertModel.collection.name).toBe("tl_alerts");
 });
+
+it("getGlobal creates a single document under concurrent first calls", async () => {
+  await Promise.all([getGlobal(), getGlobal(), getGlobal(), getGlobal()]);
+  expect(await GlobalModel.countDocuments()).toBe(1);
+});

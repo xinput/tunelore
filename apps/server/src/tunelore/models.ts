@@ -35,6 +35,7 @@ export interface TlEvent {
 }
 
 export interface TlGlobal {
+  singleton: "global";
   vapidPublicKey: string;
   vapidPrivateKey: string;
   jambasePeriod: string | null;
@@ -117,6 +118,13 @@ const eventSchema = new Schema<TlEvent>({
 });
 
 const globalSchema = new Schema<TlGlobal>({
+  // Unique key so concurrent upserts in getGlobal cannot create two documents.
+  singleton: {
+    type: String,
+    enum: ["global"],
+    default: "global",
+    unique: true,
+  },
   vapidPublicKey: { type: String, default: "" },
   vapidPrivateKey: { type: String, default: "" },
   jambasePeriod: { type: String, default: null },
@@ -206,19 +214,20 @@ export const PushSubscriptionModel = model(
   "tl_push_subscriptions",
 );
 
-/** Get-or-create the single `tl_global` document. */
+/** Get-or-create the single `tl_global` document (atomic, race-free). */
 export async function getGlobal(): Promise<TlGlobal & Document> {
-  const existing = await GlobalModel.findOne();
-  if (existing) {
-    return existing;
-  }
-  try {
-    return await GlobalModel.create({});
-  } catch (e) {
-    const raced = await GlobalModel.findOne();
-    if (raced) {
-      return raced;
-    }
-    throw e;
-  }
+  return GlobalModel.findOneAndUpdate(
+    { singleton: "global" },
+    {
+      $setOnInsert: {
+        singleton: "global",
+        vapidPublicKey: "",
+        vapidPrivateKey: "",
+        jambasePeriod: null,
+        jambaseCount: 0,
+        releasesCheckedAt: null,
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  ).orFail();
 }

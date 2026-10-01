@@ -1,0 +1,200 @@
+import { describe, expect, it, vi } from "vitest";
+
+import type { SpotifyAlbumItem } from "../../src/tools/apis/spotifyApi";
+import {
+  AlertModel,
+  ReleaseModel,
+  type Release,
+} from "../../src/tunelore/models";
+import {
+  lookbackDate,
+  runReleaseSync,
+  toRelease,
+  type ReleaseSpotify,
+} from "../../src/tunelore/releases";
+import { makeUser, useMemoryMongo } from "./helpers";
+
+vi.mock("../../src/tools/logger", () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+useMemoryMongo();
+
+const NOW = new Date("2026-10-01T08:00:00Z");
+const album = (
+  id: string,
+  o: Partial<SpotifyAlbumItem> = {},
+): SpotifyAlbumItem => ({
+  id,
+  name: `T-${id}`,
+  album_type: "album",
+  total_tracks: 10,
+  release_date: "2026-09-30",
+  uri: `spotify:album:${id}`,
+  external_urls: { spotify: `https://open.spotify.com/album/${id}` },
+  images: [{ url: `https://img/${id}` }],
+  ...o,
+});
+
+describe("toRelease", () => {
+  it("classifies a single with more than 2 tracks as ep", () => {
+    const artist = { id: "a", name: "A" };
+    expect(
+      toRelease(album("x", { album_type: "single", total_tracks: 3 }), artist)
+        .type,
+    ).toBe("ep");
+    expect(
+      toRelease(album("y", { album_type: "single", total_tracks: 2 }), artist)
+        .type,
+    ).toBe("single");
+  });
+
+  it("maps fields and falls back to a null cover", () => {
+    const r = toRelease(
+      album("x", { images: [] }),
+      { id: "a", name: "A" },
+      NOW,
+    );
+    expect(r).toMatchObject({
+      id: "x",
+      artistId: "a",
+      artistName: "A",
+      title: "T-x",
+      type: "album",
+      releaseDate: "2026-09-30",
+      spotifyUri: "spotify:album:x",
+      spotifyUrl: "https://open.spotify.com/album/x",
+      coverUrl: null,
+      firstSeenAt: NOW,
+    });
+  });
+});
+
+describe("lookbackDate", () => {
+  it("is 3 months back when never checked", () => {
+    expect(lookbackDate(null, NOW)).toBe("2026-07-01");
+  });
+
+  it("is 7 days before the last check otherwise", () => {
+    expect(lookbackDate(new Date("2026-09-30T08:00:00Z"), NOW)).toBe(
+      "2026-09-23",
+    );
+  });
+});
+
+describe("runReleaseSync", () => {
+  it("first sync is silent, second sync notifies only the new release", async () => {
+    await makeUser();
+    let albums = [album("old")];
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums: vi.fn(async () => albums),
+    };
+    const notifier = vi.fn();
+    const deps = {
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier,
+      now: () => NOW,
+    };
+    await runReleaseSync(deps);
+    expect(notifier).not.toHaveBeenCalled();
+    albums = [album("old"), album("new")];
+    await runReleaseSync(deps);
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier.mock.calls[0]![2].map((r: Release) => r.id)).toEqual([
+      "new",
+    ]);
+  });
+
+  it("fetches each artist once for two users and keeps users independent", async () => {
+    const [u1, u2] = [await makeUser(), await makeUser()];
+    const artistAlbums = vi.fn(async () => [album("r1")]);
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums,
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(artistAlbums).toHaveBeenCalledTimes(1);
+    expect(await AlertModel.countDocuments({ userId: u1._id })).toBe(1);
+    expect(await AlertModel.countDocuments({ userId: u2._id })).toBe(1);
+  });
+
+  it("continues with the next artist when one artist fails", async () => {
+    await makeUser();
+    const spotify = {
+      followedArtists: async () => [
+        { id: "bad", name: "Bad" },
+        { id: "ok", name: "Ok" },
+      ],
+      artistAlbums: vi.fn(async (id: string) => {
+        if (id === "bad") {
+          throw new Error("boom");
+        }
+        return [album("r-ok")];
+      }),
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(await ReleaseModel.countDocuments({ id: "r-ok" })).toBe(1);
+  });
+
+  it("drops albums older than the lookback date", async () => {
+    await makeUser();
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums: async () => [
+        album("ancient", { release_date: "2020-01-01" }),
+      ],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(await ReleaseModel.countDocuments()).toBe(0);
+  });
+
+  it("skips a user whose watchlist fails and still syncs the others", async () => {
+    await makeUser();
+    await makeUser();
+    let calls = 0;
+    const spotify = {
+      followedArtists: async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new Error("network");
+        }
+        return [{ id: "a", name: "A" }];
+      },
+      artistAlbums: async () => [album("r1")],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(await ReleaseModel.countDocuments({ id: "r1" })).toBe(1);
+  });
+
+  it("stores releasesCheckedAt after a sync", async () => {
+    await makeUser();
+    const spotify = {
+      followedArtists: async () => [],
+      artistAlbums: async () => [],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    const { getGlobal } = await import("../../src/tunelore/models");
+    expect((await getGlobal()).releasesCheckedAt).toEqual(NOW);
+  });
+});
