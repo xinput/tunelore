@@ -32,7 +32,12 @@ export default function Bar({
           tick={customXTick}
         />
         <YAxis dataKey="y" tickFormatter={yFormat} width="auto" />
-        <RBar dataKey="y" fill="var(--accent)" radius={[4, 4, 0, 0]} />
+        <RBar
+          dataKey="y"
+          fill="var(--accent)"
+          radius={[4, 4, 0, 0]}
+          maxBarSize={36}
+        />
         <Tooltip
           wrapperStyle={{ zIndex: 10 }}
           contentStyle={{

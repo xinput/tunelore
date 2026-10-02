@@ -42,7 +42,13 @@ export default function Bar({
         />
         <YAxis tickFormatter={yFormat} width="auto" />
         {Array.from(allKeys).map((k, index) => (
-          <RBar key={k} stackId="only" dataKey={k} fill={getColor(index)} />
+          <RBar
+            key={k}
+            stackId="only"
+            dataKey={k}
+            fill={getColor(index)}
+            maxBarSize={36}
+          />
         ))}
         <Tooltip
           wrapperStyle={{ zIndex: 10 }}
