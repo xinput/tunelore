@@ -4,6 +4,15 @@ import { z } from "zod";
 import { getTuneloreEnv } from "./env";
 import { SettingsModel, type AlertKind, type TlSettings } from "./models";
 
+const intervalHoursSchema = z.union([
+  z.literal(6),
+  z.literal(12),
+  z.literal(24),
+  z.literal(48),
+  z.literal(72),
+  z.literal(168),
+]);
+
 export const settingsPatchSchema = z.strictObject({
   ntfy: z
     .strictObject({
@@ -30,18 +39,12 @@ export const settingsPatchSchema = z.strictObject({
       lat: z.number().min(-90).max(90).nullable().optional(),
       lon: z.number().min(-180).max(180).nullable().optional(),
       radiusKm: z.number().min(1).max(500).optional(),
-      intervalHours: z
-        .union([
-          z.literal(6),
-          z.literal(12),
-          z.literal(24),
-          z.literal(48),
-          z.literal(72),
-          z.literal(168),
-        ])
-        .optional(),
+      intervalHours: intervalHoursSchema.optional(),
       fallbackProviders: z.boolean().optional(),
     })
+    .optional(),
+  releases: z
+    .strictObject({ intervalHours: intervalHoursSchema.optional() })
     .optional(),
   scope: z
     .strictObject({
@@ -69,6 +72,7 @@ function defaults(userId: UserId): Record<string, unknown> {
       lastSyncAt: null,
     },
     scope: { playThreshold: 20, windowDays: 180 },
+    releases: { intervalHours: 24, lastSyncAt: null },
     baselineAt: { releases: null, events: null },
   };
 }
@@ -76,7 +80,11 @@ function defaults(userId: UserId): Record<string, unknown> {
 export async function getSettings(userId: UserId): Promise<TlSettings> {
   const existing = await SettingsModel.findOne({ userId }).lean();
   if (existing) {
-    return existing;
+    // Settings saved by older versions miss newer sections; lean() applies no defaults.
+    return {
+      ...existing,
+      releases: existing.releases ?? { intervalHours: 24, lastSyncAt: null },
+    };
   }
   try {
     return (await SettingsModel.create(defaults(userId))).toObject();
@@ -140,4 +148,27 @@ export async function setEventsSyncedAt(
   at: Date,
 ): Promise<void> {
   await setFields(userId, { "events.lastSyncAt": at });
+}
+
+export async function setReleasesSyncedAt(
+  userId: UserId,
+  at: Date,
+): Promise<void> {
+  await setFields(userId, { "releases.lastSyncAt": at });
+}
+
+const HOUR_MS = 3_600_000;
+
+/** True when a sync with this interval has never run or its interval has passed. */
+export function isIntervalDue(
+  {
+    intervalHours,
+    lastSyncAt,
+  }: { intervalHours: number; lastSyncAt: Date | null },
+  now: Date,
+): boolean {
+  return (
+    lastSyncAt === null ||
+    now.getTime() - new Date(lastSyncAt).getTime() >= intervalHours * HOUR_MS
+  );
 }

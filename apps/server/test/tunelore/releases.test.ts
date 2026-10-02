@@ -17,7 +17,12 @@ import {
   toRelease,
   type ReleaseSpotify,
 } from "../../src/tunelore/releases";
-import { getSettings, setBaseline } from "../../src/tunelore/settings";
+import {
+  getSettings,
+  setBaseline,
+  setReleasesSyncedAt,
+  updateSettings,
+} from "../../src/tunelore/settings";
 import { addPlays, makeUser, useMemoryMongo } from "./helpers";
 
 vi.mock("../../src/tools/logger", () => ({
@@ -334,5 +339,74 @@ describe("runReleaseSync", () => {
       expect(notifier).toHaveBeenCalledTimes(1);
       expect((await getGlobal()).releasesCheckedAt).toBeNull();
     });
+  });
+});
+
+describe("release interval", () => {
+  const perUser = (map: Record<string, string>) => (userId: string) =>
+    ({
+      followedArtists: async () => [{ id: map[userId]!, name: map[userId]! }],
+      artistAlbums: vi.fn(async (id: string) => [
+        album(`r-${id}`, { artists: [{ id, name: id }] }),
+      ]),
+    }) as unknown as ReleaseSpotify;
+
+  it("with onlyDue, syncs just the users whose interval has passed", async () => {
+    const [due, fresh] = [await makeUser(), await makeUser()];
+    await updateSettings(fresh._id, { releases: { intervalHours: 24 } });
+    await setReleasesSyncedAt(fresh._id, new Date(NOW.getTime() - 3_600_000));
+    await updateSettings(due._id, { releases: { intervalHours: 6 } });
+    await setReleasesSyncedAt(due._id, new Date(NOW.getTime() - 7 * 3_600_000));
+    await runReleaseSync(
+      {
+        spotifyFor: perUser({
+          [due._id.toString()]: "d",
+          [fresh._id.toString()]: "f",
+        }),
+        notifier: vi.fn(),
+        now: () => NOW,
+      },
+      { onlyDue: true },
+    );
+    expect(await ReleaseModel.distinct("id")).toEqual(["r-d"]);
+    expect((await getSettings(due._id)).releases.lastSyncAt).toEqual(NOW);
+    expect((await getSettings(fresh._id)).releases.lastSyncAt).toEqual(
+      new Date(NOW.getTime() - 3_600_000),
+    );
+  });
+
+  it("with userIds, syncs those users even when they are not due", async () => {
+    const [me, other] = [await makeUser(), await makeUser()];
+    await setReleasesSyncedAt(me._id, NOW);
+    await runReleaseSync(
+      {
+        spotifyFor: perUser({
+          [me._id.toString()]: "m",
+          [other._id.toString()]: "o",
+        }),
+        notifier: vi.fn(),
+        now: () => NOW,
+      },
+      { userIds: [me._id] },
+    );
+    expect(await ReleaseModel.distinct("id")).toEqual(["r-m"]);
+  });
+
+  it("looks back from each user's own last sync", async () => {
+    const u = await makeUser();
+    await setReleasesSyncedAt(u._id, new Date("2026-09-30T08:00:00Z"));
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums: async () => [
+        album("recent", { release_date: "2026-09-25" }),
+        album("older", { release_date: "2026-09-01" }),
+      ],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(await ReleaseModel.distinct("id")).toEqual(["recent"]);
   });
 });

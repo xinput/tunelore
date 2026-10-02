@@ -80,7 +80,6 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `API_ENDPOINT`, `CLIENT_ENDPOINT` | yes | Public URLs of the server and the client. |
 | `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your existing Spotify app works. Add the new callback URL (`<API_ENDPOINT>/oauth/spotify/callback`) in the Spotify dashboard. |
 | `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file and the server image). |
-| `RELEASE_CRON` | no | Schedule for the release and concert sync. Default `0 8 * * *`. |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
 

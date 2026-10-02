@@ -132,8 +132,6 @@ describe("startTunelore", () => {
     );
 
   it("syncs indexes, inits VAPID, then schedules both jobs", async () => {
-    vi.mocked(cron.validate).mockReturnValue(true);
-    process.env.RELEASE_CRON = "30 6 * * *";
     const order: string[] = [];
     const spies = tuneloreModels.map((m) =>
       vi.spyOn(m, "syncIndexes").mockImplementation((async () => {
@@ -152,22 +150,21 @@ describe("startTunelore", () => {
       tuneloreModels.length,
     );
     const calls = vi.mocked(cron.schedule).mock.calls;
-    expect(calls.map((c) => c[0])).toEqual(["30 6 * * *", "0 * * * *"]);
+    expect(calls.map((c) => c[0])).toEqual(["0 * * * *", "30 * * * *"]);
 
     await (calls[0]![1] as () => Promise<void>)();
     await (calls[1]![1] as () => Promise<void>)();
-    expect(runReleaseSync).toHaveBeenCalledWith();
+    expect(runReleaseSync).toHaveBeenCalledWith({}, { onlyDue: true });
     expect(runEventSync).toHaveBeenCalledWith();
   });
 
-  it("falls back to the default cron when RELEASE_CRON is invalid", async () => {
-    vi.mocked(cron.validate).mockReturnValue(false);
-    process.env.RELEASE_CRON = "nonsense";
-    tuneloreModels.forEach((m) =>
-      vi.spyOn(m, "syncIndexes").mockResolvedValue([] as never),
-    );
+  it("warns that RELEASE_CRON is no longer used", async () => {
+    process.env.RELEASE_CRON = "0 8 * * *";
+    stubIndexes();
     await startTunelore();
-    expect(vi.mocked(cron.schedule).mock.calls[0]![0]).toBe("0 8 * * *");
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("RELEASE_CRON is no longer used"),
+    );
   });
 
   it("runs an initial sync when releases were never checked", async () => {

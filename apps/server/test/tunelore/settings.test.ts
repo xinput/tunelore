@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
+import { SettingsModel } from "../../src/tunelore/models";
 import {
   getSettings,
   setBaseline,
@@ -70,4 +71,46 @@ it.each([
 ])("schema rejects %j", (input) => {
   expect(settingsPatchSchema.strict().safeParse(input).success).toBe(false);
   expect(settingsPatchSchema.safeParse(input).success).toBe(false);
+});
+
+describe("release interval setting", () => {
+  it("defaults to 24 hours, never synced", async () => {
+    const s = await getSettings(new Types.ObjectId());
+    expect(s.releases).toEqual({ intervalHours: 24, lastSyncAt: null });
+  });
+
+  it("fills the release interval for settings saved before it existed", async () => {
+    const id = new Types.ObjectId();
+    await SettingsModel.collection.insertOne({
+      userId: id,
+      ntfy: { url: null, topic: null },
+      notify: { releases: true, events: true },
+      events: {
+        lat: null,
+        lon: null,
+        radiusKm: 65,
+        intervalHours: 24,
+        fallbackProviders: false,
+        lastSyncAt: null,
+      },
+      scope: { playThreshold: 20, windowDays: 180 },
+      baselineAt: { releases: null, events: null },
+    });
+    expect((await getSettings(id)).releases).toEqual({
+      intervalHours: 24,
+      lastSyncAt: null,
+    });
+  });
+
+  it("accepts the same intervals as concerts and rejects others", () => {
+    expect(
+      settingsPatchSchema.safeParse({ releases: { intervalHours: 6 } }).success,
+    ).toBe(true);
+    expect(
+      settingsPatchSchema.safeParse({ releases: { intervalHours: 5 } }).success,
+    ).toBe(false);
+    expect(
+      settingsPatchSchema.safeParse({ releases: { lastSyncAt: null } }).success,
+    ).toBe(false);
+  });
 });

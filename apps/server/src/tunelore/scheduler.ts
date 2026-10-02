@@ -3,14 +3,14 @@ import cron from "node-cron";
 
 import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
-import { getTuneloreEnv } from "./env";
 import { runEventSync, syncUserEvents } from "./events/sync";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { runReleaseSync } from "./releases";
 
-const DEFAULT_RELEASE_CRON = "0 8 * * *";
-const EVENT_CRON = "0 * * * *";
+// Both syncs tick hourly; each user's interval decides who is due.
+const RELEASE_TICK = "0 * * * *";
+const EVENT_TICK = "30 * * * *";
 
 const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");
@@ -39,7 +39,9 @@ export function withLock(
   };
 }
 
-const releaseJob = withLock(releaseLock, () => runReleaseSync());
+const releaseJob = withLock(releaseLock, () =>
+  runReleaseSync({}, { onlyDue: true }),
+);
 const eventJob = withLock(eventLock, () => runEventSync());
 
 /**
@@ -48,10 +50,13 @@ const eventJob = withLock(eventLock, () => runEventSync());
  * their sync interval has not passed yet.
  */
 export async function triggerSync(userId?: Types.ObjectId): Promise<void> {
-  await releaseJob();
   if (userId) {
+    await withLock(releaseLock, () =>
+      runReleaseSync({}, { userIds: [userId] }),
+    )();
     await withLock(eventLock, () => syncUserEvents(userId))();
   } else {
+    await releaseJob();
     await eventJob();
   }
 }
@@ -66,15 +71,13 @@ export async function startTunelore(): Promise<void> {
     logger.error("Tunelore: init failed", e);
   }
 
-  let releaseCron = getTuneloreEnv().RELEASE_CRON;
-  if (!cron.validate(releaseCron)) {
-    logger.error(
-      `Tunelore: invalid RELEASE_CRON "${releaseCron}", using "${DEFAULT_RELEASE_CRON}"`,
+  if (process.env.RELEASE_CRON) {
+    logger.warn(
+      "Tunelore: RELEASE_CRON is no longer used; set the release interval in Settings → Radar",
     );
-    releaseCron = DEFAULT_RELEASE_CRON;
   }
-  cron.schedule(releaseCron, releaseJob);
-  cron.schedule(EVENT_CRON, eventJob);
+  cron.schedule(RELEASE_TICK, releaseJob);
+  cron.schedule(EVENT_TICK, eventJob);
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {

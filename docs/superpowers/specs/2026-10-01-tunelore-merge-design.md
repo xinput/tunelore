@@ -104,7 +104,7 @@ Play counts come from upstream's `infos` collection: count documents per `primar
 ### Scheduler (`tunelore/scheduler.ts`, node-cron)
 
 - Starts with the server, next to upstream's 120 s play poller.
-- **Release sync:** global cron `RELEASE_CRON` (default `0 8 * * *`).
+- **Release sync:** hourly tick; a user is due when `now - releases.lastSyncAt >= releases.intervalHours` (6/12/24/48/72/168, default 24, set in Settings → Radar). Replaced the former global `RELEASE_CRON` (2026-10-02).
 - **Event sync:** an hourly tick. A user is due when `now - events.lastSyncAt >= intervalHours`.
 - Each job holds a lock (reuse upstream `tools/lock.ts`), so runs never overlap.
 
@@ -240,7 +240,6 @@ Client (`:3000`) and server (`:8080`) are separate origins. The service worker l
 | `API_ENDPOINT`, `CLIENT_ENDPOINT` | upstream | required |
 | `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | upstream | existing Spotify app works; add the new callback URL in the Spotify dashboard |
 | `MONGO_ENDPOINT` | upstream | `mongodb://mongo:27017/tunelore` |
-| `RELEASE_CRON` | new | default `0 8 * * *` |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | new | optional, fallback providers only |
 | `EVENTS_DEFAULT_RADIUS_KM` | new | default for new users |
 

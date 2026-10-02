@@ -67,6 +67,7 @@ export interface TlSettings {
     lastSyncAt: string | null;
   };
   scope: { playThreshold: number; windowDays: number };
+  releases: { intervalHours: IntervalHours; lastSyncAt: string | null };
   baselineAt: { releases: string | null; events: string | null };
 }
 
@@ -86,6 +87,7 @@ export type SettingsPatch = {
     fallbackProviders?: boolean;
   };
   scope?: { playThreshold?: number; windowDays?: number };
+  releases?: { intervalHours?: IntervalHours };
 };
 
 export interface ArtistRadar {

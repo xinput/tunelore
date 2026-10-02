@@ -339,6 +339,25 @@ export default function RadarSettings() {
           }
         />
         <SettingLine
+          left="Release check interval"
+          right={
+            <Select
+              size="small"
+              value={settings.releases.intervalHours}
+              onChange={(e) => {
+                save({
+                  releases: { intervalHours: e.target.value as IntervalHours },
+                }).catch(console.error);
+              }}>
+              {INTERVALS.map((i) => (
+                <MenuItem key={i.value} value={i.value}>
+                  {i.label}
+                </MenuItem>
+              ))}
+            </Select>
+          }
+        />
+        <SettingLine
           left="Check for new releases and concerts"
           right={<Button onClick={() => void sync()}>Sync now</Button>}
         />
@@ -461,7 +480,7 @@ export default function RadarSettings() {
           }
         />
         <SettingLine
-          left="Sync interval"
+          left="Concert check interval"
           right={
             <Select
               size="small"

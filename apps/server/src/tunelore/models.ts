@@ -56,6 +56,10 @@ export interface TlSettings {
     lastSyncAt: Date | null;
   };
   scope: { playThreshold: number; windowDays: number };
+  releases: {
+    intervalHours: 6 | 12 | 24 | 48 | 72 | 168;
+    lastSyncAt: Date | null;
+  };
   baselineAt: { releases: Date | null; events: Date | null };
 }
 
@@ -168,6 +172,14 @@ const settingsSchema = new Schema<TlSettings>(
     scope: {
       playThreshold: { type: Number, default: 20 },
       windowDays: { type: Number, default: 180 },
+    },
+    releases: {
+      intervalHours: {
+        type: Number,
+        enum: [6, 12, 24, 48, 72, 168],
+        default: 24,
+      },
+      lastSyncAt: { type: Date, default: null },
     },
     baselineAt: {
       releases: { type: Date, default: null },

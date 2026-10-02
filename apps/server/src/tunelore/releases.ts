@@ -4,9 +4,15 @@ import { getAllUsers } from "../database/queries/user";
 import { SpotifyAPI, type SpotifyAlbumItem } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { deliverNew, type Notifier } from "./alerts";
-import { GlobalModel, ReleaseModel, getGlobal, type Release } from "./models";
+import {
+  GlobalModel,
+  ReleaseModel,
+  getGlobal,
+  type Release,
+  type TlSettings,
+} from "./models";
 import { notify } from "./notifications";
-import { getSettings } from "./settings";
+import { getSettings, isIntervalDue, setReleasesSyncedAt } from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,27 +76,64 @@ export function lookbackDate(checkedAt: Date | null, now = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
+export type ReleaseSyncOptions = {
+  /** Only users whose release interval has passed (the hourly tick). */
+  onlyDue?: boolean;
+  /** Only these users, due or not ("Sync now"). */
+  userIds?: Types.ObjectId[];
+};
+
 export async function runReleaseSync(
   overrides: Partial<ReleaseSyncDeps> = {},
+  options: ReleaseSyncOptions = {},
 ): Promise<void> {
   const deps = { ...defaultDeps, ...overrides };
   const now = deps.now();
   const global = await getGlobal();
-  const since = lookbackDate(global.releasesCheckedAt, now);
 
-  const users = await getAllUsers(false);
+  let users = await getAllUsers(false);
+  if (options.userIds) {
+    const wanted = new Set(options.userIds.map(String));
+    users = users.filter((u) => wanted.has(u._id.toString()));
+  }
+  const userSettings = new Map<string, TlSettings>();
+  for (const user of users) {
+    userSettings.set(user._id.toString(), await getSettings(user._id));
+  }
+  if (options.onlyDue) {
+    users = users.filter((u) =>
+      isIntervalDue(userSettings.get(u._id.toString())!.releases, now),
+    );
+  }
+  if (users.length === 0) {
+    logger.debug("[tunelore] release sync: no user due");
+    return;
+  }
+
   const watched = new Map<string, { userId: Types.ObjectId; ids: string[] }>();
-  const artists = new Map<string, { name?: string; userId: string }>();
+  const artists = new Map<
+    string,
+    { name?: string; userId: string; since: string }
+  >();
 
   for (const user of users) {
     try {
       const userId = user._id.toString();
+      // Each user looks back from their own last sync (older installs: the global one)
+      const since = lookbackDate(
+        userSettings.get(userId)!.releases.lastSyncAt ??
+          global.releasesCheckedAt,
+        now,
+      );
       const wl = await rebuildWatchlist(user._id, deps.spotifyFor(userId), now);
       const ids = watchedIds(wl);
       watched.set(userId, { userId: user._id, ids });
       for (const id of ids) {
-        if (!artists.has(id)) {
-          artists.set(id, { name: wl.names[id], userId });
+        const known = artists.get(id);
+        if (!known) {
+          artists.set(id, { name: wl.names[id], userId, since });
+        } else if (since < known.since) {
+          known.since = since;
         }
       }
     } catch (e) {
@@ -102,7 +145,7 @@ export async function runReleaseSync(
     `[tunelore] release sync: ${artists.size} artists for ${watched.size} users`,
   );
   let fetched = 0;
-  for (const [id, { name, userId }] of artists) {
+  for (const [id, { name, userId, since }] of artists) {
     try {
       const albums = await deps.spotifyFor(userId).artistAlbums(id);
       fetched += 1;
@@ -155,6 +198,7 @@ export async function runReleaseSync(
         deps.notifier,
         now,
       );
+      if (!allFailed) await setReleasesSyncedAt(userId, now);
       logger.info(
         `[tunelore] release sync for user ${userId}: ${ids.length} artists, ${releases.length} releases, ${baseline ? "baseline written" : `${sent} new`}`,
       );

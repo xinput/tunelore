@@ -7,7 +7,7 @@ import { hiddenEventIds } from "../hidden";
 import { EventModel, WatchlistModel, type TlEvent } from "../models";
 import type { TlSettings } from "../models";
 import { notify } from "../notifications";
-import { getSettings, setEventsSyncedAt } from "../settings";
+import { getSettings, isIntervalDue, setEventsSyncedAt } from "../settings";
 import { watchedIds } from "../watchlist";
 import { deduplicateEvents } from "./dedupe";
 import { fetchEventimEvents } from "./eventim";
@@ -15,18 +15,12 @@ import { withinRadius, type WatchedArtist } from "./geo";
 import { fetchJambaseEvents } from "./jambase";
 import { fetchTicketmasterEvents } from "./ticketmaster";
 
-const HOUR_MS = 60 * 60 * 1000;
-
 export type EventSyncDeps = { notifier: Notifier; now: () => Date };
 
 const defaultDeps: EventSyncDeps = { notifier: notify, now: () => new Date() };
 
 export function isDue(settings: TlSettings, now: Date): boolean {
-  const { lastSyncAt, intervalHours } = settings.events;
-  return (
-    lastSyncAt === null ||
-    now.getTime() - lastSyncAt.getTime() >= intervalHours * HOUR_MS
-  );
+  return isIntervalDue(settings.events, now);
 }
 
 function today(now: Date): string {

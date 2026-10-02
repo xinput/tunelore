@@ -13,7 +13,6 @@ services:
       SPOTIFY_SECRET: ${SPOTIFY_SECRET}
       MONGO_ENDPOINT: mongodb://mongo:27017/tunelore
       # Optional Tunelore settings:
-      # RELEASE_CRON: "0 8 * * *"
       # TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY}
       # JAMBASE_API_KEY: ${JAMBASE_API_KEY}
       # EVENTS_DEFAULT_RADIUS_KM: "65"
