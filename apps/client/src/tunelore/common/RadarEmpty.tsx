@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 
 import Text from "../../components/Text";
+import Emblem from "../design/Emblem";
 
 import s from "./RadarEmpty.module.css";
 
@@ -13,7 +14,7 @@ export default function RadarEmpty({
 }) {
   return (
     <div className={s.root}>
-      <img src="/no_data_faded.png" alt="" className={s.image} />
+      <Emblem size={64} className={s.image} />
       <Text size="normal">{text}</Text>
       {action}
     </div>

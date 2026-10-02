@@ -120,7 +120,43 @@ const theme = createTheme({
         },
       },
     },
-    MuiChip: { styleOverrides: { root: { borderRadius: 999, fontWeight: 600 } } },
+    MuiChip: {
+      styleOverrides: {
+        root: {
+          borderRadius: 999,
+          fontWeight: 600,
+          variants: [
+            {
+              props: { variant: "outlined", color: "default" },
+              style: { borderColor: tokens.borderStrong, color: tokens.textMuted },
+            },
+            {
+              props: { variant: "outlined", color: "primary" },
+              style: { borderColor: "transparent", backgroundColor: tokens.tealTint, color: tokens.teal },
+            },
+          ],
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: { borderRadius: 20, border: `1px solid ${tokens.border}`, backgroundColor: tokens.surface },
+        paperFullScreen: { borderRadius: 0 },
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: { root: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 20 } },
+    },
+    MuiDrawer: {
+      styleOverrides: {
+        anchorBottom: {
+          "& .MuiDrawer-paper": { borderRadius: "24px 24px 0 0", backgroundColor: tokens.surface },
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: { paper: { border: `1px solid ${tokens.border}`, backgroundColor: tokens.surfaceHover } },
+    },
     MuiTooltip: {
       styleOverrides: {
         tooltip: { backgroundColor: tokens.surfaceHover, color: tokens.text, fontSize: 13, borderRadius: 8 },

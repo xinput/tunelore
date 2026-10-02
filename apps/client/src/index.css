@@ -141,3 +141,8 @@ h6 {
 .recharts-default-tooltip {
   border-radius: 10px;
 }
+
+/* Plain prose links (no component class) use the brand teal. */
+a:not([class]) {
+  color: var(--tl-teal);
+}

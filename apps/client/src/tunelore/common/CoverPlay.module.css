@@ -20,5 +20,5 @@
 
 .neutral {
   background-color: rgba(0, 0, 0, 0.7);
-  color: #ffffff;
+  color: var(--tl-text);
 }
