@@ -59,5 +59,8 @@ jobs:
       - name: Test server
         run: pnpm --filter @your_spotify/server test
 
+      - name: Test client
+        run: pnpm --filter @your_spotify/client test
+
       - name: Build client
         run: pnpm --filter @your_spotify/client build

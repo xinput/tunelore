@@ -1,0 +1,29 @@
+/* Tunelore brand tokens (spec §4). Keep in sync with tokens.ts. */
+:root {
+  --tl-bg: #0b0f14;
+  --tl-bg-raised: #0f141a;
+  --tl-surface: #1a1f26;
+  --tl-surface-hover: #232a33;
+  --tl-border: rgba(229, 231, 235, 0.08);
+  --tl-border-strong: rgba(229, 231, 235, 0.16);
+  --tl-text: #e5e7eb;
+  --tl-text-muted: #9ca3af;
+  --tl-text-faint: #848c99;
+  --tl-teal: #00e5ab;
+  --tl-blue: #3b82f6;
+  --tl-teal-tint: rgba(0, 229, 171, 0.1);
+  --tl-gradient: linear-gradient(135deg, #00e5ab, #3b82f6);
+  --tl-danger: #f26d6d;
+  --tl-on-accent: #0b0f14;
+  --tl-radius-card: 16px;
+  --tl-radius-control: 10px;
+  --tl-radius-pill: 999px;
+  --tl-font-display: "Manrope Variable", sans-serif;
+  --tl-font-body: "Inter Variable", sans-serif;
+  --tl-nav-width: 256px;
+  --tl-tabbar-height: 60px;
+}
+
+.tl-num {
+  font-variant-numeric: tabular-nums;
+}

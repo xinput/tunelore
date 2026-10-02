@@ -1,0 +1,22 @@
+/** Brand tokens. Mirrors tokens.css; MUI and tests need real values, not CSS variables. */
+export const tokens = {
+  bg: "#0B0F14",
+  bgRaised: "#0F141A",
+  surface: "#1A1F26",
+  surfaceHover: "#232A33",
+  border: "rgba(229,231,235,0.08)",
+  borderStrong: "rgba(229,231,235,0.16)",
+  text: "#E5E7EB",
+  textMuted: "#9CA3AF",
+  textFaint: "#848C99",
+  teal: "#00E5AB",
+  blue: "#3B82F6",
+  tealTint: "rgba(0,229,171,0.10)",
+  danger: "#F26D6D",
+  onAccent: "#0B0F14",
+  gradient: "linear-gradient(135deg, #00E5AB, #3B82F6)",
+  radiusCard: 16,
+  radiusControl: 10,
+  fontDisplay: '"Manrope Variable", sans-serif',
+  fontBody: '"Inter Variable", sans-serif',
+} as const;

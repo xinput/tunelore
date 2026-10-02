@@ -1,54 +1,109 @@
-import { createTheme, useMediaQuery } from "@mui/material";
-import { useSelector } from "react-redux";
-import { selectDarkMode } from "./redux/modules/user/selector";
+import { createTheme } from "@mui/material";
+import { tokens } from "../tunelore/design/tokens";
 
-export const useIsDark = () => {
-  const dark = useSelector(selectDarkMode);
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  // Dark first: if the system preference cannot be read, render dark.
-  const canReadPreference =
-    typeof window !== "undefined" && typeof window.matchMedia === "function";
-
-  return (
-    dark === "dark" ||
-    (dark === "follow" && (canReadPreference ? prefersDarkMode : true))
-  );
-};
-
-export const useTheme = () => {
-  const isDark = useIsDark();
-
-  const theme = createTheme({
-    palette: {
-      mode: isDark ? "dark" : "light",
-      primary: { main: isDark ? "#00E5AB" : "#00875F" },
-      secondary: { main: isDark ? "#3B82F6" : "#2563EB" },
-      ...(isDark && {
-        background: { default: "#0B0F14", paper: "#1A1F26" },
-        text: { primary: "#E5E7EB" },
-      }),
-    },
-    components: {
-      MuiTab: {
-        defaultProps: {
-          disableRipple: true,
-          focusRipple: false,
-          disableFocusRipple: true,
-          disableTouchRipple: true,
+// Tunelore is dark only (spec §6/§7). Values come from the brand tokens.
+const theme = createTheme({
+  palette: {
+    mode: "dark",
+    primary: { main: tokens.teal, contrastText: tokens.onAccent },
+    secondary: { main: tokens.blue },
+    error: { main: tokens.danger },
+    background: { default: tokens.bg, paper: tokens.surface },
+    text: { primary: tokens.text, secondary: tokens.textMuted },
+    divider: tokens.border,
+  },
+  typography: {
+    fontFamily: tokens.fontBody,
+    h1: { fontFamily: tokens.fontDisplay, fontWeight: 800, fontSize: 34, letterSpacing: "-0.02em" },
+    h2: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 18 },
+    h3: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 16 },
+    h4: { fontFamily: tokens.fontDisplay, fontWeight: 700 },
+    h5: { fontFamily: tokens.fontDisplay, fontWeight: 700 },
+    h6: { fontFamily: tokens.fontDisplay, fontWeight: 700 },
+    button: { textTransform: "none", fontWeight: 600 },
+  },
+  shape: { borderRadius: tokens.radiusControl },
+  components: {
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          minHeight: 40,
+          borderRadius: tokens.radiusControl,
+          variants: [
+            {
+              props: { variant: "contained", color: "primary" },
+              style: {
+                background: tokens.gradient,
+                color: tokens.onAccent,
+                boxShadow: "none",
+                "&:hover": { background: tokens.gradient, filter: "brightness(1.08)", boxShadow: "none" },
+              },
+            },
+            {
+              props: { variant: "outlined" },
+              style: { borderColor: tokens.borderStrong, color: tokens.text },
+            },
+            { props: { variant: "text", color: "primary" }, style: { color: tokens.teal } },
+          ],
         },
       },
-      MuiTabs: {
-        styleOverrides: {
-          root: { backgroundColor: "var(--content-background)" },
+    },
+    MuiPaper: {
+      defaultProps: { elevation: 0 },
+      styleOverrides: {
+        root: { backgroundImage: "unset", backgroundColor: tokens.surface },
+        outlined: { borderColor: tokens.border },
+      },
+    },
+    MuiCard: { styleOverrides: { root: { borderRadius: tokens.radiusCard, border: `1px solid ${tokens.border}` } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          backgroundColor: tokens.bg,
+          minHeight: 44,
+          "& .MuiOutlinedInput-notchedOutline": { borderColor: tokens.borderStrong },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: tokens.teal },
         },
       },
-      MuiPaper: { styleOverrides: { root: { backgroundImage: "unset" } } },
-      MuiCheckbox: {
-        styleOverrides: { root: { color: "var(--accent) !important" } },
-      },
-      MuiSkeleton: { styleOverrides: { rectangular: { borderRadius: "6px" } } },
     },
-    shape: { borderRadius: 6 },
-  });
-  return theme;
-};
+    MuiTab: {
+      defaultProps: {
+        disableRipple: true,
+        focusRipple: false,
+        disableFocusRipple: true,
+        disableTouchRipple: true,
+      },
+      styleOverrides: {
+        root: { textTransform: "none", fontWeight: 600, color: tokens.textMuted, "&.Mui-selected": { color: tokens.text } },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        root: { backgroundColor: "var(--content-background)" },
+        indicator: { backgroundColor: tokens.teal, height: 2 },
+      },
+    },
+    MuiChip: { styleOverrides: { root: { borderRadius: 999, fontWeight: 600 } } },
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: { backgroundColor: tokens.surfaceHover, color: tokens.text, fontSize: 13, borderRadius: 8 },
+      },
+    },
+    MuiSwitch: {
+      styleOverrides: {
+        switchBase: { "&.Mui-checked": { color: tokens.teal }, "&.Mui-checked + .MuiSwitch-track": { backgroundColor: tokens.teal } },
+      },
+    },
+    MuiCheckbox: {
+      styleOverrides: { root: { color: "var(--accent) !important" } },
+    },
+    MuiSkeleton: {
+      styleOverrides: {
+        root: { backgroundColor: tokens.surfaceHover },
+        rectangular: { borderRadius: tokens.radiusControl },
+      },
+    },
+  },
+});
+
+export const useTheme = () => theme;
