@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { selectUser } from "../../services/redux/modules/user/selector";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
-import { selectUpcoming } from "./upcoming";
+import { eventDate, selectUpcoming } from "./upcoming";
 
 import s from "./UpcomingConcertsCard.module.css";
 
@@ -30,7 +30,7 @@ function Upcoming() {
         </div>
         <ul className={s.list}>
           {upcoming.map((e) => {
-            const date = new Date(e.datetime);
+            const date = eventDate(e.datetime) ?? new Date(e.datetime);
             return (
               <li key={e.id} className={s.row}>
                 <div className={s.date}>

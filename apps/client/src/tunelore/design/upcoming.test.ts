@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EventFeedItem } from "../types";
-import { selectUpcoming } from "./upcoming";
+import { eventDate, selectUpcoming } from "./upcoming";
 
 const now = new Date("2026-10-02T12:00:00Z");
 const ev = (id: string, datetime: string) =>
@@ -31,5 +31,26 @@ describe("selectUpcoming", () => {
 
   it("returns nothing for an empty feed", () => {
     expect(selectUpcoming([], now)).toEqual([]);
+  });
+
+  it("keeps a date-only concert all day on its own (local) day", () => {
+    const morning = new Date(2026, 9, 5, 9, 0);
+    const out = selectUpcoming([ev("today", "2026-10-05")], morning);
+    expect(out.map((e) => e.id)).toEqual(["today"]);
+  });
+});
+
+describe("eventDate", () => {
+  it("reads a date-only value as that local calendar day", () => {
+    const d = eventDate("2026-10-05");
+    expect([d?.getFullYear(), d?.getMonth(), d?.getDate()]).toEqual([
+      2026, 9, 5,
+    ]);
+  });
+
+  it("reads an offset timestamp as that instant", () => {
+    expect(eventDate("2026-10-05T18:30:00Z")?.toISOString()).toBe(
+      "2026-10-05T18:30:00.000Z",
+    );
   });
 });
