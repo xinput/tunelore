@@ -34,8 +34,17 @@ export interface TlEvent {
 export type DisplayEvent = TlEvent & {
   isFestival: boolean;
   festivalName: string | null;
-  artists: { name: string; artistId: string | null }[];
+  artists: { name: string; artistId: string | null; eventIds: string[] }[];
 };
+
+/** An event the user marked as "not this artist". */
+export interface HiddenEvent {
+  eventId: string;
+  artistName: string;
+  eventName: string;
+  datetime: string;
+  at: string;
+}
 
 export type Reasons = { followed: boolean; plays: number };
 export type ReleaseFeedItem = Release & { reasons: Reasons };

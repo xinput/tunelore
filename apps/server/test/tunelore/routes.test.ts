@@ -86,6 +86,9 @@ const routes: [string, string][] = [
   ["post", "/tunelore/notify/test"],
   ["post", "/tunelore/play"],
   ["post", "/tunelore/sync"],
+  ["post", "/tunelore/events/hide"],
+  ["post", "/tunelore/events/unhide"],
+  ["get", "/tunelore/events/hidden"],
 ];
 
 describe("auth", () => {
@@ -322,5 +325,43 @@ describe("sync", () => {
     await vi.waitFor(() =>
       expect(logger.error).toHaveBeenCalledWith("Tunelore: sync failed", err),
     );
+  });
+});
+
+describe("hidden events routes", () => {
+  it("hides, lists and restores an event for the caller", async () => {
+    const { cookie } = await login();
+    await EventModel.create(eventFixture("e1", { eventName: "Show" }));
+    const hide = await request(app)
+      .post("/tunelore/events/hide")
+      .set("Cookie", cookie)
+      .send({ eventIds: ["e1"] });
+    expect(hide.status).toBe(200);
+    expect(hide.body).toEqual({ hidden: 1 });
+    const list = await request(app)
+      .get("/tunelore/events/hidden")
+      .set("Cookie", cookie);
+    expect(list.body).toEqual([
+      expect.objectContaining({ eventId: "e1", eventName: "Show" }),
+    ]);
+    const restore = await request(app)
+      .post("/tunelore/events/unhide")
+      .set("Cookie", cookie)
+      .send({ eventIds: ["e1"] });
+    expect(restore.body).toEqual({ restored: 1 });
+  });
+
+  it("rejects an empty or oversized id list", async () => {
+    const { cookie } = await login();
+    for (const eventIds of [
+      [],
+      Array.from({ length: 101 }, (_, i) => `e${i}`),
+    ]) {
+      const res = await request(app)
+        .post("/tunelore/events/hide")
+        .set("Cookie", cookie)
+        .send({ eventIds });
+      expect(res.status).toBe(400);
+    }
   });
 });

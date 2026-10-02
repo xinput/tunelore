@@ -83,6 +83,16 @@ export interface PushSubscription {
   createdAt: Date;
 }
 
+/** An event the user marked as "not this artist"; hidden from their feed and alerts. */
+export interface HiddenEvent {
+  userId: Types.ObjectId;
+  eventId: string;
+  artistName: string;
+  eventName: string;
+  datetime: string;
+  at: Date;
+}
+
 const releaseSchema = new Schema<Release>({
   id: { type: String, required: true, unique: true },
   artistId: { type: String, required: true, index: true },
@@ -198,6 +208,16 @@ const pushSubscriptionSchema = new Schema<PushSubscription>({
   createdAt: { type: Date, default: () => new Date() },
 });
 
+const hiddenEventSchema = new Schema<HiddenEvent>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  eventId: { type: String, required: true },
+  artistName: { type: String, required: true },
+  eventName: { type: String, default: "" },
+  datetime: { type: String, required: true },
+  at: { type: Date, default: () => new Date() },
+});
+hiddenEventSchema.index({ userId: 1, eventId: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -214,6 +234,12 @@ export const PushSubscriptionModel = model(
   "tl_push_subscriptions",
 );
 
+export const HiddenEventModel = model(
+  "TlHiddenEvent",
+  hiddenEventSchema,
+  "tl_hidden_events",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -222,6 +248,7 @@ export const tuneloreModels = [
   WatchlistModel,
   AlertModel,
   PushSubscriptionModel,
+  HiddenEventModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */

@@ -10,7 +10,7 @@ import s from "./index.module.css";
 const MAX_ITEMS = 3;
 
 export default function ArtistRadar({ artistId }: { artistId: string }) {
-  const { data } = useTuneloreFeed(
+  const { data, reload } = useTuneloreFeed(
     () => tuneloreApi.artistRadar(artistId),
     [artistId],
   );
@@ -43,7 +43,7 @@ export default function ArtistRadar({ artistId }: { artistId: string }) {
             Upcoming concerts
           </Text>
           {events.map((event) => (
-            <EventRow key={event.id} event={event} />
+            <EventRow key={event.id} event={event} onHidden={reload} />
           ))}
         </div>
       )}

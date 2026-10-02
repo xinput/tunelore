@@ -7,7 +7,9 @@ describe("groupEventsForDisplay", () => {
   it("leaves a single event alone", () => {
     const [r] = groupEventsForDisplay([ev({ id: "a" })]);
     expect(r).toMatchObject({ id: "a", isFestival: false, festivalName: null });
-    expect(r!.artists).toEqual([{ name: "Radiohead", artistId: "rh" }]);
+    expect(r!.artists).toEqual([
+      { name: "Radiohead", artistId: "rh", eventIds: ["a"] },
+    ]);
   });
 
   it("collapses the same artist at one venue/date to the clean event", () => {
@@ -60,8 +62,8 @@ describe("groupEventsForDisplay", () => {
       ticketUrl: "https://t2",
     });
     expect(r!.artists).toEqual([
-      { name: "Radiohead", artistId: "rh" },
-      { name: "Portishead", artistId: "ph" },
+      { name: "Radiohead", artistId: "rh", eventIds: ["a"] },
+      { name: "Portishead", artistId: "ph", eventIds: ["b"] },
     ]);
   });
 

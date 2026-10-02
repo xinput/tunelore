@@ -4,15 +4,21 @@ import { isAddonProduct } from "./addons";
 export type DisplayEvent = TlEvent & {
   isFestival: boolean;
   festivalName: string | null;
-  artists: { name: string; artistId: string | null }[];
+  artists: { name: string; artistId: string | null; eventIds: string[] }[];
 };
 
 function uniqueArtists(group: TlEvent[]): DisplayEvent["artists"] {
   const seen = new Map<string, DisplayEvent["artists"][number]>();
   for (const e of group) {
     const key = e.artistName.toLowerCase();
-    if (!seen.has(key))
-      seen.set(key, { name: e.artistName, artistId: e.artistId });
+    const known = seen.get(key);
+    if (known) known.eventIds.push(e.id);
+    else
+      seen.set(key, {
+        name: e.artistName,
+        artistId: e.artistId,
+        eventIds: [e.id],
+      });
   }
   return [...seen.values()];
 }

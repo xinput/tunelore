@@ -1,10 +1,14 @@
 import { Button, Drawer, Typography } from "@mui/material";
+import { useState } from "react";
 
+import { alertMessage } from "../../services/redux/modules/message/reducer";
+import { useAppDispatch } from "../../services/redux/tools";
+import { tuneloreApi } from "../api";
+import ArtistLink from "../common/ArtistLink";
 import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
 import { downloadIcs } from "../ics";
 import type { EventFeedItem } from "../types";
-import EventArtists from "./EventArtists";
 
 import s from "./index.module.css";
 
@@ -12,16 +16,45 @@ interface EventDetailSheetProps {
   event: EventFeedItem;
   open: boolean;
   onClose: () => void;
+  /** Called after an artist was hidden ("not this artist"), so the list can reload. */
+  onHidden?: () => void;
 }
 
 export default function EventDetailSheet({
   event,
   open,
   onClose,
+  onHidden,
 }: EventDetailSheetProps) {
+  const dispatch = useAppDispatch();
+  const [hiding, setHiding] = useState<string | null>(null);
   const title = getEventTitle(event);
   const link = event.ticketUrl || event.eventUrl;
   const venue = [event.venueName, event.venueCity].filter(Boolean).join(", ");
+
+  const notThisArtist = async (artist: EventFeedItem["artists"][number]) => {
+    setHiding(artist.name);
+    try {
+      await tuneloreApi.hideEvents(artist.eventIds);
+      dispatch(
+        alertMessage({
+          level: "info",
+          message: `Hidden for ${artist.name}. Restore it in Settings → Radar.`,
+        }),
+      );
+      onClose();
+      onHidden?.();
+    } catch {
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not hide this concert",
+        }),
+      );
+    } finally {
+      setHiding(null);
+    }
+  };
 
   return (
     <Drawer anchor="bottom" open={open} onClose={onClose}>
@@ -55,9 +88,25 @@ export default function EventDetailSheet({
             <Typography variant="caption" color="text.secondary">
               {event.isFestival ? "Artists" : "Performers"}
             </Typography>
-            <Typography>
-              <EventArtists artists={event.artists} />
-            </Typography>
+            <ul className={s.artistList}>
+              {event.artists.map((a) => (
+                <li key={a.name} className={s.artistItem}>
+                  <Typography component="span" className={s.artistName}>
+                    <ArtistLink id={a.artistId} name={a.name} />
+                  </Typography>
+                  {onHidden && a.eventIds.length > 0 && (
+                    <Button
+                      size="small"
+                      color="inherit"
+                      disabled={hiding !== null}
+                      aria-label={`${a.name} is not this artist, hide this concert for ${a.name}`}
+                      onClick={() => void notThisArtist(a)}>
+                      Not this artist
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {link && (

@@ -6,6 +6,7 @@ import { logger } from "../tools/logger";
 import { logged, validate, withHttpClient } from "../tools/middleware";
 import type { LoggedRequest, SpotifyRequest } from "../tools/types";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
+import { hideEvents, listHiddenEvents, unhideEvents } from "./hidden";
 import {
   getGlobal,
   PushSubscriptionModel,
@@ -23,6 +24,9 @@ const subscribeSchema = z.object({
   keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
 });
 const unsubscribeSchema = z.object({ endpoint: z.string() });
+const eventIdsSchema = z.object({
+  eventIds: z.array(z.string().min(1).max(200)).min(1).max(100),
+});
 const playSchema = z.object({
   uri: z.string().regex(/^spotify:album:[A-Za-z0-9]{22}$/),
 });
@@ -120,6 +124,23 @@ router.post("/play", logged, withHttpClient, async (req, res) => {
     throw e;
   }
   res.status(204).end();
+});
+
+router.post("/events/hide", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { eventIds } = validate(req.body, eventIdsSchema);
+  res.status(200).send({ hidden: await hideEvents(user._id, eventIds) });
+});
+
+router.post("/events/unhide", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { eventIds } = validate(req.body, eventIdsSchema);
+  res.status(200).send({ restored: await unhideEvents(user._id, eventIds) });
+});
+
+router.get("/events/hidden", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res.status(200).send(await listHiddenEvents(user._id));
 });
 
 router.post("/sync", logged, (_req, res) => {

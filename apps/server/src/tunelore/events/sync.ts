@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { getAllUsers } from "../../database/queries/user";
 import { logger } from "../../tools/logger";
 import { deliverNew, type Notifier } from "../alerts";
+import { hiddenEventIds } from "../hidden";
 import { EventModel, WatchlistModel, type TlEvent } from "../models";
 import type { TlSettings } from "../models";
 import { notify } from "../notifications";
@@ -112,9 +113,12 @@ export async function syncUserEvents(
   }
 
   const day = today(now);
+  const hidden = await hiddenEventIds(userId);
   const candidates = events.filter(
     (e) =>
-      withinRadius(e, lat, lon, radiusKm) && e.datetime.slice(0, 10) >= day,
+      !hidden.has(e.id) &&
+      withinRadius(e, lat, lon, radiusKm) &&
+      e.datetime.slice(0, 10) >= day,
   );
   await deliverNew(userId, "event", candidates, deps.notifier, now);
   await setEventsSyncedAt(userId, now);
@@ -148,9 +152,11 @@ export async function feedEvents(
   }
   const { lat, lon, radiusKm } = events;
   const day = today(now);
+  const hidden = await hiddenEventIds(userId);
   const found = await EventModel.find({
     artistId: { $in: watchedIds(watchlist) },
     datetime: { $gte: day },
+    id: { $nin: [...hidden] },
   })
     .sort({ datetime: 1 })
     .lean();

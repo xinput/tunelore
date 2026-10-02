@@ -15,7 +15,13 @@ import type { EventFeedItem } from "../types";
 import EventArtists from "./EventArtists";
 import EventDetailSheet from "./EventDetailSheet";
 
-export default function EventRow({ event }: { event: EventFeedItem }) {
+export default function EventRow({
+  event,
+  onHidden,
+}: {
+  event: EventFeedItem;
+  onHidden?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   // Phones: icon-only actions so the title keeps its room; calendar lives in the details sheet
   const compact = useMediaQuery("(max-width: 600px)");
@@ -94,6 +100,7 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
         event={event}
         open={open}
         onClose={() => setOpen(false)}
+        onHidden={onHidden}
       />
     </>
   );

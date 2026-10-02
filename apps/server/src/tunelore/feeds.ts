@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { haversineKm, withinRadius } from "./events/geo";
 import { groupEventsForDisplay, type DisplayEvent } from "./events/group";
 import { feedEvents } from "./events/sync";
+import { hiddenEventIds } from "./hidden";
 import {
   EventModel,
   ReleaseModel,
@@ -120,7 +121,12 @@ export async function artistRadar(
   if (loc.lat !== null && loc.lon !== null) {
     const { lat, lon, radiusKm } = loc;
     const day = now.toISOString().slice(0, 10);
-    const found = await EventModel.find({ artistId, datetime: { $gte: day } })
+    const hidden = await hiddenEventIds(userId);
+    const found = await EventModel.find({
+      artistId,
+      datetime: { $gte: day },
+      id: { $nin: [...hidden] },
+    })
       .sort({ datetime: 1 })
       .lean();
     events = groupEventsForDisplay(

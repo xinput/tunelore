@@ -4,6 +4,7 @@ import { api } from "../services/apis/api";
 import type {
   ArtistRadar,
   EventFeedItem,
+  HiddenEvent,
   ReleaseFeedItem,
   SettingsPatch,
   SettingsResponse,
@@ -55,4 +56,10 @@ export const tuneloreApi = {
   playAlbum: (uri: string): Promise<{ data: void }> =>
     axios.post("/tunelore/play", { uri }),
   sync: (): Promise<{ data: void }> => axios.post("/tunelore/sync"),
+  hideEvents: (eventIds: string[]): Promise<{ data: { hidden: number } }> =>
+    axios.post("/tunelore/events/hide", { eventIds }),
+  unhideEvents: (eventIds: string[]): Promise<{ data: { restored: number } }> =>
+    axios.post("/tunelore/events/unhide", { eventIds }),
+  hiddenEvents: (): Promise<{ data: HiddenEvent[] }> =>
+    axios.get("/tunelore/events/hidden"),
 };

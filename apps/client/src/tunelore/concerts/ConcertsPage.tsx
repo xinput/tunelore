@@ -13,7 +13,7 @@ import EventRow from "./EventRow";
 type Sort = "soonest" | "plays";
 
 export default function ConcertsPage() {
-  const { data: events, error } = useTuneloreFeed(tuneloreApi.events);
+  const { data: events, error, reload } = useTuneloreFeed(tuneloreApi.events);
   const [sort, setSort] = useState<Sort>("soonest");
 
   const visible = useMemo(() => {
@@ -59,7 +59,7 @@ export default function ConcertsPage() {
         />
       )}
       {visible.map((e) => (
-        <EventRow key={e.id} event={e} />
+        <EventRow key={e.id} event={e} onHidden={reload} />
       ))}
     </RadarPage>
   );

@@ -26,6 +26,7 @@ import {
   pushSupport,
 } from "../push";
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
+import HiddenConcerts from "./HiddenConcerts";
 
 import s from "./index.module.css";
 
@@ -499,6 +500,7 @@ export default function RadarSettings() {
           }
         />
       </TitleCard>
+      <HiddenConcerts />
     </Masonry>
   );
 }
