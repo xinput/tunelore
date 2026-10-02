@@ -31,6 +31,7 @@ vi.mock("../../src/tunelore/releases", () => ({
 }));
 vi.mock("../../src/tunelore/events/sync", () => ({
   runEventSync: vi.fn().mockResolvedValue(undefined),
+  syncUserEvents: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("withLock", () => {
@@ -82,6 +83,16 @@ describe("triggerSync", () => {
     });
     await triggerSync();
     expect(order).toEqual(["release", "event"]);
+  });
+
+  it("with a user id, forces that user's event sync instead of the due check", async () => {
+    const { syncUserEvents } = await import("../../src/tunelore/events/sync");
+    const { Types } = await import("mongoose");
+    const id = new Types.ObjectId();
+    await triggerSync(id);
+    expect(runReleaseSync).toHaveBeenCalledTimes(1);
+    expect(syncUserEvents).toHaveBeenCalledWith(id);
+    expect(runEventSync).not.toHaveBeenCalled();
   });
 
   it("skips a sync that is already running", async () => {

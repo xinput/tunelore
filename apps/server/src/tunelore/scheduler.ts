@@ -1,9 +1,10 @@
+import type { Types } from "mongoose";
 import cron from "node-cron";
 
 import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
 import { getTuneloreEnv } from "./env";
-import { runEventSync } from "./events/sync";
+import { runEventSync, syncUserEvents } from "./events/sync";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { runReleaseSync } from "./releases";
@@ -41,10 +42,18 @@ export function withLock(
 const releaseJob = withLock(releaseLock, () => runReleaseSync());
 const eventJob = withLock(eventLock, () => runEventSync());
 
-/** Release sync, then event sync; a sync that is already running is skipped. */
-export async function triggerSync(): Promise<void> {
+/**
+ * Release sync, then event sync; a sync that is already running is skipped.
+ * With a user id (manual "Sync now"), that user's concerts are synced even if
+ * their sync interval has not passed yet.
+ */
+export async function triggerSync(userId?: Types.ObjectId): Promise<void> {
   await releaseJob();
-  await eventJob();
+  if (userId) {
+    await withLock(eventLock, () => syncUserEvents(userId))();
+  } else {
+    await eventJob();
+  }
 }
 
 export async function startTunelore(): Promise<void> {

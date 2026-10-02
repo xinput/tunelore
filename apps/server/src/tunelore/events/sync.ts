@@ -130,7 +130,16 @@ export async function syncUserEvents(
     const visible = items.filter((e) => !hidden.has(e.id));
     if (visible.length > 0) await deps.notifier(uid, kind, visible);
   };
-  await deliverNew(userId, "event", candidates, notifier, now);
+  const { baseline, sent } = await deliverNew(
+    userId,
+    "event",
+    candidates,
+    notifier,
+    now,
+  );
+  logger.info(
+    `[tunelore] concert sync for user ${userId}: ${artists.length} artists, ${events.length} events found, ${candidates.length} in radius, ${baseline ? "baseline written" : `${sent} new`}`,
+  );
   await setEventsSyncedAt(userId, now);
 }
 

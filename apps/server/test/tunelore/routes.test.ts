@@ -309,11 +309,14 @@ describe("sync", () => {
   });
 
   it("POST /tunelore/sync starts a sync and answers 202 at once", async () => {
-    const { cookie } = await login();
+    const { cookie, user } = await login();
     vi.mocked(triggerSync).mockReturnValue(new Promise<void>(() => {}));
     const res = await request(app).post("/tunelore/sync").set("Cookie", cookie);
     expect(res.status).toBe(202);
     expect(triggerSync).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(triggerSync).mock.calls[0]![0])).toBe(
+      user._id.toString(),
+    );
   });
 
   it("POST /tunelore/sync logs a failing sync", async () => {

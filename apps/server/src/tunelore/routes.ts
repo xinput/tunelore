@@ -143,7 +143,8 @@ router.get("/events/hidden", logged, async (req, res) => {
   res.status(200).send(await listHiddenEvents(user._id));
 });
 
-router.post("/sync", logged, (_req, res) => {
-  triggerSync().catch((e) => logger.error("Tunelore: sync failed", e));
+router.post("/sync", logged, (req, res) => {
+  const { user } = req as LoggedRequest;
+  triggerSync(user._id).catch((e) => logger.error("Tunelore: sync failed", e));
   res.status(202).end();
 });

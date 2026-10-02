@@ -98,6 +98,9 @@ export async function runReleaseSync(
     }
   }
 
+  logger.info(
+    `[tunelore] release sync: ${artists.size} artists for ${watched.size} users`,
+  );
   let fetched = 0;
   for (const [id, { name, userId }] of artists) {
     try {
@@ -145,7 +148,16 @@ export async function runReleaseSync(
       const releases = await ReleaseModel.find({ artistId: { $in: ids } })
         .sort({ releaseDate: -1 })
         .lean();
-      await deliverNew(userId, "release", releases, deps.notifier, now);
+      const { baseline, sent } = await deliverNew(
+        userId,
+        "release",
+        releases,
+        deps.notifier,
+        now,
+      );
+      logger.info(
+        `[tunelore] release sync for user ${userId}: ${ids.length} artists, ${releases.length} releases, ${baseline ? "baseline written" : `${sent} new`}`,
+      );
     } catch (e) {
       logger.error(`Tunelore release delivery failed for user ${userId}`, e);
     }
