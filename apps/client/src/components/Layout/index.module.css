@@ -23,3 +23,7 @@
 .contentdrawer {
   padding-left: var(--tl-nav-width);
 }
+
+.contentmobile {
+  padding-bottom: calc(var(--tl-tabbar-height) + env(safe-area-inset-bottom) + 16px);
+}

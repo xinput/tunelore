@@ -1,10 +1,7 @@
 import { useContext } from "react";
 import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { useShareLink } from "../../../services/hooks/hooks";
-import { alertMessage } from "../../../services/redux/modules/message/reducer";
 import { selectUser } from "../../../services/redux/modules/user/selector";
-import { useAppDispatch } from "../../../services/redux/tools";
 import { LayoutContext } from "../LayoutContext";
 import SiderSearch from "../../SiderSearch";
 import { Album, Artist, Track } from "../../../services/types";
@@ -14,14 +11,14 @@ import SiderTitle from "./SiderTitle";
 import s from "./index.module.css";
 import { useLinks } from "./useLinks";
 import ProfileCard from "../../../tunelore/design/ProfileCard";
-import { useReleaseBadge } from "../../../tunelore/design/useReleaseBadge";
+import { useShareCopy } from "../../../tunelore/design/useShareCopy";
 
 interface SiderProps {
   className?: string;
+  releaseBadge: string | null;
 }
 
-export default function Sider({ className }: SiderProps) {
-  const dispatch = useAppDispatch();
+export default function Sider({ className, releaseBadge }: SiderProps) {
   const layoutContext = useContext(LayoutContext);
   const user = useSelector(selectUser);
   const navigate = useNavigate();
@@ -42,29 +39,9 @@ export default function Sider({ className }: SiderProps) {
     layoutContext.closeDrawer();
   }
 
-  function copyCurrentPage() {
-    if (!user?.publicToken) {
-      dispatch(
-        alertMessage({
-          level: "error",
-          message:
-            "No public token generated, go to the settings page to generate one",
-        }),
-      );
-      return;
-    }
-    dispatch(
-      alertMessage({
-        level: "info",
-        message: "Copied current page to clipboard with public token",
-      }),
-    );
-  }
-
-  const toCopy = useShareLink();
+  const { toCopy, onCopy } = useShareCopy();
 
   const links = useLinks();
-  const releaseBadge = useReleaseBadge(user?.isGuest ?? true);
 
   if (!user) {
     return null;
@@ -99,8 +76,8 @@ export default function Sider({ className }: SiderProps) {
       <ProfileCard
         username={user.username}
         accountLinks={accountLinks}
-        toCopy={toCopy ?? ""}
-        onCopy={copyCurrentPage}
+        toCopy={toCopy}
+        onCopy={onCopy}
       />
     </div>
   );

@@ -1,4 +1,5 @@
-import { Popover } from "@mui/material";
+import { IconButton, Popover } from "@mui/material";
+import { Search } from "@mui/icons-material";
 import clsx from "clsx";
 import { useRef, useState } from "react";
 import { api } from "../../services/apis/api";
@@ -16,6 +17,8 @@ interface SiderSearchProps {
   onAlbumClick?: (album: Album) => void;
   inputClassname?: string;
   showShortcut: boolean;
+  /** Renders the trigger as an icon button (mobile top bar). */
+  iconOnly?: boolean;
 }
 
 export default function SiderSearch({
@@ -24,6 +27,7 @@ export default function SiderSearch({
   onAlbumClick,
   inputClassname,
   showShortcut,
+  iconOnly,
 }: SiderSearchProps) {
   const [search, setSearch] = useState("");
   const [results, loading] = useConditionalAPI(
@@ -66,6 +70,14 @@ export default function SiderSearch({
 
   return (
     <>
+      {iconOnly ? (
+        <IconButton
+          aria-label="Search"
+          className={inputClassname}
+          onClick={() => setOpen(true)}>
+          <Search />
+        </IconButton>
+      ) : (
       <button
         type="button"
         className={clsx(s.input, inputClassname)}
@@ -75,6 +87,7 @@ export default function SiderSearch({
           <AbsoluteShortcut sequence="Meta+k" right={8} top={10} />
         )}
       </button>
+      )}
 
       <div
         ref={wrapperRef}
