@@ -1,6 +1,14 @@
-.radiogroup {
-  display: flex;
-  align-items: center;
+.segments {
+  flex-wrap: nowrap;
+}
+
+.full {
+  display: flex !important;
+  width: 100%;
+}
+
+.full > * {
+  flex: 1 1 0;
 }
 
 .dialogcontent {

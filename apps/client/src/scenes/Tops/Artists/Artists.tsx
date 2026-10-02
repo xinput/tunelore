@@ -1,3 +1,4 @@
+import TopsTabs from "../../../tunelore/design/TopsTabs";
 import InfiniteScroll from "react-infinite-scroll-component";
 import { useSelector } from "react-redux";
 import { GridWrapper } from "../../../components/Grid";
@@ -24,6 +25,7 @@ export default function Artists() {
         title="Top artists"
         subtitle="Here are the artists you listened to the most"
       />
+      <TopsTabs />
       <div className={s.content}>
         <TitleCard title="Top artists" noBorder>
           <InfiniteScroll

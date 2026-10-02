@@ -83,6 +83,43 @@ const theme = createTheme({
         indicator: { backgroundColor: tokens.teal, height: 2 },
       },
     },
+    MuiToggleButtonGroup: {
+      styleOverrides: {
+        root: {
+          gap: 2,
+          padding: 4,
+          borderRadius: tokens.radiusControl,
+          backgroundColor: tokens.surface,
+        },
+        grouped: {
+          border: 0,
+          borderRadius: "8px !important",
+          margin: 0,
+        },
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: {
+          height: 32,
+          padding: "0 14px",
+          border: 0,
+          color: tokens.textMuted,
+          fontFamily: tokens.fontBody,
+          fontSize: 13,
+          fontWeight: 500,
+          textTransform: "none",
+          whiteSpace: "nowrap",
+          "@media (max-width: 900px)": { height: 40, padding: "0 8px" },
+          "&.Mui-selected, &.Mui-selected:hover": {
+            backgroundColor: tokens.bg,
+            color: tokens.text,
+            boxShadow: "0 0 0 1px rgba(0,229,171,0.35)",
+          },
+          "&.Mui-focusVisible": { outline: `2px solid ${tokens.teal}` },
+        },
+      },
+    },
     MuiChip: { styleOverrides: { root: { borderRadius: 999, fontWeight: 600 } } },
     MuiTooltip: {
       styleOverrides: {
