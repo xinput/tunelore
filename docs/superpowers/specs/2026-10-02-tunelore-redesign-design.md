@@ -198,9 +198,11 @@ modules.
 - Grouped nav: overline group labels; items are 40 px rows with an 18 px
   outline icon. The active item uses `--tl-teal-tint` background and teal text.
   Releases shows a gradient count badge (§9.1).
-- Bottom: profile card with avatar initial, display name, "Synced n min ago",
-  and a settings icon button. The card opens a menu: Settings, Share this page,
-  Log out.
+- Bottom: profile card with avatar initial, username, and the app version
+  line that the sider already shows (with the update hint when
+  `selectUpdateAvailable` is set). The client has no last-sync time, so the
+  mockup's "Synced n min ago" line is not shown. A settings icon button on the
+  card opens a menu: Settings, Share this page, Log out.
 - Icons: keep the `@mui/icons-material` Outlined/filled pairs already used in
   `useLinks`. No new icon dependency.
 
@@ -231,9 +233,12 @@ New components under `src/tunelore/design/`:
 - Right side: `IntervalSelector` as a segmented control (`MuiToggleButtonGroup`
   look: `--tl-surface` track, the active segment on `--tl-bg` with a teal
   ring), then any `left` / action content.
+- The segments are the real presets from `services/intervals.ts`: Today,
+  This week, This month, This year, All. A gear button after them opens the
+  existing custom-range dialog. `IntervalSelector` swaps its `RadioGroup`
+  (desktop) and `Select` (mobile) for one `ToggleButtonGroup`.
 - On mobile the segmented control goes full width under the title, with short
-  labels (Today / 4 wk / 6 mo / Year / All). The custom-range option stays in
-  the existing overflow.
+  labels: Today / Week / Month / Year / All.
 
 ### 8.5 Page grid
 
@@ -246,12 +251,15 @@ New components under `src/tunelore/design/`:
 The mockups show two things the app does not have today. Both are small,
 client-only, and use existing endpoints. Remove them in review if unwanted.
 
-1. **Releases badge.** A count of feed releases dated in the last 7 days, from
-   the same feed query the Releases page uses (`useTuneloreFeed`), cached by
-   the existing query layer. Hidden when the count is 0, capped at "9+".
+1. **Releases badge.** A count of feed releases whose `releaseDate` is in the
+   last 7 days. `Layout` fetches `tuneloreApi.releases` once when it mounts.
+   `Layout` stays mounted across route changes, so this is one request per app
+   load. Hidden when the count is 0, when the request fails, and for guests.
+   Capped at "9+".
 2. **Upcoming concerts card on Home.** The next 3 non-hidden concerts from the
    concerts feed: date tile, artist, venue · city. "See all" goes to
-   `/concerts`. Hidden when the concerts radar is off or empty.
+   `/concerts`. Hidden when the feed has no upcoming concerts, when the
+   request fails, and for guests.
 
 The mockup greeting ("Good morning") and the "Sync now" button on Home are not
 part of this project. Home keeps its current title. Sync stays where it is.
@@ -306,24 +314,27 @@ edit them in place.
 
 ## 12. Service worker and caching
 
-`public/sw.js` caches the app shell. The redesign changes icons, fonts and CSS,
-so the cache version constant in `sw.js` must be bumped in the same release.
-Icons and fonts are fingerprinted by the build or served with the existing
-cache rules. Check that an installed iOS PWA picks up the new icon and shell
-after one reload; the v0.1.4 stale-client fix applies here too.
+`public/sw.js` handles push only and caches nothing. Since v0.1.4
+(`c4273cb`), the server never caches `index.html`, `sw.js` or the runtime
+config. Rsbuild fingerprints JS, CSS and fonts. No service-worker change is
+needed. Icons in `public/` keep fixed names, so the icon `<link>` tags and the
+manifest entries get a `?v=2` query to bypass stale browser caches. iOS only
+picks up a new home-screen icon after the PWA is re-added; the QA checklist
+notes this.
 
 ## 13. Testing and verification
 
-- Unit tests (react-scripts / Jest, already configured):
-  - `useLinks` mobile split: the tab items, the More items, and badge behavior
-    at 0 / 5 / 12.
+- Unit tests: the client has no working test runner (`react-scripts` is not
+  installed; the build uses Rsbuild). Add `vitest` to the client with
+  `"test": "vitest run"`, and add a "Test client" step to CI.
+  - Nav split: the tab items, the More items, guest filtering, and badge
+    labels at 0 / 5 / 12.
   - The release-count helper for the 7-day window.
-  - The upcoming-concerts selector: sorting, hidden events removed, limit 3.
+  - The upcoming-concerts selector: past events dropped, sorting, limit 3.
+  - Token contrast pairs (replaces the separate contrast script below).
+  - The categorical chart palette: lightness spread and contrast.
 - Build: `pnpm --filter client build` passes. `oxlint` is clean. `oxfmt --check`
   passes on Tunelore paths.
-- Contrast: a script checks every text/background token pair used together
-  against 4.5:1 (3:1 for text 24 px and up). It runs once during
-  implementation, and its output is recorded in the PR.
 - Visual QA:
   - Screenshots of Home, Tops (songs), Artist page, All stats, Releases,
     Concerts, Settings, Login, More sheet.
