@@ -47,10 +47,10 @@ export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
   const lines = [
     <span key="meta">
       <ArtistLink id={release.artistId} name={release.artistName} />
-      {` · ${typeLabel} · ${date}`}
+      {` · ${date}`}
     </span>,
   ];
-  const lineTitles = [`${release.artistName} · ${typeLabel} · ${date}`];
+  const lineTitles = [`${release.artistName} · ${date}`];
   if (hasReason) {
     lines.push(<ReasonBadge key="reason" reasons={release.reasons} />);
     lineTitles.push(reasonTitle);
@@ -63,6 +63,8 @@ export default function ReleaseRow({ release }: { release: ReleaseFeedItem }) {
           src={release.coverUrl}
           alt=""
           label={`Play ${release.title}`}
+          badge={typeLabel}
+          badgeTone="neutral"
           onPlay={play}
         />
       }

@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@mui/material";
 import { ReactNode } from "react";
 
 import Header from "../../components/Header";
@@ -20,11 +21,18 @@ export default function RadarPage({
   right,
   children,
 }: RadarPageProps) {
+  // Phones: the title row cannot fit the toolbar, so it moves above the list
+  const stacked = useMediaQuery("(max-width: 600px)");
+
   return (
     <div>
       <Header title={title} subtitle={subtitle} hideInterval />
       <div className={s.content}>
-        <TitleCard noBorder title={cardTitle} right={right}>
+        <TitleCard
+          noBorder
+          title={cardTitle}
+          right={stacked ? undefined : right}>
+          {stacked && right && <div className={s.toolbar}>{right}</div>}
           {children}
         </TitleCard>
       </div>

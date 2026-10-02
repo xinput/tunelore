@@ -12,6 +12,8 @@ interface CoverPlayProps {
   label?: string;
   /** Short label shown over the bottom edge of the cover, e.g. "Festival". */
   badge?: string;
+  /** "accent" draws attention (e.g. Festival); "neutral" labels every item (e.g. release type). */
+  badgeTone?: "accent" | "neutral";
   onPlay?: () => void;
 }
 
@@ -20,6 +22,7 @@ export default function CoverPlay({
   alt,
   label = "Play",
   badge,
+  badgeTone = "accent",
   onPlay,
 }: CoverPlayProps) {
   return (
@@ -38,7 +41,9 @@ export default function CoverPlay({
           }
         }}
       />
-      {badge && <span className={own.badge}>{badge}</span>}
+      {badge && (
+        <span className={`${own.badge} ${own[badgeTone]}`}>{badge}</span>
+      )}
       {onPlay && (
         <IconButton onClick={onPlay} aria-label={label} data-cover-play>
           <PlayArrow className={s.icon} />

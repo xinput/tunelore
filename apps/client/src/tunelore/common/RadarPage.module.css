@@ -3,3 +3,7 @@
     padding: var(--page-padding);
   }
 }
+
+.toolbar {
+  margin-bottom: 16px;
+}

@@ -4,8 +4,6 @@
   right: 0;
   bottom: 0;
   padding: 1px 0;
-  background-color: var(--accent);
-  color: var(--background);
   font-size: 9px;
   font-weight: 700;
   line-height: 12px;
@@ -13,4 +11,14 @@
   text-align: center;
   text-transform: uppercase;
   pointer-events: none;
+}
+
+.accent {
+  background-color: var(--accent);
+  color: var(--background);
+}
+
+.neutral {
+  background-color: rgba(0, 0, 0, 0.7);
+  color: #ffffff;
 }

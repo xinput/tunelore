@@ -1,5 +1,9 @@
-import { CalendarMonth, InfoOutlined } from "@mui/icons-material";
-import { Button, IconButton, Tooltip } from "@mui/material";
+import {
+  CalendarMonth,
+  ConfirmationNumberOutlined,
+  InfoOutlined,
+} from "@mui/icons-material";
+import { Button, IconButton, Tooltip, useMediaQuery } from "@mui/material";
 import { ReactNode, useState } from "react";
 
 import CoverPlay from "../common/CoverPlay";
@@ -13,6 +17,8 @@ import EventDetailSheet from "./EventDetailSheet";
 
 export default function EventRow({ event }: { event: EventFeedItem }) {
   const [open, setOpen] = useState(false);
+  // Phones: icon-only actions so the title keeps its room; calendar lives in the details sheet
+  const compact = useMediaQuery("(max-width: 600px)");
   const title = getEventTitle(event);
   const link = event.ticketUrl || event.eventUrl;
   const date = formatEventDateTime(event.datetime);
@@ -42,24 +48,38 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
         lineTitles={lineTitles}
         actions={
           <>
-            {link && (
-              <Button
-                size="small"
-                variant="outlined"
-                component="a"
-                href={link}
-                target="_blank"
-                rel="noreferrer">
-                {event.ticketUrl ? "Tickets" : "Info"}
-              </Button>
+            {link &&
+              (compact ? (
+                <Tooltip title={event.ticketUrl ? "Tickets" : "Info"}>
+                  <IconButton
+                    component="a"
+                    href={link}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`${event.ticketUrl ? "Tickets" : "Info"} for ${title}`}>
+                    <ConfirmationNumberOutlined />
+                  </IconButton>
+                </Tooltip>
+              ) : (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  component="a"
+                  href={link}
+                  target="_blank"
+                  rel="noreferrer">
+                  {event.ticketUrl ? "Tickets" : "Info"}
+                </Button>
+              ))}
+            {!compact && (
+              <Tooltip title="Add to calendar">
+                <IconButton
+                  aria-label={`Add ${title} to calendar`}
+                  onClick={() => downloadIcs(event)}>
+                  <CalendarMonth />
+                </IconButton>
+              </Tooltip>
             )}
-            <Tooltip title="Add to calendar">
-              <IconButton
-                aria-label={`Add ${title} to calendar`}
-                onClick={() => downloadIcs(event)}>
-                <CalendarMonth />
-              </IconButton>
-            </Tooltip>
             <Tooltip title="Details">
               <IconButton
                 aria-label={`Details for ${title}`}
