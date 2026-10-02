@@ -3,5 +3,8 @@
   "version": "0.1.6",
   "repository": "git@github.com:xinput/tunelore.git",
   "author": "Timothee <timothee.boussus@gmail.com>",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "sharp": "^0.35.5"
+  }
 }

@@ -1,35 +1,24 @@
 import { useContext } from "react";
-import clsx from "clsx";
 import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { SystemUpdateAlt as UpdateIcon } from "@mui/icons-material";
-
-import { Tooltip } from "@mui/material";
-import { useShareLink } from "../../../services/hooks/hooks";
-import { alertMessage } from "../../../services/redux/modules/message/reducer";
 import { selectUser } from "../../../services/redux/modules/user/selector";
-import { useAppDispatch } from "../../../services/redux/tools";
 import { LayoutContext } from "../LayoutContext";
 import SiderSearch from "../../SiderSearch";
 import { Album, Artist, Track } from "../../../services/types";
-import {
-  selectUpdateAvailable,
-  selectVersion,
-} from "../../../services/redux/modules/settings/selector";
-import Text from "../../Text";
 import { useNavigate } from "../../../services/hooks/useNavigate";
 import SiderCategory from "./SiderCategory/SiderCategory";
 import SiderTitle from "./SiderTitle";
 import s from "./index.module.css";
 import { useLinks } from "./useLinks";
+import ProfileCard from "../../../tunelore/design/ProfileCard";
+import { useShareCopy } from "../../../tunelore/design/useShareCopy";
 
 interface SiderProps {
   className?: string;
-  isDrawer?: boolean;
+  releaseBadge: string | null;
 }
 
-export default function Sider({ className, isDrawer }: SiderProps) {
-  const dispatch = useAppDispatch();
+export default function Sider({ className, releaseBadge }: SiderProps) {
   const layoutContext = useContext(LayoutContext);
   const user = useSelector(selectUser);
   const navigate = useNavigate();
@@ -50,29 +39,7 @@ export default function Sider({ className, isDrawer }: SiderProps) {
     layoutContext.closeDrawer();
   }
 
-  function copyCurrentPage() {
-    if (!user?.publicToken) {
-      dispatch(
-        alertMessage({
-          level: "error",
-          message:
-            "No public token generated, go to the settings page to generate one",
-        }),
-      );
-      return;
-    }
-    dispatch(
-      alertMessage({
-        level: "info",
-        message: "Copied current page to clipboard with public token",
-      }),
-    );
-  }
-
-  const toCopy = useShareLink();
-
-  const version = useSelector(selectVersion);
-  const updateAvailable = useSelector(selectUpdateAvailable);
+  const { toCopy, onCopy } = useShareCopy();
 
   const links = useLinks();
 
@@ -80,8 +47,12 @@ export default function Sider({ className, isDrawer }: SiderProps) {
     return null;
   }
 
+  const accountLinks = links
+    .flatMap((category) => category.items)
+    .filter((item) => item.section === "account");
+
   return (
-    <div className={clsx(s.root, className, { [s.drawer]: isDrawer })}>
+    <div className={className ? `${s.root} ${className}` : s.root}>
       <div className={s.title}>
         <SiderTitle />
       </div>
@@ -91,37 +62,23 @@ export default function Sider({ className, isDrawer }: SiderProps) {
         onAlbumClick={goToAlbum}
         onArtistClick={goToArtist}
       />
-      <nav>
+      <nav aria-label="Main" className={s.nav}>
         {links.map((category) => (
           <SiderCategory
             key={category.label}
             user={user}
             pathname={location.pathname}
-            onCopy={copyCurrentPage}
-            toCopy={toCopy ?? ""}
             category={category}
+            badges={{ "/releases": releaseBadge }}
           />
         ))}
       </nav>
-      <div className={s.versionwrapper}>
-        {version && (
-          <Text noStyle className={s.version} size="small">
-            v{version}
-          </Text>
-        )}
-        {updateAvailable && (
-          <Tooltip title="An update is available">
-            <a
-              href="https://github.com/xinput/tunelore/releases"
-              target="_blank"
-              rel="noreferrer">
-              <Text onDark size="normal">
-                <UpdateIcon fontSize="small" color="info" />
-              </Text>
-            </a>
-          </Tooltip>
-        )}
-      </div>
+      <ProfileCard
+        username={user.username}
+        accountLinks={accountLinks}
+        toCopy={toCopy}
+        onCopy={onCopy}
+      />
     </div>
   );
 }

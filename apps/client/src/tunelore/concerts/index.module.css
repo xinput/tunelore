@@ -40,3 +40,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.handle {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 8px;
+  border-radius: var(--tl-radius-pill);
+  background: #3a4350;
+}

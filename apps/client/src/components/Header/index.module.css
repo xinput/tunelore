@@ -1,41 +1,66 @@
 .root {
-  width: 100%;
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
-
+  gap: 16px 24px;
+  width: 100%;
+  padding: 32px 24px 24px;
   background-color: var(--content-background);
-  padding: 16px;
 }
 
 .left {
   display: flex;
   align-items: center;
+  gap: 16px;
+  min-width: 0;
 }
 
 .texts {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
-.texts > h1 {
-  margin-bottom: 8px;
+.overline {
+  font: 600 12px var(--tl-font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tl-teal);
+}
+
+.title {
+  margin: 6px 0 0;
+  overflow: hidden;
+  color: var(--tl-text);
+  font: 800 34px/1.15 var(--tl-font-display);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+}
+
+.subtitle {
+  margin-top: 6px;
+  color: var(--tl-text-muted);
+  font-size: 14px;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 @media screen and (max-width: 900px) {
-  .texts > h1 {
-    margin-bottom: unset;
-  }
-
   .root {
-    padding: 16px 8px;
+    padding: 12px 16px 16px;
   }
-}
 
-.texts > span {
-  color: var(--text-grey);
-}
+  .title {
+    margin-top: 4px;
+    font-size: 28px;
+  }
 
-.drawerbutton {
-  margin-right: 8px !important;
+  .right {
+    width: 100%;
+  }
 }

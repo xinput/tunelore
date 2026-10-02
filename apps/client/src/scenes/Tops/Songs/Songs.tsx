@@ -1,3 +1,4 @@
+import TopsTabs from "../../../tunelore/design/TopsTabs";
 import InfiniteScroll from "react-infinite-scroll-component";
 import { useSelector } from "react-redux";
 import AddToPlaylist from "../../../components/AddToPlaylist";
@@ -45,6 +46,7 @@ export default function Songs() {
           title="Top songs"
           subtitle="Here are the songs you listened to the most"
         />
+        <TopsTabs />
         <div className={s.content}>
           <TitleCard
             noBorder

@@ -4,10 +4,10 @@
   align-items: center;
   gap: 16px;
   padding: 48px 0;
+  color: var(--tl-text-muted);
   text-align: center;
 }
 
 .image {
-  max-width: 160px;
-  width: 100%;
+  opacity: 0.4;
 }

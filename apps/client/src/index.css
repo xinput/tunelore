@@ -34,77 +34,45 @@ h6 {
 }
 
 :root {
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  --font: var(--tl-font-body);
   --track-options: 34px;
-  --radius: 6px;
-  --page-padding: 0 16px 16px 16px;
+  --radius: var(--tl-radius-control);
+  --page-padding: 0 24px 40px 24px;
   --header-image-size: 60px;
-  --secondary-dark: rgba(255, 255, 255, 0.15);
-  --secondary-dark-hover: rgba(255, 255, 255, 0.25);
+  --secondary-dark: var(--tl-surface);
+  --secondary-dark-hover: var(--tl-surface-hover);
 }
 
 .dark-vars {
-  --content-border: 1px solid rgb(51, 51, 52);
-  --hardshadow: 3px 3px 40px -5px rgba(170, 170, 170, 0.437);
+  --content-border: 1px solid var(--tl-border);
+  --hardshadow: none;
+  --shadow: none;
 
   --primary-tuple: 229, 231, 235;
-  --primary: rgb(var(--primary-tuple));
+  --primary: var(--tl-text);
 
-  --accent: #00E5AB;
-  --accent-secondary: #3B82F6;
+  --accent: var(--tl-teal);
+  --accent-secondary: var(--tl-blue);
 
-  --text-grey: rgb(90, 90, 90);
-  --border-color: rgb(90, 90, 90);
+  --text-grey: var(--tl-text-faint);
+  --border-color: var(--tl-border-strong);
 
-  --hover: #1A1F26;
-  --selected: #232A33;
+  --hover: var(--tl-surface-hover);
+  --selected: var(--tl-surface-hover);
 
-  --background: #0B0F14;
-  --content-background: #0B0F14;
+  --background: var(--tl-surface);
+  --content-background: var(--tl-bg);
 
-  --text-on-light: rgb(255, 255, 255);
-  --text-on-dark: rgb(255, 255, 255);
-  --code-background: rgb(133, 133, 133);
+  --text-on-light: var(--tl-text);
+  --text-on-dark: var(--tl-text);
+  --code-background: var(--tl-surface-hover);
 
-  --divider: rgb(65, 65, 65);
+  --divider: var(--tl-border);
 
   --input-background-color: var(--secondary-dark);
   --input-background-color-hover: var(--secondary-dark-hover);
- 
-  --shortcut-background: rgb(96, 96, 96);
-}
 
-.light-vars {
-  --shadow: 5px 5px 8px -2px rgba(0,0,0,0.05);
-  --hardshadow: 5px 6px 40px -5px rgba(0, 0, 0, 0.2);
-
-  --primary-tuple: 0, 0, 0;
-  --primary: rgb(var(--primary-tuple));
-
-  --accent: #00875F;
-  --accent-secondary: #2563EB;
-
-  --text-grey: rgb(90, 90, 90);
-  --border-color: rgb(227, 229, 233);
-
-  --hover: #eaeaea;
-  --selected: #d6d6d6;
-
-  --background: white;
-  --content-background: #f2f3f6;
-
-  --text-on-light: rgb(0, 0, 0);
-  --text-on-dark: rgb(255, 255, 255);
-  --code-background: rgb(228, 228, 228);
-
-  --divider: rgb(232, 232, 232);
-
-  --input-background-color: hsl(0, 0%, 85%);
-  --input-background-color-hover: hsl(0, 0%, 75%);
-
-  --shortcut-background: rgb(96, 96, 96);
+  --shortcut-background: var(--tl-surface-hover);
 }
 
 @media (hover: none) and (pointer: coarse) {
@@ -115,7 +83,7 @@ h6 {
 
 @media screen and (max-width: 960px) {
   :root {
-    --page-padding: 0px 8px 8px 8px;
+    --page-padding: 0px 16px 16px 16px;
     --header-image-size: 40px;
   }
 }
@@ -151,4 +119,36 @@ h6 {
 
 .center {
   text-align: center;
+}
+
+/* Tunelore chart chrome: recessive axes and grid (spec §10). */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--tl-text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--tl-border-strong);
+}
+
+.recharts-cartesian-grid line {
+  stroke: var(--tl-border);
+  stroke-dasharray: 3 3;
+}
+
+.recharts-default-tooltip {
+  border-radius: 10px;
+}
+
+/* Plain prose links (no component class) use the brand teal. */
+a:not([class]) {
+  color: var(--tl-teal);
+}
+
+/* Visible keyboard focus everywhere; components may refine it. */
+:focus-visible {
+  outline: 2px solid var(--tl-teal);
+  outline-offset: 2px;
 }

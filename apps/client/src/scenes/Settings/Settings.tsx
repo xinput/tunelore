@@ -17,7 +17,6 @@ import { compact, conditionalEntry } from "../../services/tools";
 import AccountInfos from "./AccountInfos";
 import AllowRegistration from "./AllowRegistration";
 import BlacklistArtist from "./BlacklistArtist";
-import DarkMode from "./DarkMode";
 import DeleteUser from "./DeleteUser";
 import Importer from "./Importer";
 import s from "./index.module.css";
@@ -89,7 +88,6 @@ export default function Settings() {
                 {sme && !isPublic && (
                   <SpotifyAccountInfos spotifyAccount={sme} />
                 )}
-                <DarkMode />
                 {!isPublic && <RelogToSpotify />}
                 {!isPublic && <Importer />}
                 {!isPublic && <PublicToken />}

@@ -19,7 +19,7 @@ import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
 import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
 import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
 import Affinity from "./scenes/Collaborative/Affinity";
-import { useIsDark, useTheme } from "./services/theme";
+import { useTheme } from "./services/theme";
 import PlaylistDialog from "./components/PlaylistDialog";
 import TrackStats from "./scenes/TrackStats";
 import LongestSessions from "./scenes/LongestSessions";
@@ -33,15 +33,13 @@ import ReleasesPage from "./tunelore/releases/ReleasesPage";
 import "./App.css";
 
 function App() {
-  const isDark = useIsDark();
   const theme = useTheme();
 
   useDetectPointerType();
 
   useEffect(() => {
-    const vars = isDark ? "dark-vars" : "light-vars";
-    document.body.setAttribute("class", vars);
-  }, [isDark]);
+    document.body.setAttribute("class", "dark-vars");
+  }, []);
 
   return (
     <ShortcutsContextProvider>

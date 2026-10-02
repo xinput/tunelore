@@ -1,0 +1,74 @@
+.paper {
+  padding: 10px 12px
+    calc(var(--tl-tabbar-height) + env(safe-area-inset-bottom) + 12px);
+  border-radius: 24px 24px 0 0 !important;
+  background: var(--tl-surface) !important;
+  border-top: 1px solid var(--tl-border);
+}
+
+.handle {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 14px;
+  border-radius: var(--tl-radius-pill);
+  background: #3a4350;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 16px 16px;
+  min-width: 0;
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--tl-radius-pill);
+  background: #2a3340;
+  font: 700 16px var(--tl-font-display);
+}
+
+.name {
+  overflow: hidden;
+  font: 700 16px var(--tl-font-display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tl-text);
+  font: 500 16px var(--tl-font-body);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.row > svg {
+  color: var(--tl-text-muted);
+}
+
+.row:active,
+.row:hover {
+  background: var(--tl-surface-hover);
+}
+
+.divider {
+  height: 1px;
+  margin: 8px 16px;
+  background: var(--tl-border);
+}

@@ -9,6 +9,6 @@
 }
 
 .destructive {
-  color: rgb(242, 93, 93) !important;
+  color: var(--tl-danger) !important;
   font-weight: normal;
 }

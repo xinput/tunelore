@@ -59,6 +59,7 @@ export default function EventDetailSheet({
   return (
     <Drawer anchor="bottom" open={open} onClose={onClose}>
       <div className={s.sheet}>
+        <div className={s.handle} aria-hidden />
         {event.thumbUrl && (
           <img
             className={s.poster}

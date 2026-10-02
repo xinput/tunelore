@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Checkbox } from "@mui/material";
-import clsx from "clsx";
-import Text from "../../../components/Text";
 import { selectUser } from "../../../services/redux/modules/user/selector";
 import { getSpotifyLogUrl } from "../../../services/tools";
-import s from "../index.module.css";
+import s from "./Login.module.css";
 import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
 import { useNavigate } from "../../../services/hooks/useNavigate";
+
+// Served from public/, so set inline: the CSS bundler would try to resolve it.
+const BACKGROUND =
+  'image-set(url("/brand/background.webp") type("image/webp"), url("/brand/background.png") type("image/png"))';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -35,34 +37,32 @@ export default function Login() {
   };
 
   return (
-    <div className={s.root}>
-      <img src="/tunelore-splash-login.png" alt="Tunelore" className={s.splash} />
-      <Text size="pagetitle" element="h1" className={s.title}>
-        Login
-      </Text>
-      <Text size="big" className={s.welcome}>
-        To access your personal dashboard, please login with your account
-      </Text>
-      <div>
-        <a className={s.link} href={getSpotifyLogUrl()}>
-          Login
-        </a>
+    <main className={s.root} style={{ backgroundImage: BACKGROUND }}>
+      <div className={s.card}>
+        <img src="/tunelore-splash-login.png" alt="Tunelore" className={s.splash} />
+        <div className={s.body}>
+          <div>
+            <h1 className={s.title}>Welcome back</h1>
+            <p className={s.lead}>
+              Your listening history, new releases from artists you follow, and
+              concerts near you.
+            </p>
+          </div>
+          <a className={s.login} href={getSpotifyLogUrl()}>
+            Log in with Spotify
+          </a>
+          <label className={s.remember}>
+            <Checkbox
+              checked={rememberMe}
+              onChange={handleRememberMeClick}
+              disableRipple
+              classes={{ root: s.check }}
+            />
+            Remember me
+          </label>
+          <div className={s.tagline}>YOUR MUSIC. YOUR ARTISTS. ALWAYS IN TUNE.</div>
+        </div>
       </div>
-      <div>
-        <button
-          type="button"
-          className={clsx("no-button", s.rememberMe)}
-          onClick={handleRememberMeClick}>
-          <Checkbox
-            checked={rememberMe}
-            disableRipple
-            disableTouchRipple
-            disableFocusRipple
-            classes={{ root: s.check }}
-          />
-          <Text size="normal">Remember me</Text>
-        </button>
-      </div>
-    </div>
+    </main>
   );
 }

@@ -9,3 +9,19 @@
 .cover {
   border-radius: var(--radius);
 }
+
+/* Tunelore list styling */
+.header {
+  color: var(--tl-text-muted);
+  font-size: 13px;
+}
+
+.mlrank {
+  color: var(--tl-text-faint);
+  font-family: var(--tl-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.cover {
+  border-radius: var(--tl-radius-pill);
+}

@@ -1,8 +1,7 @@
 .root {
-  background-color: var(--background);
-  box-shadow: var(--shadow) !important;
-  border-radius: 6px;
-  border: var(--content-border);
+  background-color: var(--tl-surface);
+  border-radius: var(--tl-radius-card);
+  border: 1px solid var(--tl-border);
 }
 
 .noborder {
@@ -10,7 +9,7 @@
 }
 
 .container {
-  padding: 16px 20px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   height: 100%;

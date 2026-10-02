@@ -1,6 +1,4 @@
-import { IconButton } from "@mui/material";
-import { Menu } from "@mui/icons-material";
-import React, { useContext, ReactNode } from "react";
+import React, { ReactNode } from "react";
 import { useSelector } from "react-redux";
 import { IntervalDetail } from "../../services/intervals";
 import { setDataInterval } from "../../services/redux/modules/user/reducer";
@@ -8,8 +6,6 @@ import { selectIntervalDetail } from "../../services/redux/modules/user/selector
 import { intervalDetailToRedux } from "../../services/redux/modules/user/utils";
 import { useAppDispatch } from "../../services/redux/tools";
 import { IntervalSelector } from "../IntervalSelector";
-import Text from "../Text";
-import { LayoutContext } from "../Layout/LayoutContext";
 import { useSider } from "../Layout/useSider";
 import s from "./index.module.css";
 
@@ -31,38 +27,34 @@ export default function Header({
   hideInterval,
 }: HeaderProps) {
   const dispatch = useAppDispatch();
+  const { siderIsDrawer } = useSider();
   const intervalDetail = useSelector(selectIntervalDetail);
-  const layoutContext = useContext(LayoutContext);
-  const { siderAllowed, siderIsDrawer } = useSider();
 
   const changeInterval = (newInterval: IntervalDetail) => {
     dispatch(setDataInterval(intervalDetailToRedux(newInterval)));
   };
 
+  const overline =
+    intervalDetail.type === "custom" ? "Custom range" : intervalDetail.name;
+
   return (
     <div className={s.root}>
       <div className={s.left}>
-        {siderAllowed && siderIsDrawer && (
-          <IconButton
-            onClick={layoutContext.openDrawer}
-            className={s.drawerbutton}>
-            <Menu />
-          </IconButton>
-        )}
         {left}
         <div className={s.texts}>
-          <Text element="h1" size="pagetitle">
+          {!hideInterval && <div className={s.overline}>{overline}</div>}
+          <h1 className={s.title}>
             {siderIsDrawer && tinyTitle ? tinyTitle : title}
-          </Text>
-          {!siderIsDrawer && <Text size="normal">{subtitle}</Text>}
+          </h1>
+          {!siderIsDrawer && <div className={s.subtitle}>{subtitle}</div>}
         </div>
       </div>
-      {right}
-      {!hideInterval && (
-        <div>
+      <div className={s.right}>
+        {right}
+        {!hideInterval && (
           <IntervalSelector value={intervalDetail} onChange={changeInterval} />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
