@@ -367,6 +367,49 @@ describe("syncUserEvents", () => {
   });
 });
 
+describe("syncUserEvents — stale Eventim rows", () => {
+  const stale = (id: string): TlEvent =>
+    ({
+      id,
+      provider: "eventim",
+      artistName: "Artist A",
+      artistId: "a",
+      eventName: "Somebody Else feat. Artist A",
+      performers: ["Somebody Else"],
+      venueName: "Hall",
+      venueCity: "Düsseldorf",
+      venueLat: NEAR.latitude,
+      venueLon: NEAR.longitude,
+      datetime: "2026-11-20T20:00:00",
+      ticketUrl: null,
+      eventUrl: null,
+      thumbUrl: null,
+    }) as TlEvent;
+
+  it("removes upcoming Eventim rows for an artist that the new search no longer returns", async () => {
+    const u = await userWithWatchlist();
+    await EventModel.create(stale("ev_old_artista"));
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("new", "Artist A", ["Artist A"], { geo: NEAR }),
+        ],
+      }),
+    );
+    await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+    expect(await EventModel.find().distinct("id")).toEqual(["ev_new_artista"]);
+  });
+
+  it("keeps stored rows when the Eventim search failed", async () => {
+    const u = await userWithWatchlist();
+    await EventModel.create(stale("ev_old_artista"));
+    stubFetch(() => new Response("", { status: 500 }));
+    await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+    expect(await EventModel.find().distinct("id")).toEqual(["ev_old_artista"]);
+  });
+});
+
 describe("runEventSync", () => {
   it("syncs only due users and continues after a failing user", async () => {
     const bad = await userWithWatchlist();

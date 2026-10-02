@@ -52,10 +52,13 @@ const TRIBUTE_RE =
 
 export async function fetchEventimEvents(
   artists: WatchedArtist[],
-): Promise<{ events: TlEvent[]; hadError: boolean }> {
+): Promise<{ events: TlEvent[]; hadError: boolean; searched: string[] }> {
   const allEvents: TlEvent[] = [];
+  /** Artist ids whose search finished without errors; their stored rows can be replaced. */
+  const searched: string[] = [];
   let hadError = false;
   for (const artist of artists) {
+    let artistFailed = false;
     try {
       const artistEvents: TlEvent[] = [];
       let page = 1;
@@ -69,6 +72,11 @@ export async function fetchEventimEvents(
       // "Linkin Park by Living Theory" -- "{artist} by {tribute}" pattern
       const artistByRe = new RegExp(
         `^${escapedName}(?:\\s+\\([^)]*\\))?\\s+by\\s+`,
+        "i",
+      );
+      // "VOILÀ - presents MOONBLOOM" -- the artist only presents someone else's show
+      const presentsRe = new RegExp(
+        `^${escapedName}\\s*[-–:]?\\s*(presents|präsentiert)\\b`,
         "i",
       );
       while (page <= totalPages && page <= 5) {
@@ -89,13 +97,14 @@ export async function fetchEventimEvents(
         if (res.status === 429) {
           logger.warn("[tunelore] Eventim rate limited, stopping");
           hadError = true;
-          return { events: allEvents, hadError };
+          return { events: allEvents, hadError, searched };
         }
         if (!res.ok) {
           logger.warn(
             `[tunelore] Eventim request failed for ${artist.name}: ${res.status}`,
           );
           hadError = true;
+          artistFailed = true;
           break;
         }
         const data: any = await res.json();
@@ -105,13 +114,18 @@ export async function fetchEventimEvents(
             (a: any) => (a.name || "").toLowerCase(),
           );
           const exactMatch = performers.some((p) => p === artistLower);
+          // Name-only matches are trusted only when Eventim lists no performers;
+          // otherwise "Mr. President" in a Haddaway lineup would count as "President".
           const nameMatch =
-            !exactMatch && wordBoundaryRe.test(product.name || "");
+            !exactMatch &&
+            performers.length === 0 &&
+            wordBoundaryRe.test(product.name || "");
           if (!exactMatch && !nameMatch) continue;
           const combinedText = [product.name || "", ...performers].join(" ");
           if (
             TRIBUTE_RE.test(combinedText) ||
-            artistByRe.test(product.name || "")
+            artistByRe.test(product.name || "") ||
+            presentsRe.test(product.name || "")
           )
             continue;
           const normalized = normalizeEventimEvent(product, artist);
@@ -139,6 +153,7 @@ export async function fetchEventimEvents(
         }
       }
       allEvents.push(...byDate.values());
+      if (!artistFailed) searched.push(artist.id);
     } catch (err) {
       logger.error(
         `[tunelore] Eventim fetch failed for ${artist.name}: ${(err as Error).message}`,
@@ -146,5 +161,5 @@ export async function fetchEventimEvents(
       hadError = true;
     }
   }
-  return { events: allEvents, hadError };
+  return { events: allEvents, hadError, searched };
 }

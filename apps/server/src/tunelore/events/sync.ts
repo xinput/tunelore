@@ -89,6 +89,16 @@ export async function syncUserEvents(
     );
   }
 
+  // Drop upcoming Eventim rows that a clean search no longer returns (matching rules changed, show cancelled)
+  if (eventim.searched.length > 0) {
+    await EventModel.deleteMany({
+      provider: "eventim",
+      artistId: { $in: eventim.searched },
+      id: { $nin: eventim.events.map((e) => e.id) },
+      datetime: { $gte: today(now) },
+    });
+  }
+
   // A first run that fetched nothing would baseline nothing and alert all later.
   if (
     settings.baselineAt.events === null &&

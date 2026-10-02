@@ -799,6 +799,80 @@ describe("fetchEventimEvents", () => {
     ]);
   });
 
+  it("ignores a name match when the product lists performers without the artist", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct(
+            "1",
+            "Haddaway & Friends - Dr. Alban, LayZee Ex of Mr. President & Eric Martin",
+            [
+              "Haddaway",
+              "Eric Martin",
+              "Dr. Alban",
+              "LayZee fka Mr. President ",
+            ],
+            { date: "2026-11-17" },
+          ),
+          eventimProduct("2", "President", ["President"]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "pr", name: "President" },
+    ]);
+    expect(events.map((e) => e.eventName)).toEqual(["President"]);
+  });
+
+  it("still matches by name when the product lists no performers", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [eventimProduct("1", "Beartooth - Live 2026", [])],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "bt", name: "Beartooth" },
+    ]);
+    expect(events).toHaveLength(1);
+  });
+
+  it("skips '{artist} presents …' shows where the artist is only the presenter", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct(
+            "1",
+            "VOILÀ - presents MOONBLOOM: Where Music Meets Magic",
+            ["VOILÀ"],
+          ),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([{ id: "v", name: "Voilà" }]);
+    expect(events).toEqual([]);
+  });
+
+  it("prefers the concert over an early-entry package on the same date", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("1", "Early Entry & Merchandise Package - President", [
+            "President",
+          ]),
+          eventimProduct("2", "President Live", ["President"]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "pr", name: "President" },
+    ]);
+    expect(events.map((e) => e.eventName)).toEqual(["President Live"]);
+  });
+
   it("skips tribute acts and '{artist} by {band}' shows", async () => {
     stubFetch(() =>
       jsonResponse({
