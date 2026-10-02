@@ -1,5 +1,5 @@
 import { CalendarMonth, InfoOutlined } from "@mui/icons-material";
-import { Button, Chip, IconButton, Tooltip } from "@mui/material";
+import { Button, IconButton, Tooltip } from "@mui/material";
 import { ReactNode, useState } from "react";
 
 import CoverPlay from "../common/CoverPlay";
@@ -10,8 +10,6 @@ import { downloadIcs } from "../ics";
 import type { EventFeedItem } from "../types";
 import EventArtists from "./EventArtists";
 import EventDetailSheet from "./EventDetailSheet";
-
-import s from "./index.module.css";
 
 export default function EventRow({ event }: { event: EventFeedItem }) {
   const [open, setOpen] = useState(false);
@@ -31,22 +29,14 @@ export default function EventRow({ event }: { event: EventFeedItem }) {
   return (
     <>
       <RadarRow
-        media={<CoverPlay src={event.thumbUrl} alt="" />}
-        title={
-          event.isFestival ? (
-            <span className={s.titleLine}>
-              <Chip
-                size="small"
-                variant="outlined"
-                label="Festival"
-                sx={{ flexShrink: 0 }}
-              />
-              <span className={s.titleText}>{title}</span>
-            </span>
-          ) : (
-            title
-          )
+        media={
+          <CoverPlay
+            src={event.thumbUrl}
+            alt=""
+            badge={event.isFestival ? "Festival" : undefined}
+          />
         }
+        title={title}
         titleAttr={title}
         lines={lines}
         lineTitles={lineTitles}

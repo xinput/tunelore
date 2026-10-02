@@ -149,7 +149,7 @@ describe("eventFeed", () => {
     ]);
     const feed = await eventFeed(u._id, now);
     expect(feed).toHaveLength(2);
-    expect(feed[0]!.isFestival).toBe(true);
+    expect(feed[0]!.artists).toHaveLength(2);
     expect(feed[0]!.plays).toBe(40);
     expect(feed[1]!.plays).toBe(0);
   });

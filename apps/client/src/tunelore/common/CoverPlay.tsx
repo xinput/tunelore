@@ -2,6 +2,7 @@ import { PlayArrow } from "@mui/icons-material";
 import { IconButton } from "@mui/material";
 
 import s from "../../components/PlayButton/index.module.css";
+import own from "./CoverPlay.module.css";
 
 const FALLBACK = "/no_data.png";
 
@@ -9,6 +10,8 @@ interface CoverPlayProps {
   src: string | null;
   alt: string;
   label?: string;
+  /** Short label shown over the bottom edge of the cover, e.g. "Festival". */
+  badge?: string;
   onPlay?: () => void;
 }
 
@@ -16,6 +19,7 @@ export default function CoverPlay({
   src,
   alt,
   label = "Play",
+  badge,
   onPlay,
 }: CoverPlayProps) {
   return (
@@ -34,6 +38,7 @@ export default function CoverPlay({
           }
         }}
       />
+      {badge && <span className={own.badge}>{badge}</span>}
       {onPlay && (
         <IconButton onClick={onPlay} aria-label={label} data-cover-play>
           <PlayArrow className={s.icon} />

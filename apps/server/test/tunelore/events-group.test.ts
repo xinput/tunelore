@@ -69,8 +69,87 @@ describe("groupEventsForDisplay", () => {
     const [r] = groupEventsForDisplay([
       ev({ id: "a", artistName: "A", eventName: "A" }),
       ev({ id: "b", artistName: "B", eventName: "B" }),
+      ev({ id: "c", artistName: "C", eventName: "C" }),
     ]);
+    expect(r!.isFestival).toBe(true);
     expect(r!.festivalName).toBe("V");
+  });
+
+  it("treats headliner and support on one Eventim product as one show, not a festival", () => {
+    const r = groupEventsForDisplay([
+      ev({
+        id: "ev_123_iprevail",
+        provider: "eventim",
+        artistName: "I Prevail",
+        artistId: "ip",
+        eventName: "I Prevail - The Violent Nature Tour",
+        performers: ["I Prevail", "Polaris"],
+        thumbUrl: "https://img",
+      }),
+      ev({
+        id: "ev_123_polaris",
+        provider: "eventim",
+        artistName: "Polaris",
+        artistId: "po",
+        eventName: "I Prevail - The Violent Nature Tour",
+        performers: ["I Prevail", "Polaris"],
+      }),
+    ]);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({
+      isFestival: false,
+      festivalName: null,
+      eventName: "I Prevail - The Violent Nature Tour",
+      thumbUrl: "https://img",
+    });
+    expect(r[0]!.artists.map((a) => a.name)).toEqual(["I Prevail", "Polaris"]);
+  });
+
+  it("does not call two separate shows at one venue and day a festival", () => {
+    const [r] = groupEventsForDisplay([
+      ev({ id: "tm_1", artistName: "A", eventName: "A Live" }),
+      ev({ id: "tm_2", artistName: "B", eventName: "B Live" }),
+    ]);
+    expect(r!.isFestival).toBe(false);
+    expect(r!.artists).toHaveLength(2);
+  });
+
+  it("marks a festival from a long lineup on one product", () => {
+    const [r] = groupEventsForDisplay([
+      ev({
+        id: "ev_9_a",
+        provider: "eventim",
+        artistName: "A",
+        eventName: "Summer Breeze 2027",
+        performers: ["A", "B", "C", "D", "E", "F"],
+      }),
+      ev({
+        id: "ev_9_b",
+        provider: "eventim",
+        artistName: "B",
+        eventName: "Summer Breeze 2027",
+        performers: ["A", "B", "C", "D", "E", "F"],
+      }),
+    ]);
+    expect(r).toMatchObject({
+      isFestival: true,
+      festivalName: "Summer Breeze 2027",
+    });
+  });
+
+  it("marks a single artist at a festival-named event as a festival", () => {
+    const [r] = groupEventsForDisplay([
+      ev({
+        id: "ev_5_a",
+        provider: "eventim",
+        artistName: "A",
+        eventName: "Rock im Park Festival",
+      }),
+    ]);
+    expect(r).toMatchObject({
+      isFestival: true,
+      festivalName: "Rock im Park Festival",
+    });
   });
 
   it("groups venues case-insensitively and per day", () => {
