@@ -29,7 +29,7 @@ export default function Layout({ children }: LayoutProps) {
       <div className={s.root}>
         {siderAllowed && siderIsDrawer && (
           <Drawer open={open} anchor="left" onClose={() => setOpen(false)}>
-            <Sider isDrawer />
+            <Sider />
           </Drawer>
         )}
         <section className={s.sider}>

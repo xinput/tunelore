@@ -66,15 +66,15 @@ export default function SiderSearch({
 
   return (
     <>
-      <div
+      <button
+        type="button"
         className={clsx(s.input, inputClassname)}
-        role="button"
         onClick={() => setOpen(true)}>
-        Search...
+        Search artists, tracks…
         {showShortcut && (
-          <AbsoluteShortcut sequence="Meta+k" right={8} top={8} />
+          <AbsoluteShortcut sequence="Meta+k" right={8} top={10} />
         )}
-      </div>
+      </button>
 
       <div
         ref={wrapperRef}

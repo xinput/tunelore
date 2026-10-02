@@ -1,0 +1,52 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--tl-surface);
+}
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--tl-radius-pill);
+  background: #2a3340;
+  color: var(--tl-text);
+  font: 700 13px var(--tl-font-display);
+}
+
+.texts {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--tl-text);
+  font: 600 14px var(--tl-font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tl-text-faint);
+  font-size: 12px;
+}
+
+.update {
+  display: flex;
+  color: var(--tl-blue);
+  font-size: 14px;
+}
+
+.menuButton {
+  color: var(--tl-text-muted) !important;
+}

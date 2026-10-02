@@ -1,10 +1,12 @@
 .root {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-grow: 1;
 }
 
-.root a {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-decoration: none;
+  border-radius: var(--tl-radius-control);
 }
