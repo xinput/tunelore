@@ -2,6 +2,8 @@ import { Tune } from "@mui/icons-material";
 import {
   SelectProps,
   Button,
+  MenuItem,
+  Select,
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
@@ -35,6 +37,7 @@ interface IntervalSelectorProps {
 export function IntervalSelector({
   value,
   onChange,
+  selectType,
   forceTiny,
 }: IntervalSelectorProps) {
   const upmd = !useMobile()[1] && !forceTiny;
@@ -58,7 +61,22 @@ export function IntervalSelector({
     }
   };
 
-  const content = (
+  // forceTiny (Affinity's narrow form row) keeps a compact select.
+  const content = forceTiny ? (
+    <Select
+      variant={selectType}
+      value={existingInterval}
+      onChange={(ev) => internOnChange(ev.target.value as number)}>
+      {allIntervals.map((inter, index) => (
+        <MenuItem key={inter.name} value={index}>
+          {inter.name}
+        </MenuItem>
+      ))}
+      <MenuItem value={-1} onClick={() => setOpen(true)}>
+        Custom
+      </MenuItem>
+    </Select>
+  ) : (
     <ToggleButtonGroup
       exclusive
       size="small"
