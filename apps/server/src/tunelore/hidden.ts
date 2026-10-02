@@ -44,9 +44,13 @@ export async function unhideEvents(
   return res.deletedCount;
 }
 
+/** Upcoming hidden events, soonest first. Hidden entries for past concerts are deleted. */
 export async function listHiddenEvents(
   userId: Types.ObjectId,
+  now = new Date(),
 ): Promise<Omit<HiddenEvent, "userId">[]> {
+  const day = now.toISOString().slice(0, 10);
+  await HiddenEventModel.deleteMany({ userId, datetime: { $lt: day } });
   return HiddenEventModel.find({ userId })
     .select({ _id: 0, __v: 0, userId: 0 })
     .sort({ datetime: 1 })

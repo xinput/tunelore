@@ -4,6 +4,17 @@ import { isAddonProduct } from "./addons";
 import type { WatchedArtist } from "./geo";
 import { parseCoord } from "./thumb";
 
+/** Compare names ignoring case, accents, stray whitespace and "&" vs "and". */
+export function normName(s: string): string {
+  return s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const EVENTIM_API =
   "https://public-api.eventim.com/websearch/search/api/exploration/v1/products";
 
@@ -63,22 +74,24 @@ export async function fetchEventimEvents(
       const artistEvents: TlEvent[] = [];
       let page = 1;
       let totalPages = 1;
-      const artistLower = artist.name.toLowerCase();
-      const escapedName = artistLower.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const artistNorm = normName(artist.name);
+      const escapedName = artistNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const wordBoundaryRe = new RegExp(
-        `(?:^|[\\s,&/(])${escapedName}(?:[\\s,&/)]|$)`,
-        "i",
+        `(?:^|[\\s,/(])${escapedName}(?:[\\s,/)]|$)`,
+      );
+      // "Beartooth - Live 2026": the product is named after the artist
+      const leadRe = new RegExp(
+        `^${escapedName}(?:\\s*[-–—:|,(]|\\s+(live|tour|tournee)\\b|$)`,
       );
       // "Linkin Park by Living Theory" -- "{artist} by {tribute}" pattern
       const artistByRe = new RegExp(
         `^${escapedName}(?:\\s+\\([^)]*\\))?\\s+by\\s+`,
-        "i",
       );
       // "VOILÀ - presents MOONBLOOM" -- the artist only presents someone else's show
       const presentsRe = new RegExp(
-        `^${escapedName}\\s*[-–:]?\\s*(presents|präsentiert)\\b`,
-        "i",
+        `^${escapedName}\\s*[-–—:]?\\s*(presents|prasentiert)\\b`,
       );
+      let sawProducts = false;
       while (page <= totalPages && page <= 5) {
         const url = new URL(EVENTIM_API);
         url.searchParams.set("webId", "web__eventim-de");
@@ -109,23 +122,26 @@ export async function fetchEventimEvents(
         }
         const data: any = await res.json();
         totalPages = data.totalPages || 1;
+        if ((data.products || []).length > 0) sawProducts = true;
         for (const product of data.products || []) {
-          const performers: string[] = (product.attractions || []).map(
-            (a: any) => (a.name || "").toLowerCase(),
-          );
-          const exactMatch = performers.some((p) => p === artistLower);
-          // Name-only matches are trusted only when Eventim lists no performers;
-          // otherwise "Mr. President" in a Haddaway lineup would count as "President".
+          const productName = normName(product.name || "");
+          const performers: string[] = (product.attractions || [])
+            .map((a: any) => normName(a.name || ""))
+            .filter(Boolean);
+          const exactMatch = performers.includes(artistNorm);
+          // Name matches inside the title count only when Eventim lists no
+          // performers, otherwise "Mr. President" in a Haddaway lineup would
+          // count as "President". A product named after the artist always counts.
           const nameMatch =
             !exactMatch &&
-            performers.length === 0 &&
-            wordBoundaryRe.test(product.name || "");
+            (leadRe.test(productName) ||
+              (performers.length === 0 && wordBoundaryRe.test(productName)));
           if (!exactMatch && !nameMatch) continue;
-          const combinedText = [product.name || "", ...performers].join(" ");
+          const combinedText = [productName, ...performers].join(" ");
           if (
             TRIBUTE_RE.test(combinedText) ||
-            artistByRe.test(product.name || "") ||
-            presentsRe.test(product.name || "")
+            artistByRe.test(productName) ||
+            presentsRe.test(productName)
           )
             continue;
           if (
@@ -164,7 +180,8 @@ export async function fetchEventimEvents(
         }
       }
       allEvents.push(...byDate.values());
-      if (!artistFailed) searched.push(artist.id);
+      // An empty answer may be an API glitch: only a real result replaces stored rows
+      if (!artistFailed && sawProducts) searched.push(artist.id);
     } catch (err) {
       logger.error(
         `[tunelore] Eventim fetch failed for ${artist.name}: ${(err as Error).message}`,

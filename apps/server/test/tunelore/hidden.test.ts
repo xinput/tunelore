@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { groupEventsForDisplay } from "../../src/tunelore/events/group";
 import { artistRadar, eventFeed } from "../../src/tunelore/feeds";
@@ -82,6 +82,48 @@ describe("hidden events", () => {
     await hideEvents(u._id, ["e1"]);
     expect(await unhideEvents(u._id, ["e1"])).toBe(1);
     expect((await eventFeed(u._id, now)).map((e) => e.id)).toEqual(["e1"]);
+  });
+});
+
+describe("hidden events and alerts", () => {
+  it("does not re-alert a hidden event after it is restored", async () => {
+    const { syncUserEvents } = await import("../../src/tunelore/events/sync");
+    const { stubFetch, jsonResponse, eventimProduct } =
+      await import("./helpers");
+    const { setBaseline } = await import("../../src/tunelore/settings");
+    const u = await userWatching("a");
+    await WatchlistModel.updateOne(
+      { userId: u._id },
+      { $set: { names: { a: "Artist A" } } },
+    );
+    await setBaseline(u._id, "event", now);
+    const product = eventimProduct("9", "Artist A", ["Artist A"], {
+      geo: { latitude: 51.23, longitude: 6.78 },
+    });
+    stubFetch(() => jsonResponse({ totalPages: 1, products: [product] }));
+    await EventModel.create(
+      eventFixture("ev_9_artista", { artistName: "Artist A" }),
+    );
+    await hideEvents(u._id, ["ev_9_artista"]);
+    const notifier = vi.fn();
+    await syncUserEvents(u._id, { notifier, now: () => now });
+    expect(notifier).not.toHaveBeenCalled();
+    await unhideEvents(u._id, ["ev_9_artista"]);
+    await syncUserEvents(u._id, { notifier, now: () => now });
+    expect(notifier).not.toHaveBeenCalled();
+  });
+
+  it("lists only upcoming hidden events and forgets past ones", async () => {
+    const u = await userWatching("a");
+    await EventModel.create([
+      eventFixture("past", { datetime: "2026-09-01T20:00:00" }),
+      eventFixture("soon", { datetime: "2026-11-01T20:00:00" }),
+    ]);
+    await hideEvents(u._id, ["past", "soon"]);
+    expect((await listHiddenEvents(u._id, now)).map((h) => h.eventId)).toEqual([
+      "soon",
+    ]);
+    expect(await hiddenEventIds(u._id)).toEqual(new Set(["soon"]));
   });
 });
 

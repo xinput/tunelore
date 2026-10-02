@@ -16,8 +16,8 @@ interface EventDetailSheetProps {
   event: EventFeedItem;
   open: boolean;
   onClose: () => void;
-  /** Called after an artist was hidden ("not this artist"), so the list can reload. */
-  onHidden?: () => void;
+  /** Called with the hidden event ids after "not this artist", so the list can drop them. */
+  onHidden?: (eventIds: string[]) => void;
 }
 
 export default function EventDetailSheet({
@@ -43,7 +43,7 @@ export default function EventDetailSheet({
         }),
       );
       onClose();
-      onHidden?.();
+      onHidden?.(artist.eventIds);
     } catch {
       dispatch(
         alertMessage({
@@ -91,7 +91,10 @@ export default function EventDetailSheet({
             <ul className={s.artistList}>
               {event.artists.map((a) => (
                 <li key={a.name} className={s.artistItem}>
-                  <Typography component="span" className={s.artistName}>
+                  <Typography
+                    component="span"
+                    className={s.artistName}
+                    title={a.name}>
                     <ArtistLink id={a.artistId} name={a.name} />
                   </Typography>
                   {onHidden && a.eventIds.length > 0 && (

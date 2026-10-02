@@ -92,12 +92,18 @@ export async function syncUserEvents(
 
   // Drop upcoming Eventim rows that a clean search no longer returns (matching rules changed, show cancelled)
   if (eventim.searched.length > 0) {
-    await EventModel.deleteMany({
+    const kept = new Set(eventim.events.map((e) => e.id));
+    const stored = await EventModel.find({
       provider: "eventim",
       artistId: { $in: eventim.searched },
-      id: { $nin: eventim.events.map((e) => e.id) },
       datetime: { $gte: today(now) },
-    });
+    })
+      .select({ id: 1 })
+      .lean();
+    const stale = stored.map((e) => e.id).filter((id) => !kept.has(id));
+    if (stale.length > 0) {
+      await EventModel.deleteMany({ id: { $in: stale } });
+    }
   }
 
   // A first run that fetched nothing would baseline nothing and alert all later.
@@ -113,14 +119,18 @@ export async function syncUserEvents(
   }
 
   const day = today(now);
-  const hidden = await hiddenEventIds(userId);
   const candidates = events.filter(
     (e) =>
-      !hidden.has(e.id) &&
-      withinRadius(e, lat, lon, radiusKm) &&
-      e.datetime.slice(0, 10) >= day,
+      withinRadius(e, lat, lon, radiusKm) && e.datetime.slice(0, 10) >= day,
   );
-  await deliverNew(userId, "event", candidates, deps.notifier, now);
+  // Hidden events still go into the ledger (so restoring them never re-alerts),
+  // they are only left out of the notification.
+  const hidden = await hiddenEventIds(userId);
+  const notifier: Notifier = async (uid, kind, items) => {
+    const visible = items.filter((e) => !hidden.has(e.id));
+    if (visible.length > 0) await deps.notifier(uid, kind, visible);
+  };
+  await deliverNew(userId, "event", candidates, notifier, now);
   await setEventsSyncedAt(userId, now);
 }
 

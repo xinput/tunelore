@@ -9,11 +9,12 @@ import RadarPage from "../common/RadarPage";
 import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import EventRow from "./EventRow";
+import { removeHidden } from "./removeHidden";
 
 type Sort = "soonest" | "plays";
 
 export default function ConcertsPage() {
-  const { data: events, error, reload } = useTuneloreFeed(tuneloreApi.events);
+  const { data: events, error, mutate } = useTuneloreFeed(tuneloreApi.events);
   const [sort, setSort] = useState<Sort>("soonest");
 
   const visible = useMemo(() => {
@@ -59,7 +60,11 @@ export default function ConcertsPage() {
         />
       )}
       {visible.map((e) => (
-        <EventRow key={e.id} event={e} onHidden={reload} />
+        <EventRow
+          key={e.id}
+          event={e}
+          onHidden={(ids) => mutate((list) => removeHidden(list, ids))}
+        />
       ))}
     </RadarPage>
   );

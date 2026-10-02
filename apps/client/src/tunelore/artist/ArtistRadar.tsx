@@ -3,6 +3,7 @@ import TitleCard from "../../components/TitleCard";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import EventRow from "../concerts/EventRow";
+import { removeHidden } from "../concerts/removeHidden";
 import ReleaseRow from "../releases/ReleaseRow";
 
 import s from "./index.module.css";
@@ -10,7 +11,7 @@ import s from "./index.module.css";
 const MAX_ITEMS = 3;
 
 export default function ArtistRadar({ artistId }: { artistId: string }) {
-  const { data, reload } = useTuneloreFeed(
+  const { data, mutate } = useTuneloreFeed(
     () => tuneloreApi.artistRadar(artistId),
     [artistId],
   );
@@ -43,7 +44,13 @@ export default function ArtistRadar({ artistId }: { artistId: string }) {
             Upcoming concerts
           </Text>
           {events.map((event) => (
-            <EventRow key={event.id} event={event} onHidden={reload} />
+            <EventRow
+              key={event.id}
+              event={event}
+              onHidden={(ids) =>
+                mutate((d) => ({ ...d, events: removeHidden(d.events, ids) }))
+              }
+            />
           ))}
         </div>
       )}

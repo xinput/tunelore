@@ -11,6 +11,8 @@ describe("isAddonProduct", () => {
     ["Trivium Side Stage Package", ["Trivium"]],
     ["Early Entry & Merchandise Package - President", ["President"]],
     ["Catch Your Breath - VIP Upgrade", ["Catch Your Breath"]],
+    ["Fanpaket - Electric Callboy", ["Electric Callboy"]],
+    ["Hotelpaket - Electric Callboy", ["Electric Callboy"]],
   ])("flags %s", (name, names) => {
     expect(isAddonProduct(name, names)).toBe(true);
   });
@@ -23,6 +25,9 @@ describe("isAddonProduct", () => {
     ],
     ["In Flames + Trivium - European Co-Headline-Tour 2027", ["In Flames"]],
     ["Catch Your Breath - Not Broken Enough Tour 2027", ["Catch Your Breath"]],
+    ["Hotel Diablo Tour 2027", ["Machine Gun Kelly"]],
+    ["Acoustic Lounge Tour", ["Some Band"]],
+    ["Hospitality in the Park Festival", []],
   ])("keeps %s", (name, names) => {
     expect(isAddonProduct(name, names)).toBe(false);
   });

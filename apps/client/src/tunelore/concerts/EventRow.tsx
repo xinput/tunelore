@@ -20,7 +20,7 @@ export default function EventRow({
   onHidden,
 }: {
   event: EventFeedItem;
-  onHidden?: () => void;
+  onHidden?: (eventIds: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
   // Phones: icon-only actions so the title keeps its room; calendar lives in the details sheet

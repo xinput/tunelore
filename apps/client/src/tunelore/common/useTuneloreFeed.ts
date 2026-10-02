@@ -4,7 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 export function useTuneloreFeed<T>(
   call: () => Promise<{ data: T }>,
   deps: unknown[] = [],
-): { data: T | null; error: boolean; reload: () => void } {
+): {
+  data: T | null;
+  error: boolean;
+  reload: () => void;
+  /** Update the loaded data in place (optimistic changes), keeping the list on screen. */
+  mutate: (fn: (current: T) => T) => void;
+} {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState(false);
   const [nonce, setNonce] = useState(0);
@@ -28,5 +34,10 @@ export function useTuneloreFeed<T>(
   }, [nonce, ...deps]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
-  return { data, error, reload };
+  const mutate = useCallback(
+    (fn: (current: T) => T) =>
+      setData((current) => (current === null ? current : fn(current))),
+    [],
+  );
+  return { data, error, reload, mutate };
 }

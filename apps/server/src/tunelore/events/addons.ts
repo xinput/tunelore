@@ -2,8 +2,14 @@
  * Eventim sells parking, VIP, meet & greet and similar extras as separate
  * products named after the show. They are never the concert itself.
  */
-const ADDON_RE =
-  /\b(park[\s-]*(ticket|platz|plätze|ing)|parken|vip|meet\s*(&|and|\+|und)\s*greet|packages?|paket|upgrade|early[\s-]*entry|side[\s-]*stage|hotel|merch(andise)?|shuttle|fast[\s-]*lane|hospitality|lounge|trikot)\b/i;
+// Never part of a real concert name. No leading \b so German compounds
+// (Fanpaket, Hotelpaket, Premiumpackage) are caught too.
+const STRONG_RE =
+  /(park[\s-]*(ticket|platz|plätze|ing)|\bparken\b|\bvip\b|meet\s*(&|and|\+|und)\s*greet|early[\s-]*entry|side[\s-]*stage|trikot|fast[\s-]*lane|\bshuttle\b|paket\b|packages?\b|upgrade)/i;
+// Words that also occur in real tour or event names ("Hotel Diablo Tour").
+const AMBIGUOUS_RE = /\b(hotel|lounge|hospitality|merch(andise)?)\b/i;
+const TOURISH_RE =
+  /\b(tour|tournee|live|konzert|concert|festival|open[\s-]?air|show)\b/i;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -23,5 +29,6 @@ export function isAddonProduct(
     if (trimmed)
       rest = rest.replace(new RegExp(escapeRegExp(trimmed), "gi"), " ");
   }
-  return ADDON_RE.test(rest);
+  if (STRONG_RE.test(rest)) return true;
+  return AMBIGUOUS_RE.test(rest) && !TOURISH_RE.test(rest);
 }

@@ -890,6 +890,55 @@ describe("fetchEventimEvents", () => {
     expect(events).toEqual([]);
   });
 
+  it("matches attractions ignoring case, accents and stray whitespace", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("1", "Sigur Ros - World Tour", ["SIGUR ROS "], {
+            date: "2026-11-01",
+          }),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "sr", name: "Sigur Rós" },
+    ]);
+    expect(events).toHaveLength(1);
+  });
+
+  it("accepts a product that starts with the artist name even if the attraction is spelled differently", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("1", "Beartooth - Live 2026", ["Bear Tooth"]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "bt", name: "Beartooth" },
+    ]);
+    expect(events).toHaveLength(1);
+  });
+
+  it("reports an artist as searched only when Eventim returned products", async () => {
+    stubFetch((url) =>
+      jsonResponse({
+        totalPages: 1,
+        products:
+          url.searchParams.get("search_term") === "Voilà"
+            ? [eventimProduct("1", "VOILÀ - presents MOONBLOOM", ["VOILÀ"])]
+            : [],
+      }),
+    );
+    const { searched } = await fetchEventimEvents([
+      { id: "v", name: "Voilà" },
+      { id: "x", name: "Nobody" },
+    ]);
+    expect(searched).toEqual(["v"]);
+  });
+
   it("skips tribute acts and '{artist} by {band}' shows", async () => {
     stubFetch(() =>
       jsonResponse({

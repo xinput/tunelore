@@ -22,7 +22,11 @@ export default function HiddenConcerts() {
   const restore = async (items: HiddenEvent[]) => {
     setBusy(true);
     try {
-      await tuneloreApi.unhideEvents(items.map((h) => h.eventId));
+      const ids = items.map((h) => h.eventId);
+      // The API accepts at most 100 ids per call
+      for (let i = 0; i < ids.length; i += 100) {
+        await tuneloreApi.unhideEvents(ids.slice(i, i + 100));
+      }
       reload();
     } catch {
       dispatch(
