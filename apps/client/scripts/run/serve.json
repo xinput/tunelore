@@ -12,6 +12,15 @@
           "value": "nosniff"
         }
       ]
+    },
+    {
+      "source": "{index.html,sw.js,manifest.json,variables.js}",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
     }
   ]
 }
