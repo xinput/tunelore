@@ -1,7 +1,8 @@
 .root {
-  box-shadow: var(--shadow) !important;
-  background-color: var(--background) !important;
-  border: var(--content-border) !important;
+  box-shadow: none !important;
+  background-color: var(--tl-surface) !important;
+  border: 1px solid var(--tl-border) !important;
+  border-radius: var(--tl-radius-card) !important;
   position: relative;
 }
 
@@ -14,7 +15,7 @@
   flex-direction: row;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 16px;
+  padding: 20px 24px 12px;
 }
 
 .content {

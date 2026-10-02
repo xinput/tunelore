@@ -18,13 +18,13 @@
 }
 
 .info {
-  background-color: rgb(89, 89, 226);
+  background-color: #2563eb;
 }
 
 .success {
-  background-color: rgb(58, 148, 58);
+  background-color: #047857;
 }
 
 .error {
-  background-color: rgb(238, 96, 96);
+  background-color: #b91c1c;
 }

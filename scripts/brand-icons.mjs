@@ -72,4 +72,13 @@ await sharp({
   .png()
   .toFile(join(brand, "icon-maskable-512.png"));
 
+// Fallback cover for tracks/albums/artists without artwork: a neutral
+// surface square with a faint note (replaces upstream's grey note image).
+const cover = (opacity) =>
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#232A33"/><g fill="none" stroke="rgba(229,231,235,${opacity})" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M128 190V100l70-14v86"/><circle cx="110" cy="190" r="18"/><circle cx="180" cy="172" r="18"/></g></svg>`,
+  );
+await sharp(cover(0.35)).png().toFile(join(pub, "no_data.png"));
+await sharp(cover(0.2)).png().toFile(join(pub, "no_data_faded.png"));
+
 console.log("brand icons written");

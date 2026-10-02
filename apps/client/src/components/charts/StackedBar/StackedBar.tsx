@@ -39,7 +39,6 @@ export default function Bar({
           dataKey="x"
           tickFormatter={xFormat}
           tick={customXTick}
-          style={{ fontWeight: "bold" }}
         />
         <YAxis tickFormatter={yFormat} width="auto" />
         {Array.from(allKeys).map((k, index) => (
@@ -47,7 +46,13 @@ export default function Bar({
         ))}
         <Tooltip
           wrapperStyle={{ zIndex: 10 }}
-          contentStyle={{ backgroundColor: "var(--background)" }}
+          contentStyle={{
+            backgroundColor: "var(--tl-surface-hover)",
+            border: "none",
+            borderRadius: 10,
+            fontSize: 13,
+          }}
+          cursor={{ fill: "rgba(229,231,235,0.04)" }}
           labelStyle={{ color: "var(--text-on-light)" }}
           content={customTooltip}
         />

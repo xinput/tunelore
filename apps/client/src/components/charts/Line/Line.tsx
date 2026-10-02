@@ -28,8 +28,8 @@ export default function Line<
           connectNulls
           type="monotone"
           dataKey="y"
-          fill="var(--accent-secondary)"
-          stroke="var(--accent-secondary)"
+          fill="var(--accent)"
+          stroke="var(--accent)"
           strokeWidth={2}
           dot={false}
         />
@@ -38,7 +38,6 @@ export default function Line<
           domain={["dataMin", "dataMax"]}
           dataKey="x"
           tickFormatter={xFormat}
-          style={{ fontWeight: "bold" }}
         />
         <YAxis
           domain={["dataMin", "dataMax"]}
@@ -47,7 +46,13 @@ export default function Line<
         />
         <Tooltip
           wrapperStyle={{ zIndex: 10 }}
-          contentStyle={{ backgroundColor: "var(--background)" }}
+          contentStyle={{
+            backgroundColor: "var(--tl-surface-hover)",
+            border: "none",
+            borderRadius: 10,
+            fontSize: 13,
+          }}
+          cursor={{ stroke: "rgba(229,231,235,0.2)" }}
           labelStyle={{ color: "var(--text-on-light)" }}
           content={customTooltip}
         />

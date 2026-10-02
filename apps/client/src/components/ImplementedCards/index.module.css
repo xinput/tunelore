@@ -1,4 +1,5 @@
 .root {
+  font-variant-numeric: tabular-nums;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
@@ -17,9 +18,9 @@
 }
 
 .more {
-  color: green;
+  color: var(--tl-teal);
 }
 
 .less {
-  color: red;
+  color: var(--tl-danger);
 }

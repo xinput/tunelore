@@ -1,3 +1,5 @@
+import { chartPalette } from "../tunelore/design/chartPalette";
+
 const colors = [
   "#0048BA",
   "#B0BF1A",
@@ -339,5 +341,5 @@ const colors = [
 ];
 
 export function getColor(index: number) {
-  return colors[index];
+  return chartPalette[index] ?? colors[index];
 }

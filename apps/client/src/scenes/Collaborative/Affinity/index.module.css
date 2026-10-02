@@ -59,7 +59,7 @@
 }
 
 .account:hover {
-  background-color: rgb(233, 233, 233);
+  background-color: var(--tl-surface-hover);
 }
 
 .modeselection {

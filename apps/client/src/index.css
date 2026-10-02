@@ -37,7 +37,7 @@ h6 {
   --font: var(--tl-font-body);
   --track-options: 34px;
   --radius: var(--tl-radius-control);
-  --page-padding: 0 16px 16px 16px;
+  --page-padding: 0 24px 40px 24px;
   --header-image-size: 60px;
   --secondary-dark: var(--tl-surface);
   --secondary-dark-hover: var(--tl-surface-hover);
@@ -83,7 +83,7 @@ h6 {
 
 @media screen and (max-width: 960px) {
   :root {
-    --page-padding: 0px 8px 8px 8px;
+    --page-padding: 0px 16px 16px 16px;
     --header-image-size: 40px;
   }
 }
@@ -119,4 +119,25 @@ h6 {
 
 .center {
   text-align: center;
+}
+
+/* Tunelore chart chrome: recessive axes and grid (spec §10). */
+.recharts-cartesian-axis-tick-value {
+  fill: var(--tl-text-faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recharts-cartesian-axis-line,
+.recharts-cartesian-axis-tick-line {
+  stroke: var(--tl-border-strong);
+}
+
+.recharts-cartesian-grid line {
+  stroke: var(--tl-border);
+  stroke-dasharray: 3 3;
+}
+
+.recharts-default-tooltip {
+  border-radius: 10px;
 }
