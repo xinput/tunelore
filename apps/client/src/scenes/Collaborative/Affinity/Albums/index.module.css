@@ -49,3 +49,84 @@
 .enjoyed {
   flex-shrink: 0;
 }
+
+/* Tunelore: names keep their room; on phones "Most enjoyed by" moves under them. */
+.album {
+  gap: 0 12px;
+  min-height: 64px;
+}
+
+.ranking {
+  margin-right: 0;
+  color: var(--tl-text-faint);
+  font-family: var(--tl-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.albumimage {
+  flex-shrink: 0;
+  margin-right: 0;
+  border-radius: 8px;
+}
+
+.albumname {
+  min-width: 0;
+}
+
+.albumname > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artist,
+.artist * {
+  color: var(--tl-text-muted) !important;
+}
+
+.enjoyed {
+  color: var(--tl-text-muted);
+}
+
+@media screen and (max-width: 900px) {
+  .content {
+    width: 100%;
+    padding: 0 16px;
+  }
+
+  .album {
+    display: grid;
+    grid-template-columns: 28px 48px minmax(0, 1fr);
+    grid-template-areas:
+      "rank cover name"
+      "rank cover enjoyed";
+    padding: 8px 0;
+  }
+
+  .ranking {
+    grid-area: rank;
+  }
+
+  .albumimage {
+    grid-area: cover;
+  }
+
+  .albumname {
+    grid-area: name;
+    align-self: end;
+  }
+
+  .enjoyed {
+    grid-area: enjoyed;
+    align-self: start;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .enjoyed * {
+    font-size: 13px !important;
+  }
+}

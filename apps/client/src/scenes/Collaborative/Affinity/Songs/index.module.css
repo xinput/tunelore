@@ -50,3 +50,88 @@
 .addtoplaylist {
   text-align: right;
 }
+
+/* Tunelore: names keep their room; on phones "Most enjoyed by" moves under them. */
+.track {
+  gap: 0 12px;
+  min-height: 64px;
+}
+
+.ranking {
+  margin-right: 0;
+  color: var(--tl-text-faint);
+  font-family: var(--tl-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.trackimage {
+  flex-shrink: 0;
+  margin-right: 0;
+  border-radius: 8px;
+}
+
+.trackname {
+  min-width: 0;
+}
+
+.trackname > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artist,
+.artist * {
+  color: var(--tl-text-muted) !important;
+}
+
+.enjoyed {
+  color: var(--tl-text-muted);
+}
+
+@media screen and (max-width: 900px) {
+  .content {
+    width: 100%;
+    padding: 0 16px;
+  }
+
+  .track {
+    display: grid;
+    grid-template-columns: 28px 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rank cover name opts"
+      "rank cover enjoyed opts";
+    padding: 8px 0;
+  }
+
+  .ranking {
+    grid-area: rank;
+  }
+
+  .trackimage {
+    grid-area: cover;
+  }
+
+  .trackname {
+    grid-area: name;
+    align-self: end;
+  }
+
+  .enjoyed {
+    grid-area: enjoyed;
+    align-self: start;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .enjoyed * {
+    font-size: 13px !important;
+  }
+
+  .track > :last-child {
+    grid-area: opts;
+  }
+}

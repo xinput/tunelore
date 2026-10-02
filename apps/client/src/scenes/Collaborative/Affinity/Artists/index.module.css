@@ -46,3 +46,79 @@
   flex-shrink: 0;
 }
 
+
+/* Tunelore: names keep their room; on phones "Most enjoyed by" moves under them. */
+.artist {
+  gap: 0 12px;
+  min-height: 64px;
+}
+
+.ranking {
+  margin-right: 0;
+  color: var(--tl-text-faint);
+  font-family: var(--tl-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.artistimage {
+  flex-shrink: 0;
+  margin-right: 0;
+  border-radius: var(--tl-radius-pill);
+}
+
+.artistname {
+  min-width: 0;
+}
+
+.artistname > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enjoyed {
+  color: var(--tl-text-muted);
+}
+
+@media screen and (max-width: 900px) {
+  .content {
+    width: 100%;
+    padding: 0 16px;
+  }
+
+  .artist {
+    display: grid;
+    grid-template-columns: 28px 48px minmax(0, 1fr);
+    grid-template-areas:
+      "rank cover name"
+      "rank cover enjoyed";
+    padding: 8px 0;
+  }
+
+  .ranking {
+    grid-area: rank;
+  }
+
+  .artistimage {
+    grid-area: cover;
+  }
+
+  .artistname {
+    grid-area: name;
+    align-self: end;
+  }
+
+  .enjoyed {
+    grid-area: enjoyed;
+    align-self: start;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .enjoyed * {
+    font-size: 13px !important;
+  }
+}
