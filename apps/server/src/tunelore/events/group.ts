@@ -1,4 +1,5 @@
 import type { TlEvent } from "../models";
+import { isAddonProduct } from "./addons";
 
 export type DisplayEvent = TlEvent & {
   isFestival: boolean;
@@ -62,8 +63,13 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
   for (const group of groups.values()) {
     const primary = group[0]!;
     const artists = uniqueArtists(group);
-    const named =
-      group.find((e) => e.eventName && e.eventName !== e.artistName) ?? null;
+    const titled =
+      group.find(
+        (e) =>
+          e.eventName &&
+          e.eventName !== e.artistName &&
+          !isAddonProduct(e.eventName),
+      ) ?? null;
 
     if (looksLikeFestival(group)) {
       const venueName = primary.venueName ?? "";
@@ -74,7 +80,7 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
           "_",
         ),
         isFestival: true,
-        festivalName: named?.eventName || venueName,
+        festivalName: titled?.eventName || venueName,
         artistName: artists.map((a) => a.name).join(" · "),
         artistId: artists.length === 1 ? primary.artistId : null,
         thumbUrl: group.find((e) => e.thumbUrl)?.thumbUrl ?? null,
@@ -95,7 +101,8 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
     }
 
     // One concert with several watched artists (headliner + support acts)
-    const show = named ?? primary;
+    const show =
+      titled ?? group.find((e) => !isAddonProduct(e.eventName)) ?? primary;
     result.push({
       ...show,
       isFestival: false,

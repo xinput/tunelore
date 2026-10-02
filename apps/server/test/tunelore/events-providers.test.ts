@@ -778,6 +778,27 @@ describe("fetchEventimEvents", () => {
     expect(events[0]!.venueCity).toBe("Köln");
   });
 
+  it("prefers the concert over a Parkticket add-on on the same date", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("9", "Parkticket - I Prevail", ["I Prevail"]),
+          eventimProduct("8", "I Prevail - The Violent Nature Tour", [
+            "I Prevail",
+            "Polaris",
+          ]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "ip", name: "I Prevail" },
+    ]);
+    expect(events.map((e) => e.eventName)).toEqual([
+      "I Prevail - The Violent Nature Tour",
+    ]);
+  });
+
   it("skips tribute acts and '{artist} by {band}' shows", async () => {
     stubFetch(() =>
       jsonResponse({

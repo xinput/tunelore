@@ -105,6 +105,26 @@ describe("groupEventsForDisplay", () => {
     expect(r[0]!.artists.map((a) => a.name)).toEqual(["I Prevail", "Polaris"]);
   });
 
+  it("titles a multi-artist show by the concert, not a Parkticket add-on", () => {
+    const [r] = groupEventsForDisplay([
+      ev({
+        id: "ev_9_iprevail",
+        provider: "eventim",
+        artistName: "I Prevail",
+        eventName: "Parkticket - I Prevail",
+      }),
+      ev({
+        id: "ev_8_polaris",
+        provider: "eventim",
+        artistName: "Polaris",
+        artistId: "po",
+        eventName: "I Prevail - The Violent Nature Tour",
+      }),
+    ]);
+    expect(r!.isFestival).toBe(false);
+    expect(r!.eventName).toBe("I Prevail - The Violent Nature Tour");
+  });
+
   it("does not call two separate shows at one venue and day a festival", () => {
     const [r] = groupEventsForDisplay([
       ev({ id: "tm_1", artistName: "A", eventName: "A Live" }),
