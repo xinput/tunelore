@@ -873,6 +873,23 @@ describe("fetchEventimEvents", () => {
     expect(events.map((e) => e.eventName)).toEqual(["President Live"]);
   });
 
+  it("drops add-on products even when no concert product matched that date", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("1", "Meet & Greet VIP Package - Catch Your Breath", [
+            "Catch Your Breath",
+          ]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([
+      { id: "cyb", name: "Catch Your Breath" },
+    ]);
+    expect(events).toEqual([]);
+  });
+
   it("skips tribute acts and '{artist} by {band}' shows", async () => {
     stubFetch(() =>
       jsonResponse({

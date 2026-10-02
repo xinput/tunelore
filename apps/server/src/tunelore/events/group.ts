@@ -26,7 +26,7 @@ function plain(e: TlEvent, group: TlEvent[]): DisplayEvent {
   };
 }
 
-const FESTIVAL_NAME = /festival|open[\s-]?air|\bfest\b/i;
+const FESTIVAL_NAME = /festival|\bopen[\s-]?air\b|\bfest\b/i;
 const FESTIVAL_MIN_PERFORMERS = 6;
 const FESTIVAL_MIN_SHOWS = 3;
 
@@ -68,7 +68,7 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
         (e) =>
           e.eventName &&
           e.eventName !== e.artistName &&
-          !isAddonProduct(e.eventName),
+          !isAddonProduct(e.eventName, [e.artistName, ...(e.performers ?? [])]),
       ) ?? null;
 
     if (looksLikeFestival(group)) {
@@ -102,7 +102,12 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
 
     // One concert with several watched artists (headliner + support acts)
     const show =
-      titled ?? group.find((e) => !isAddonProduct(e.eventName)) ?? primary;
+      titled ??
+      group.find(
+        (e) =>
+          !isAddonProduct(e.eventName, [e.artistName, ...(e.performers ?? [])]),
+      ) ??
+      primary;
     result.push({
       ...show,
       isFestival: false,

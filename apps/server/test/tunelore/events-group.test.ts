@@ -157,6 +157,19 @@ describe("groupEventsForDisplay", () => {
     });
   });
 
+  it('does not treat an open-air tour ("Open Airs 2027") as a festival', () => {
+    const [r] = groupEventsForDisplay([
+      ev({
+        id: "ev_7_raf",
+        provider: "eventim",
+        artistName: "RAF Camora",
+        eventName:
+          "BONEZ MC & RAF CAMORA - 10 JAHRE PALMEN AUS PLASTIK - OPEN AIRS 2027",
+      }),
+    ]);
+    expect(r!.isFestival).toBe(false);
+  });
+
   it("marks a single artist at a festival-named event as a festival", () => {
     const [r] = groupEventsForDisplay([
       ev({

@@ -128,6 +128,13 @@ export async function fetchEventimEvents(
             presentsRe.test(product.name || "")
           )
             continue;
+          if (
+            isAddonProduct(product.name, [
+              artist.name,
+              ...(product.attractions || []).map((a: any) => a.name || ""),
+            ])
+          )
+            continue;
           const normalized = normalizeEventimEvent(product, artist);
           if (normalized) artistEvents.push(normalized);
         }
@@ -136,7 +143,11 @@ export async function fetchEventimEvents(
       }
       // Dedup multiple Eventim products for the same show (e.g. "Parkticket - X" vs "X")
       const rank = (e: TlEvent) =>
-        e.eventName === artist.name ? 2 : isAddonProduct(e.eventName) ? 0 : 1;
+        e.eventName === artist.name
+          ? 2
+          : isAddonProduct(e.eventName, [artist.name, ...e.performers])
+            ? 0
+            : 1;
       const byDate = new Map<string, TlEvent>();
       for (const ev of artistEvents) {
         const dateKey = ev.datetime.slice(0, 10);
