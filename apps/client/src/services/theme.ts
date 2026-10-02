@@ -24,6 +24,13 @@ const theme = createTheme({
   },
   shape: { borderRadius: tokens.radiusControl },
   components: {
+    MuiButtonBase: {
+      styleOverrides: {
+        root: {
+          "&.Mui-focusVisible": { outline: `2px solid ${tokens.teal}`, outlineOffset: 2 },
+        },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {
