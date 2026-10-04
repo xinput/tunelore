@@ -80,9 +80,6 @@ export default function EventDetailSheet({
             {formatEventDateTime(event.datetime)}
           </Typography>
           {venue && <Typography color="text.secondary">{venue}</Typography>}
-          <Typography color="text.secondary">
-            {`${Math.round(event.distanceKm)} km`}
-          </Typography>
         </div>
         {event.artists.length > 0 && (
           <div>
