@@ -11,36 +11,78 @@ Two gaps led to Tunelore:
 
 [your_spotify](https://github.com/Yooooomi/your_spotify) solves the first gap. Spotinews, a small personal app, solves the second. Tunelore merges both behind one login. Each side also makes the other better: listening history shows which artists matter to you, and that drives which releases and concerts you hear about.
 
+## Screenshots
+
+The screenshots use made-up artists, releases and venues.
+
+| Home | Releases |
+| --- | --- |
+| ![Home dashboard with listening statistics](docs/screenshots/home.png) | ![Feed of new releases with Followed and play-count badges](docs/screenshots/releases.png) |
+
+| Concerts | Radar settings |
+| --- | --- |
+| ![List of upcoming concerts near you](docs/screenshots/concerts.png) | ![Radar settings for notifications, alert scope and concerts](docs/screenshots/radar-settings.png) |
+
+On phones, Tunelore uses a bottom tab bar and can be installed to the home screen.
+
+<p>
+  <img src="docs/screenshots/mobile-home.png" alt="Home on a phone" width="250">
+  <img src="docs/screenshots/mobile-releases.png" alt="Releases on a phone" width="250">
+  <img src="docs/screenshots/mobile-event.png" alt="Concert details on a phone" width="250">
+</p>
+
+<p><img src="docs/screenshots/login.png" alt="Login page" width="600"></p>
+
 ## Features
 
 ### Listening statistics (from your_spotify)
 
 - Records every play by polling Spotify's recently played endpoint.
 - Imports past history from a Spotify privacy data export, including the full extended history.
-- Dashboard with listening time, top songs, artists and albums, and listening by hour and day.
-- Detail pages for each artist, album and track.
-- Longest listening sessions.
-- Multi-user, with an "affinity" view that compares the taste of several users.
+- Home dashboard with songs, time and artists listened, time listened over the period, listening by hour of day, best artist, best song, upcoming concerts and your recent history.
+- Tops pages for songs, artists and albums, plus detail pages for each artist, album and track.
+- Longest listening sessions and an "All stats" page.
+- Multi-user, with an "Affinity" view that compares the taste of several users.
 - Read-only sharing of your stats through a public link.
 - Settings for timezone, date format, dark mode, play count versus duration, and an artist blacklist.
 
-### New releases (from Spotinews)
+### Radar: new releases (from Spotinews)
 
-- Watches your followed artists and detects new albums, singles and EPs.
-- Shows a feed of new releases with a direct Spotify link.
-- Notifies you once per release through Web Push and/or [ntfy](https://ntfy.sh).
+- Watches your followed artists and the artists you play often (see alert scope below), and detects new albums, singles and EPs.
+- Releases page with filters (album, single, EP; followed, played) and sorting by newest or most played. Each release shows why it is listed: a "Followed" badge and/or your play count.
+- Play a release on your active Spotify device from its cover, or open it in Spotify.
+- The Releases tab shows a badge with the number of new releases.
 
-### Concerts (from Spotinews)
+### Radar: concerts (from Spotinews)
 
-- Finds upcoming shows for your artists near a location and radius you choose.
-- Uses Eventim as the primary source, with Ticketmaster and JamBase as optional fallbacks.
+- Finds upcoming shows for your artists within a radius around a location you choose.
+- Uses Eventim as the primary source. Ticketmaster and JamBase are optional fallbacks, used only when Eventim fails.
 - Removes duplicate events and groups shows that share a venue and date, for example festivals.
-- Notifies you about new shows. Calendar export (`.ics`) for each event.
+- Concerts page sorted by soonest or most played, with ticket links, calendar export (`.ics`) and a details sheet.
+- "Not this artist" in the details sheet hides a wrong match. Hidden concerts can be restored in Settings → Radar.
+- The artist page shows that artist's latest releases and upcoming concerts.
+
+### Notifications
+
+- Web Push to every device where you enable it, and/or [ntfy](https://ntfy.sh) with your own server URL and topic.
+- One notification per new release (title only, for example "New single: Artist – Title") and per new concert (artist, city, date and venue). A tap opens the release in Spotify or the concert's ticket page.
+- When more than 5 items arrive at once, Tunelore sends one summary notification instead.
+- The first sync is silent: it records what already exists without sending alerts.
+- Separate switches for release and concert notifications, and a "Send test notification" button.
+
+### Radar settings
+
+Settings → Radar holds all Tunelore options for your account:
+
+- **Notifications:** release and concert switches, ntfy URL and topic, push on this device, test notification.
+- **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button.
+- **Concerts:** latitude and longitude (or "Use my location"), radius in km, concert check interval (default 24 hours) and the fallback providers switch.
+- **Hidden concerts:** concerts hidden with "Not this artist", with restore.
 
 ### Combined (new in Tunelore)
 
-- **Listening-aware alerts:** release and concert alerts can include artists you listen to a lot, not only artists you follow.
-- **Priority by play count:** artists you play most rank first in the feeds and concert list.
+- **Listening-aware alerts:** release and concert alerts include artists you listen to a lot, not only artists you follow.
+- **Priority by play count:** sort releases and concerts by how much you play the artist.
 - **One account:** one Spotify login and one set of user settings for everything.
 
 ## Architecture
@@ -78,12 +120,20 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | Variable | Required | Notes |
 | --- | --- | --- |
 | `API_ENDPOINT`, `CLIENT_ENDPOINT` | yes | Public URLs of the server and the client. |
-| `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your existing Spotify app works. Add the new callback URL (`<API_ENDPOINT>/oauth/spotify/callback`) in the Spotify dashboard. |
-| `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file and the server image). |
+| `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your Spotify app's client ID and secret. Register `<API_ENDPOINT>/oauth/spotify/callback` as a redirect URI in the Spotify dashboard. |
+| `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file). |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
+| `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |
+| `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
+| `COOKIE_VALIDITY_MS` | no | Login token lifetime. Default `1h`. |
+| `MAX_IMPORT_CACHE_SIZE` | no | Cache size for history imports. Default `100000`. |
+| `MONGO_NO_ADMIN_RIGHTS` | no | Set to `true` when the MongoDB user has no admin rights. |
+| `PROMETHEUS_USERNAME`, `PROMETHEUS_PASSWORD` | no | Enable the Prometheus metrics endpoint with basic auth. |
+| `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Default `info`. |
+| `PORT` | no | Server port. Default `8080`. |
 
-Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. All upstream your_spotify variables keep working.
+Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. Release and concert check intervals are set per user in Settings → Radar; the old `RELEASE_CRON` variable is ignored.
 
 ### Cut-over from Spotinews
 
