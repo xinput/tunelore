@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
-  Drawer,
+  SwipeableDrawer,
   Typography,
 } from "@mui/material";
 import { useState } from "react";
@@ -72,7 +72,14 @@ export default function EventDetailSheet({
   };
 
   return (
-    <Drawer anchor="bottom" open={open} onClose={onClose}>
+    <SwipeableDrawer
+      anchor="bottom"
+      open={open}
+      onClose={onClose}
+      // Swipe down closes the sheet
+      onOpen={() => {}}
+      disableSwipeToOpen
+      disableDiscovery>
       <div className={s.sheet}>
         <div className={s.handle} aria-hidden />
         {event.thumbUrl && (
@@ -163,6 +170,6 @@ export default function EventDetailSheet({
           </Button>
         </DialogActions>
       </Dialog>
-    </Drawer>
+    </SwipeableDrawer>
   );
 }

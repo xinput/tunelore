@@ -10,6 +10,7 @@ import { getVersion } from "../../services/redux/modules/settings/thunk";
 import { useAppDispatch } from "../../services/redux/tools";
 import BottomNav from "../../tunelore/design/BottomNav";
 import MobileTopBar from "../../tunelore/design/MobileTopBar";
+import PullToRefresh from "../../tunelore/design/PullToRefresh";
 import MoreSheet from "../../tunelore/design/MoreSheet";
 import { splitNav } from "../../tunelore/design/nav";
 import { useReleaseBadge } from "../../tunelore/design/useReleaseBadge";
@@ -61,6 +62,7 @@ export default function Layout({ children }: LayoutProps) {
             [s.contentmobile]: mobileNav,
           })}>
           {mobileNav && <MobileTopBar />}
+          <PullToRefresh />
           {publicToken && (
             <div className={s.publictoken}>
               <Text size="normal">You are viewing as guest</Text>

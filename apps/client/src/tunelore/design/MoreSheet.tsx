@@ -1,4 +1,4 @@
-import { Drawer } from "@mui/material";
+import { SwipeableDrawer } from "@mui/material";
 import { Fragment } from "react";
 import { CopyToClipboard } from "react-copy-to-clipboard";
 import { Link } from "react-router-dom";
@@ -26,10 +26,13 @@ export default function MoreSheet({
   const firstAccount = items.findIndex((i) => i.section === "account");
 
   return (
-    <Drawer
+    <SwipeableDrawer
       anchor="bottom"
       open={open}
       onClose={onClose}
+      onOpen={() => {}}
+      disableSwipeToOpen
+      disableDiscovery
       slotProps={{ paper: { className: s.paper } }}>
       <div className={s.handle} aria-hidden />
       <div className={s.profile}>
@@ -65,6 +68,6 @@ export default function MoreSheet({
           </Fragment>
         ))}
       </nav>
-    </Drawer>
+    </SwipeableDrawer>
   );
 }

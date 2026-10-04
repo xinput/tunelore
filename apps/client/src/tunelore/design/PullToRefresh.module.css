@@ -1,0 +1,32 @@
+.indicator {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) - 32px);
+  left: 50%;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tl-surface);
+  border: 1px solid var(--tl-border-strong);
+  color: var(--tl-text-muted);
+  pointer-events: none;
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

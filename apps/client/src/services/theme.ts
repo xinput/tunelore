@@ -50,6 +50,10 @@ const theme = createTheme({
               props: { variant: "outlined" },
               style: { borderColor: tokens.borderStrong, color: tokens.text },
             },
+            {
+              props: { variant: "outlined", color: "error" },
+              style: { borderColor: tokens.danger, color: tokens.danger },
+            },
             { props: { variant: "text", color: "primary" }, style: { color: tokens.teal } },
           ],
         },
