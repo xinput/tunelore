@@ -1,4 +1,13 @@
-import { Button, Drawer, Typography } from "@mui/material";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Drawer,
+  Typography,
+} from "@mui/material";
 import { useState } from "react";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
@@ -28,11 +37,15 @@ export default function EventDetailSheet({
 }: EventDetailSheetProps) {
   const dispatch = useAppDispatch();
   const [hiding, setHiding] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<
+    EventFeedItem["artists"][number] | null
+  >(null);
   const title = getEventTitle(event);
   const link = event.ticketUrl || event.eventUrl;
   const venue = [event.venueName, event.venueCity].filter(Boolean).join(", ");
 
   const notThisArtist = async (artist: EventFeedItem["artists"][number]) => {
+    setConfirming(null);
     setHiding(artist.name);
     try {
       await tuneloreApi.hideEvents(artist.eventIds);
@@ -98,10 +111,11 @@ export default function EventDetailSheet({
                   {onHidden && a.eventIds.length > 0 && (
                     <Button
                       size="small"
-                      color="inherit"
+                      variant="outlined"
+                      color="error"
                       disabled={hiding !== null}
                       aria-label={`${a.name} is not this artist, hide this concert for ${a.name}`}
-                      onClick={() => void notThisArtist(a)}>
+                      onClick={() => setConfirming(a)}>
                       Not this artist
                     </Button>
                   )}
@@ -123,6 +137,32 @@ export default function EventDetailSheet({
           Add to calendar
         </Button>
       </div>
+      <Dialog
+        open={confirming !== null}
+        onClose={() => setConfirming(null)}
+        aria-labelledby="not-this-artist-title">
+        <DialogTitle id="not-this-artist-title">
+          Hide this concert for {confirming?.name}?
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            Use this when the concert belongs to a different artist with the
+            same name. Tunelore hides it from your concerts and sends no
+            notification for it. You can restore it in Settings → Radar.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setConfirming(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={() => confirming && void notThisArtist(confirming)}>
+            Hide concert
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Drawer>
   );
 }

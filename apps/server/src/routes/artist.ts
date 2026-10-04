@@ -19,6 +19,7 @@ import {
 } from "../database";
 import { isLoggedOrGuest, logged, validate } from "../tools/middleware";
 import { LoggedRequest } from "../tools/types";
+import { unwatchArtist } from "../tunelore/watchlist";
 
 export const router = Router();
 
@@ -108,6 +109,7 @@ router.post("/blacklist/:id", logged, async (req, res) => {
 
   await blacklistArtist(user._id.toString(), id);
   await blacklistByArtist(user._id.toString(), id);
+  await unwatchArtist(user._id, id);
   res.status(204).end();
 });
 

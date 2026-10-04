@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { InfosModel } from "../../src/database/Models";
+import { InfosModel, UserModel } from "../../src/database/Models";
 import { HttpError } from "../../src/tools/apis/queueHttpClient";
+import { WatchlistModel } from "../../src/tunelore/models";
 import { getPlayCounts } from "../../src/tunelore/playCounts";
 import { updateSettings } from "../../src/tunelore/settings";
 import {
   rebuildWatchlist,
+  unwatchArtist,
   watchedIds,
   type FollowSource,
 } from "../../src/tunelore/watchlist";
@@ -110,5 +112,34 @@ describe("watchlist", () => {
     );
     expect(w.playedIds).toEqual(["high", "low"]);
     expect(watchedIds(w)).toEqual(["low", "f", "high"]);
+  });
+
+  it("leaves blacklisted artists out of followed and played", async () => {
+    const u = await makeUser();
+    await UserModel.updateOne(
+      { _id: u._id },
+      { $set: { "settings.blacklistedArtists": ["f1", "p1"] } },
+    );
+    await addPlays(u._id, "p1", 30, daysAgo(1));
+    await addPlays(u._id, "p2", 30, daysAgo(1));
+    const w = await rebuildWatchlist(
+      u._id,
+      follows({ id: "f1", name: "F One" }, { id: "f2", name: "F Two" }),
+      NOW,
+    );
+    expect(w.followedIds).toEqual(["f2"]);
+    expect(w.playedIds).toEqual(["p2"]);
+    expect(watchedIds(w)).toEqual(["f2", "p2"]);
+  });
+
+  it("unwatchArtist drops an artist from the stored watchlist at once", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "a", 30, daysAgo(1));
+    await addPlays(u._id, "b", 30, daysAgo(1));
+    await rebuildWatchlist(u._id, follows({ id: "a", name: "A" }), NOW);
+    await unwatchArtist(u._id, "a");
+    const stored = await WatchlistModel.findOne({ userId: u._id }).lean();
+    expect(stored?.followedIds).toEqual([]);
+    expect(stored?.playedIds).toEqual(["b"]);
   });
 });

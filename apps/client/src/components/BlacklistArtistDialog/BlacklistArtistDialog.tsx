@@ -45,7 +45,7 @@ export default function BlacklistArtistDialog({
         onClose={onClose}>
         <DialogContent>
           <SimpleDialogContent
-            message="Doing this will hide this artist from every computed statistics and song history."
+            message="Doing this will hide this artist from every computed statistics and song history, and stop release and concert tracking for this artist."
             actions={
               <Button variant="contained" color="error" onClick={doBlacklist}>
                 I understand, blacklist {artistName}
@@ -60,7 +60,7 @@ export default function BlacklistArtistDialog({
         onClose={onClose}>
         <DialogContent>
           <SimpleDialogContent
-            message="Unblacklisting will result in having the artist back in the computed statistics and song history."
+            message="Unblacklisting will result in having the artist back in the computed statistics and song history. Release and concert tracking resumes after the next release sync."
             actions={
               <Button variant="contained" color="error" onClick={doUnblacklist}>
                 I understand, unblacklist {artistName}

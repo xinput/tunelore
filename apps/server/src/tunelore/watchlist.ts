@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 
-import { ArtistModel } from "../database/Models";
+import { ArtistModel, UserModel } from "../database/Models";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import type { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
@@ -16,6 +16,11 @@ export async function rebuildWatchlist(
   now = new Date(),
 ): Promise<Watchlist> {
   const { scope } = await getSettings(userId);
+  // Blacklisted artists get no release or event tracking.
+  const user = await UserModel.findById(userId)
+    .select({ "settings.blacklistedArtists": 1 })
+    .lean();
+  const blacklisted = new Set(user?.settings?.blacklistedArtists ?? []);
 
   let followed: { id: string; name: string }[] = [];
   let followScopeMissing = false;
@@ -31,10 +36,13 @@ export async function rebuildWatchlist(
       throw e;
     }
   }
+  followed = followed.filter((a) => !blacklisted.has(a.id));
 
   const counts = await getPlayCounts(userId, scope.windowDays, now);
   const playedIds = [...counts.entries()]
-    .filter(([, count]) => count >= scope.playThreshold)
+    .filter(
+      ([id, count]) => count >= scope.playThreshold && !blacklisted.has(id),
+    )
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => id);
 
@@ -63,6 +71,17 @@ export async function rebuildWatchlist(
     },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
   ).lean() as Promise<Watchlist>;
+}
+
+/** Stop tracking an artist now, without waiting for the next rebuild. */
+export async function unwatchArtist(
+  userId: Types.ObjectId,
+  artistId: string,
+): Promise<void> {
+  await WatchlistModel.updateOne(
+    { userId },
+    { $pull: { followedIds: artistId, playedIds: artistId } },
+  );
 }
 
 export function watchedIds(w: Watchlist): string[] {
