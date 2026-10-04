@@ -6,7 +6,7 @@ import {
   isStandalone,
   PULL_THRESHOLD,
   pullOffset,
-} from "./pullToRefresh";
+} from "./pullGesture";
 
 import s from "./PullToRefresh.module.css";
 

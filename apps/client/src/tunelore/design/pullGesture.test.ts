@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PULL_THRESHOLD, pullOffset } from "./pullToRefresh";
+import { PULL_THRESHOLD, pullOffset } from "./pullGesture";
 
 describe("pullOffset", () => {
   it("ignores upward moves", () => {
