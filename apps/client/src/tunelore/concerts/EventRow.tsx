@@ -11,6 +11,7 @@ import RadarRow from "../common/RadarRow";
 import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
 import { downloadIcs } from "../ics";
+import { useExternalLink } from "../links";
 import type { EventFeedItem } from "../types";
 import EventArtists from "./EventArtists";
 import EventDetailSheet from "./EventDetailSheet";
@@ -23,6 +24,7 @@ export default function EventRow({
   onHidden?: (eventIds: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const external = useExternalLink();
   // Phones: icon-only actions so the title keeps its room; calendar lives in the details sheet
   const compact = useMediaQuery("(max-width: 600px)");
   const title = getEventTitle(event);
@@ -59,9 +61,7 @@ export default function EventRow({
                 <Tooltip title={event.ticketUrl ? "Tickets" : "Info"}>
                   <IconButton
                     component="a"
-                    href={link}
-                    target="_blank"
-                    rel="noreferrer"
+                    {...external(link)}
                     aria-label={`${event.ticketUrl ? "Tickets" : "Info"} for ${title}`}>
                     <ConfirmationNumberOutlined />
                   </IconButton>
@@ -71,9 +71,7 @@ export default function EventRow({
                   size="small"
                   variant="outlined"
                   component="a"
-                  href={link}
-                  target="_blank"
-                  rel="noreferrer">
+                  {...external(link)}>
                   {event.ticketUrl ? "Tickets" : "Info"}
                 </Button>
               ))}

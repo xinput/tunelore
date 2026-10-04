@@ -17,6 +17,7 @@ import ArtistLink from "../common/ArtistLink";
 import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
 import { downloadIcs } from "../ics";
+import { useExternalLink } from "../links";
 import type { EventFeedItem } from "../types";
 
 import s from "./index.module.css";
@@ -36,6 +37,7 @@ export default function EventDetailSheet({
   onHidden,
 }: EventDetailSheetProps) {
   const dispatch = useAppDispatch();
+  const external = useExternalLink();
   const [hiding, setHiding] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<
     EventFeedItem["artists"][number] | null
@@ -127,9 +129,7 @@ export default function EventDetailSheet({
         {link && (
           <Button
             variant={event.ticketUrl ? "contained" : "outlined"}
-            href={link}
-            target="_blank"
-            rel="noreferrer">
+            {...external(link)}>
             {event.ticketUrl ? "Get tickets" : "Event info"}
           </Button>
         )}
