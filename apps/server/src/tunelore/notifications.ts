@@ -68,7 +68,7 @@ export async function initVapid(): Promise<string> {
 export function releasePayload(r: Release): PushPayload {
   return {
     title: `New ${RELEASE_LABEL[r.type]}: ${r.artistName} – ${r.title}`,
-    body: r.releaseDate,
+    body: "",
     ...(r.coverUrl ? { image: r.coverUrl } : {}),
     uri: r.spotifyUri,
     url: r.spotifyUrl,
@@ -155,10 +155,14 @@ export async function sendNtfy(
   }
   const click = payload.uri ?? payload.url;
   const headers: Record<string, string> = {
-    Title: `=?UTF-8?B?${Buffer.from(payload.title, "utf8").toString("base64")}?=`,
     Tags: kind === "event" ? "microphone" : "musical_note",
     "Content-Type": "text/plain",
   };
+  // ntfy replaces an empty message with "triggered", so a title-only
+  // payload is sent as the message itself.
+  if (payload.body) {
+    headers.Title = `=?UTF-8?B?${Buffer.from(payload.title, "utf8").toString("base64")}?=`;
+  }
   if (click) {
     headers.Click = headerUrl(click);
   }
@@ -168,7 +172,7 @@ export async function sendNtfy(
   const res = await fetch(`${url.replace(/\/+$/, "")}/${topic}`, {
     method: "POST",
     headers,
-    body: payload.body,
+    body: payload.body || payload.title,
     // A hung ntfy server must not hold the sync lock forever.
     signal: AbortSignal.timeout(10_000),
   });

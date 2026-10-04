@@ -89,7 +89,7 @@ describe("payloads", () => {
     });
     expect(p).toEqual({
       title: "New single: Björk – Atopos",
-      body: "2026-09-15",
+      body: "",
       image: "https://img/r1.jpg",
       uri: "spotify:album:r1",
       url: "https://open.spotify.com/album/r1",
@@ -358,8 +358,9 @@ describe("sendNtfy", () => {
     const [url, init] = f.mock.calls[0]!;
     expect(String(url)).toBe("https://ntfy.sh/mytopic");
     expect(init!.method).toBe("POST");
-    expect(init!.body).toBe("2026-09-15");
+    expect(init!.body).toBe("New album: A – Release r1");
     const h = new Headers(init!.headers);
+    expect(h.has("Title")).toBe(false);
     expect(h.get("Tags")).toBe("musical_note");
     expect(h.get("Click")).toBe("spotify:album:r1");
     expect(h.has("Attach")).toBe(false);
@@ -393,17 +394,19 @@ describe("sendNtfy", () => {
     const f = stubFetch(() => new Response(""));
     await sendNtfy(
       ntfySettings("https://ntfy.sh", "t"),
-      releasePayload({
-        ...releaseFixture("r", { coverUrl: "https://img/r.jpg" }),
-        artistName: "Sigur Rós 🎵",
-        title: "Ára",
-      }),
+      {
+        title: "Sigur Rós 🎵 @ Reykjavík",
+        body: "Fri 3 Oct · Harpa",
+        image: "https://img/r.jpg",
+        tag: "e",
+      },
+      "event",
     );
     const headers = new Headers(f.mock.calls[0]![1]!.headers);
     expect(headers.get("Title")).toMatch(/^=\?UTF-8\?B\?.+\?=$/);
     expect(
       Buffer.from(headers.get("Title")!.slice(10, -2), "base64").toString(),
-    ).toBe("New album: Sigur Rós 🎵 – Ára");
+    ).toBe("Sigur Rós 🎵 @ Reykjavík");
     expect(headers.get("Attach")).toBe("https://img/r.jpg");
   });
 });
