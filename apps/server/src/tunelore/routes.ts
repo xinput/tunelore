@@ -16,6 +16,11 @@ import {
 import { initVapid, sendTest } from "./notifications";
 import { triggerSync } from "./scheduler";
 import { getSettings, settingsPatchSchema, updateSettings } from "./settings";
+import {
+  listUntrackedArtists,
+  retrackArtist,
+  untrackArtist,
+} from "./untracked";
 
 export const router = Router();
 
@@ -27,6 +32,8 @@ const unsubscribeSchema = z.object({ endpoint: z.string() });
 const eventIdsSchema = z.object({
   eventIds: z.array(z.string().min(1).max(200)).min(1).max(100),
 });
+const artistIdSchema = z.object({ id: z.string().min(1).max(64) });
+const untrackSchema = z.object({ name: z.string().min(1).max(500) });
 const playSchema = z.object({
   uri: z.string().regex(/^spotify:album:[A-Za-z0-9]{22}$/),
 });
@@ -141,6 +148,26 @@ router.post("/events/unhide", logged, async (req, res) => {
 router.get("/events/hidden", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.status(200).send(await listHiddenEvents(user._id));
+});
+
+router.get("/artists/untracked", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res.status(200).send(await listUntrackedArtists(user._id));
+});
+
+router.post("/artists/:id/untrack", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { id } = validate(req.params, artistIdSchema);
+  const { name } = validate(req.body, untrackSchema);
+  await untrackArtist(user._id, id, name);
+  res.status(204).end();
+});
+
+router.delete("/artists/:id/untrack", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { id } = validate(req.params, artistIdSchema);
+  await retrackArtist(user._id, id);
+  res.status(204).end();
 });
 
 router.post("/sync", logged, (req, res) => {

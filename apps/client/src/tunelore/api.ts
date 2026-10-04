@@ -8,6 +8,7 @@ import type {
   ReleaseFeedItem,
   SettingsPatch,
   SettingsResponse,
+  UntrackedArtist,
 } from "./types";
 
 const axios = Axios.create({
@@ -62,4 +63,10 @@ export const tuneloreApi = {
     axios.post("/tunelore/events/unhide", { eventIds }),
   hiddenEvents: (): Promise<{ data: HiddenEvent[] }> =>
     axios.get("/tunelore/events/hidden"),
+  untrackedArtists: (): Promise<{ data: UntrackedArtist[] }> =>
+    axios.get("/tunelore/artists/untracked"),
+  untrackArtist: (id: string, name: string): Promise<{ data: void }> =>
+    axios.post(`/tunelore/artists/${encodeURIComponent(id)}/untrack`, { name }),
+  retrackArtist: (id: string): Promise<{ data: void }> =>
+    axios.delete(`/tunelore/artists/${encodeURIComponent(id)}/untrack`),
 };

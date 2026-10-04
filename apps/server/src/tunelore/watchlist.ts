@@ -4,7 +4,7 @@ import { ArtistModel, UserModel } from "../database/Models";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import type { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
-import { WatchlistModel, type Watchlist } from "./models";
+import { UntrackedArtistModel, WatchlistModel, type Watchlist } from "./models";
 import { getPlayCounts } from "./playCounts";
 import { getSettings } from "./settings";
 
@@ -16,11 +16,17 @@ export async function rebuildWatchlist(
   now = new Date(),
 ): Promise<Watchlist> {
   const { scope } = await getSettings(userId);
-  // Blacklisted artists get no release or event tracking.
+  // Blacklisted and untracked artists get no release or event tracking.
   const user = await UserModel.findById(userId)
     .select({ "settings.blacklistedArtists": 1 })
     .lean();
-  const blacklisted = new Set(user?.settings?.blacklistedArtists ?? []);
+  const untracked = await UntrackedArtistModel.find({ userId })
+    .select({ artistId: 1 })
+    .lean();
+  const excluded = new Set(untracked.map((u) => u.artistId));
+  for (const id of user?.settings?.blacklistedArtists ?? []) {
+    excluded.add(id);
+  }
 
   let followed: { id: string; name: string }[] = [];
   let followScopeMissing = false;
@@ -36,13 +42,11 @@ export async function rebuildWatchlist(
       throw e;
     }
   }
-  followed = followed.filter((a) => !blacklisted.has(a.id));
+  followed = followed.filter((a) => !excluded.has(a.id));
 
   const counts = await getPlayCounts(userId, scope.windowDays, now);
   const playedIds = [...counts.entries()]
-    .filter(
-      ([id, count]) => count >= scope.playThreshold && !blacklisted.has(id),
-    )
+    .filter(([id, count]) => count >= scope.playThreshold && !excluded.has(id))
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => id);
 

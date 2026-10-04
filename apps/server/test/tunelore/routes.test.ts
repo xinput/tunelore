@@ -89,6 +89,9 @@ const routes: [string, string][] = [
   ["post", "/tunelore/events/hide"],
   ["post", "/tunelore/events/unhide"],
   ["get", "/tunelore/events/hidden"],
+  ["get", "/tunelore/artists/untracked"],
+  ["post", "/tunelore/artists/a1/untrack"],
+  ["delete", "/tunelore/artists/a1/untrack"],
 ];
 
 describe("auth", () => {
@@ -366,5 +369,39 @@ describe("hidden events routes", () => {
         .send({ eventIds });
       expect(res.status).toBe(400);
     }
+  });
+});
+
+describe("untracked artists routes", () => {
+  it("untracks, lists and tracks an artist again for the caller", async () => {
+    const { cookie } = await login();
+    const untrack = await request(app)
+      .post("/tunelore/artists/a1/untrack")
+      .set("Cookie", cookie)
+      .send({ name: "Artist One" });
+    expect(untrack.status).toBe(204);
+    const list = await request(app)
+      .get("/tunelore/artists/untracked")
+      .set("Cookie", cookie);
+    expect(list.body).toEqual([
+      expect.objectContaining({ artistId: "a1", artistName: "Artist One" }),
+    ]);
+    const retrack = await request(app)
+      .delete("/tunelore/artists/a1/untrack")
+      .set("Cookie", cookie);
+    expect(retrack.status).toBe(204);
+    const after = await request(app)
+      .get("/tunelore/artists/untracked")
+      .set("Cookie", cookie);
+    expect(after.body).toEqual([]);
+  });
+
+  it("requires an artist name to untrack", async () => {
+    const { cookie } = await login();
+    const res = await request(app)
+      .post("/tunelore/artists/a1/untrack")
+      .set("Cookie", cookie)
+      .send({});
+    expect(res.status).toBe(400);
   });
 });

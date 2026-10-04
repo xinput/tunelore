@@ -97,6 +97,14 @@ export interface HiddenEvent {
   at: Date;
 }
 
+/** An artist the user excluded from release and concert tracking; stats stay. */
+export interface UntrackedArtist {
+  userId: Types.ObjectId;
+  artistId: string;
+  artistName: string;
+  at: Date;
+}
+
 const releaseSchema = new Schema<Release>({
   id: { type: String, required: true, unique: true },
   artistId: { type: String, required: true, index: true },
@@ -230,6 +238,14 @@ const hiddenEventSchema = new Schema<HiddenEvent>({
 });
 hiddenEventSchema.index({ userId: 1, eventId: 1 }, { unique: true });
 
+const untrackedArtistSchema = new Schema<UntrackedArtist>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  artistId: { type: String, required: true },
+  artistName: { type: String, required: true },
+  at: { type: Date, default: () => new Date() },
+});
+untrackedArtistSchema.index({ userId: 1, artistId: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -252,6 +268,12 @@ export const HiddenEventModel = model(
   "tl_hidden_events",
 );
 
+export const UntrackedArtistModel = model(
+  "TlUntrackedArtist",
+  untrackedArtistSchema,
+  "tl_untracked_artists",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -261,6 +283,7 @@ export const tuneloreModels = [
   AlertModel,
   PushSubscriptionModel,
   HiddenEventModel,
+  UntrackedArtistModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */

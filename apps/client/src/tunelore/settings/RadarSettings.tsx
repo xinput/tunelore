@@ -27,6 +27,7 @@ import {
 } from "../push";
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
 import HiddenConcerts from "./HiddenConcerts";
+import UntrackedArtists from "./UntrackedArtists";
 
 import s from "./index.module.css";
 
@@ -520,6 +521,7 @@ export default function RadarSettings() {
         />
       </TitleCard>
       <HiddenConcerts />
+      <UntrackedArtists />
     </Masonry>
   );
 }

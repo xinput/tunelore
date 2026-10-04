@@ -5,6 +5,7 @@ import { HttpError } from "../../src/tools/apis/queueHttpClient";
 import { WatchlistModel } from "../../src/tunelore/models";
 import { getPlayCounts } from "../../src/tunelore/playCounts";
 import { updateSettings } from "../../src/tunelore/settings";
+import { untrackArtist, retrackArtist } from "../../src/tunelore/untracked";
 import {
   rebuildWatchlist,
   unwatchArtist,
@@ -141,5 +142,28 @@ describe("watchlist", () => {
     const stored = await WatchlistModel.findOne({ userId: u._id }).lean();
     expect(stored?.followedIds).toEqual([]);
     expect(stored?.playedIds).toEqual(["b"]);
+  });
+
+  it("leaves untracked artists out until they are tracked again", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "p1", 30, daysAgo(1));
+    await rebuildWatchlist(u._id, follows({ id: "f1", name: "F" }), NOW);
+    await untrackArtist(u._id, "p1", "P One");
+    await untrackArtist(u._id, "f1", "F");
+    const stored = await WatchlistModel.findOne({ userId: u._id }).lean();
+    expect(watchedIds(stored!)).toEqual([]);
+    const w = await rebuildWatchlist(
+      u._id,
+      follows({ id: "f1", name: "F" }),
+      NOW,
+    );
+    expect(watchedIds(w)).toEqual([]);
+    await retrackArtist(u._id, "p1");
+    const back = await rebuildWatchlist(
+      u._id,
+      follows({ id: "f1", name: "F" }),
+      NOW,
+    );
+    expect(watchedIds(back)).toEqual(["p1"]);
   });
 });

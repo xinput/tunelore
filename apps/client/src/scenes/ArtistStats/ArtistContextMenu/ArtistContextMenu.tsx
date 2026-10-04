@@ -3,6 +3,7 @@ import ThreePoints from "../../../components/ThreePoints";
 import { ThreePointItem } from "../../../components/ThreePoints/ThreePoints";
 import { useSheetState } from "../../../services/hooks/hooks";
 import { compact, conditionalEntry } from "../../../services/tools";
+import { useArtistTracking } from "../../../tunelore/artist/useArtistTracking";
 
 interface ArtistContextMenuProps {
   artistId: string;
@@ -16,8 +17,19 @@ export default function ArtistContextMenu({
   blacklisted,
 }: ArtistContextMenuProps) {
   const [open, setOpen, setClosed] = useSheetState();
+  const tracking = useArtistTracking(artistId, artistName);
 
   const items: Array<ThreePointItem> = compact([
+    conditionalEntry(
+      {
+        label: tracking.untracked
+          ? "Track releases & concerts"
+          : "Do not track",
+        onClick: () => void tracking.toggle(),
+        disabled: tracking.busy,
+      },
+      tracking.untracked !== null && !blacklisted,
+    ),
     conditionalEntry(
       { label: "Blacklist", onClick: setOpen, style: "destructive" },
       !blacklisted,

@@ -46,6 +46,13 @@ export interface HiddenEvent {
   at: string;
 }
 
+/** An artist excluded from release and concert tracking; stats stay. */
+export interface UntrackedArtist {
+  artistId: string;
+  artistName: string;
+  at: string;
+}
+
 export type Reasons = { followed: boolean; plays: number };
 export type ReleaseFeedItem = Release & { reasons: Reasons };
 export type EventFeedItem = DisplayEvent & {
