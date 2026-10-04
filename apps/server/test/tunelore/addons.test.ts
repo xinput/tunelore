@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { isAddonProduct } from "../../src/tunelore/events/addons";
+import {
+  isAddonProduct,
+  isSeatingProduct,
+} from "../../src/tunelore/events/addons";
 
 describe("isAddonProduct", () => {
   it.each([
@@ -30,5 +33,28 @@ describe("isAddonProduct", () => {
     ["Hospitality in the Park Festival", []],
   ])("keeps %s", (name, names) => {
     expect(isAddonProduct(name, names)).toBe(false);
+  });
+});
+
+describe("isSeatingProduct", () => {
+  it.each([
+    ["Loge / Premiumbereich - koRn - EURO TOUR 2026", ["Korn"]],
+    ["Logenplatz - Radiohead", ["Radiohead"]],
+    ["Premium Seat - Radiohead Live", ["Radiohead"]],
+    ["Sitzplatz - Radiohead", ["Radiohead"]],
+    ["Stehplatz Innenraum - Radiohead", ["Radiohead"]],
+    ["Business Seats - Radiohead", ["Radiohead"]],
+    ["Golden Circle - Radiohead", ["Radiohead"]],
+    ["Front of Stage - Radiohead", ["Radiohead"]],
+  ])("flags %s", (name, names) => {
+    expect(isSeatingProduct(name, names)).toBe(true);
+  });
+
+  it.each([
+    ["koRn - EURO TOUR 2026", ["Korn"]],
+    ["Radiohead - Live 2027", ["Radiohead"]],
+    ["Loge", ["Loge"]],
+  ])("keeps %s", (name, names) => {
+    expect(isSeatingProduct(name, names)).toBe(false);
   });
 });

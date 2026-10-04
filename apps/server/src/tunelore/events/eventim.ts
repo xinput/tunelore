@@ -1,6 +1,6 @@
 import { logger } from "../../tools/logger";
 import type { TlEvent } from "../models";
-import { isAddonProduct } from "./addons";
+import { isAddonProduct, isSeatingProduct } from "./addons";
 import type { WatchedArtist } from "./geo";
 import { parseCoord } from "./thumb";
 
@@ -158,12 +158,13 @@ export async function fetchEventimEvents(
         await sleep(100);
       }
       // Dedup multiple Eventim products for the same show (e.g. "Parkticket - X" vs "X")
-      const rank = (e: TlEvent) =>
-        e.eventName === artist.name
-          ? 2
-          : isAddonProduct(e.eventName, [artist.name, ...e.performers])
-            ? 0
-            : 1;
+      const rank = (e: TlEvent) => {
+        const names = [artist.name, ...e.performers];
+        if (e.eventName === artist.name) return 3;
+        if (isAddonProduct(e.eventName, names)) return 0;
+        if (isSeatingProduct(e.eventName, names)) return 1;
+        return 2;
+      };
       const byDate = new Map<string, TlEvent>();
       for (const ev of artistEvents) {
         const dateKey = ev.datetime.slice(0, 10);
@@ -172,7 +173,7 @@ export async function fetchEventimEvents(
           byDate.set(dateKey, ev);
         } else if (
           rank(ev) === rank(existing) &&
-          rank(ev) < 2 &&
+          rank(ev) < 3 &&
           !existing.ticketUrl &&
           ev.ticketUrl
         ) {

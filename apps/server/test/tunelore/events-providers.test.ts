@@ -778,6 +778,22 @@ describe("fetchEventimEvents", () => {
     expect(events[0]!.venueCity).toBe("Köln");
   });
 
+  it("prefers the plain show over a seating-zone product on the same date", async () => {
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          eventimProduct("9", "Loge / Premiumbereich - koRn - EURO TOUR 2026", [
+            "Korn",
+          ]),
+          eventimProduct("8", "koRn - EURO TOUR 2026", ["Korn"]),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([{ id: "k", name: "Korn" }]);
+    expect(events.map((e) => e.eventName)).toEqual(["koRn - EURO TOUR 2026"]);
+  });
+
   it("prefers the concert over a Parkticket add-on on the same date", async () => {
     stubFetch(() =>
       jsonResponse({

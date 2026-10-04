@@ -11,8 +11,26 @@ const AMBIGUOUS_RE = /\b(hotel|lounge|hospitality|merch(andise)?)\b/i;
 const TOURISH_RE =
   /\b(tour|tournee|live|konzert|concert|festival|open[\s-]?air|show)\b/i;
 
+// Seating zones and premium areas Eventim sells as separate products of the
+// same show ("Loge / Premiumbereich - koRn - EURO TOUR 2026").
+const SEATING_RE =
+  /\b(logen?\w*|premium\w*|sitzpl(atz|ätze)|stehpl(atz|ätze)|innenraum|tribüne|business[\s-]*seats?|golden[\s-]*circle|front[\s-]*of[\s-]*stage)/i;
+
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function withoutNames(
+  eventName: string | null | undefined,
+  names: string[],
+): string {
+  let rest = eventName ?? "";
+  for (const name of names) {
+    const trimmed = name.trim();
+    if (trimmed)
+      rest = rest.replace(new RegExp(escapeRegExp(trimmed), "gi"), " ");
+  }
+  return rest;
 }
 
 /**
@@ -23,12 +41,18 @@ export function isAddonProduct(
   eventName: string | null | undefined,
   names: string[] = [],
 ): boolean {
-  let rest = eventName ?? "";
-  for (const name of names) {
-    const trimmed = name.trim();
-    if (trimmed)
-      rest = rest.replace(new RegExp(escapeRegExp(trimmed), "gi"), " ");
-  }
+  const rest = withoutNames(eventName, names);
   if (STRONG_RE.test(rest)) return true;
   return AMBIGUOUS_RE.test(rest) && !TOURISH_RE.test(rest);
+}
+
+/**
+ * True when the product is one seating zone or premium area of a show. It is
+ * still the concert, but the plain show product is the better listing.
+ */
+export function isSeatingProduct(
+  eventName: string | null | undefined,
+  names: string[] = [],
+): boolean {
+  return SEATING_RE.test(withoutNames(eventName, names));
 }

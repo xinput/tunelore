@@ -1,5 +1,5 @@
 import type { TlEvent } from "../models";
-import { isAddonProduct } from "./addons";
+import { isAddonProduct, isSeatingProduct } from "./addons";
 
 export type DisplayEvent = TlEvent & {
   isFestival: boolean;
@@ -55,6 +55,10 @@ function looksLikeFestival(group: TlEvent[]): boolean {
   );
 }
 
+function isSeating(e: TlEvent): boolean {
+  return isSeatingProduct(e.eventName, [e.artistName, ...(e.performers ?? [])]);
+}
+
 /** Collapse same-venue/same-day events into one card: one show (with support acts) or a festival. */
 export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
   const groups = new Map<string, TlEvent[]>();
@@ -66,7 +70,12 @@ export function groupEventsForDisplay(events: TlEvent[]): DisplayEvent[] {
   }
 
   const result: DisplayEvent[] = [];
-  for (const group of groups.values()) {
+  for (const unordered of groups.values()) {
+    // Seating-zone products ("Loge / Premiumbereich - X") last, so the plain show wins
+    const group = [
+      ...unordered.filter((e) => !isSeating(e)),
+      ...unordered.filter(isSeating),
+    ];
     const primary = group[0]!;
     const artists = uniqueArtists(group);
     const titled =

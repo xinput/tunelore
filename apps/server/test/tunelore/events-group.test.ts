@@ -127,6 +127,36 @@ describe("groupEventsForDisplay", () => {
     expect(r!.eventName).toBe("I Prevail - The Violent Nature Tour");
   });
 
+  it("titles a multi-artist show by the plain show, not a seating zone", () => {
+    const [r] = groupEventsForDisplay([
+      ev({
+        id: "ev_9_korn",
+        provider: "eventim",
+        artistName: "Korn",
+        eventName: "Loge / Premiumbereich - koRn - EURO TOUR 2026",
+        ticketUrl: "https://t/loge",
+      }),
+      ev({
+        id: "ev_8_architects",
+        provider: "eventim",
+        artistName: "Architects",
+        artistId: "ar",
+        eventName: "koRn - EURO TOUR 2026",
+        ticketUrl: "https://t/show",
+      }),
+    ]);
+    expect(r!.eventName).toBe("koRn - EURO TOUR 2026");
+    expect(r!.ticketUrl).toBe("https://t/show");
+  });
+
+  it("collapses the same artist to the plain show, not a seating zone", () => {
+    const r = groupEventsForDisplay([
+      ev({ id: "loge", eventName: "Loge - Radiohead Tour", ticketUrl: "x" }),
+      ev({ id: "show", eventName: "Radiohead Tour", ticketUrl: "y" }),
+    ]);
+    expect(r.map((e) => e.id)).toEqual(["show"]);
+  });
+
   it("does not call two separate shows at one venue and day a festival", () => {
     const [r] = groupEventsForDisplay([
       ev({ id: "tm_1", artistName: "A", eventName: "A Live" }),
