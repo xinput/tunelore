@@ -118,6 +118,28 @@ describe("settings", () => {
     expect(ok.body.followScopeMissing).toBe(false);
   });
 
+  it("PUT /tunelore/settings rejects weekly caps above the stored total", async () => {
+    const { user, cookie } = await login();
+    await updateSettings(user._id, { weekly: { total: 30, topCap: 10 } });
+    const res = await request(app)
+      .put("/tunelore/settings")
+      .set("Cookie", cookie)
+      .send({ weekly: { topCap: 20 } });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ code: "WEEKLY_CAPS_EXCEED_TOTAL" });
+  });
+
+  it("PUT /tunelore/settings saves a weekly patch within the total", async () => {
+    const { cookie } = await login();
+    const res = await request(app)
+      .put("/tunelore/settings")
+      .set("Cookie", cookie)
+      .send({ weekly: { enabled: true, topCap: 10 } });
+    expect(res.status).toBe(200);
+    expect(res.body.settings.weekly.enabled).toBe(true);
+    expect(res.body.settings.weekly.topCap).toBe(10);
+  });
+
   it("GET /tunelore/settings strips Mongo internals", async () => {
     const { cookie } = await login();
     const res = await request(app)

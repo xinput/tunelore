@@ -15,7 +15,12 @@ import {
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
 import { triggerSync } from "./scheduler";
-import { getSettings, settingsPatchSchema, updateSettings } from "./settings";
+import {
+  getSettings,
+  settingsPatchSchema,
+  updateSettings,
+  weeklyCapsError,
+} from "./settings";
 import {
   listUntrackedArtists,
   retrackArtist,
@@ -80,6 +85,14 @@ router.get("/settings", logged, async (req, res) => {
 router.put("/settings", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   const patch = validate(req.body, settingsPatchSchema);
+  if (patch.weekly) {
+    const current = await getSettings(user._id);
+    const code = weeklyCapsError({ ...current.weekly, ...patch.weekly });
+    if (code) {
+      res.status(400).send({ code });
+      return;
+    }
+  }
   res
     .status(200)
     .send(

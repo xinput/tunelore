@@ -61,6 +61,17 @@ export interface TlSettings {
     lastSyncAt: Date | null;
   };
   baselineAt: { releases: Date | null; events: Date | null };
+  weekly: {
+    enabled: boolean;
+    total: number;
+    releasesCap: number;
+    topCap: number;
+    /** 0 = Sunday … 6 = Saturday, server local time. */
+    day: number;
+    hour: number;
+    playlistId: string | null;
+    lastBuiltAt: Date | null;
+  };
 }
 
 export interface Watchlist {
@@ -192,6 +203,16 @@ const settingsSchema = new Schema<TlSettings>(
     baselineAt: {
       releases: { type: Date, default: null },
       events: { type: Date, default: null },
+    },
+    weekly: {
+      enabled: { type: Boolean, default: false },
+      total: { type: Number, default: 50 },
+      releasesCap: { type: Number, default: 15 },
+      topCap: { type: Number, default: 20 },
+      day: { type: Number, default: 5 },
+      hour: { type: Number, default: 6 },
+      playlistId: { type: String, default: null },
+      lastBuiltAt: { type: Date, default: null },
     },
   },
   { minimize: false },

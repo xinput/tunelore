@@ -52,6 +52,16 @@ export const settingsPatchSchema = z.strictObject({
       windowDays: z.number().int().min(1).max(3650).optional(),
     })
     .optional(),
+  weekly: z
+    .strictObject({
+      enabled: z.boolean().optional(),
+      total: z.number().int().min(20).max(100).optional(),
+      releasesCap: z.number().int().min(0).max(100).optional(),
+      topCap: z.number().int().min(0).max(100).optional(),
+      day: z.number().int().min(0).max(6).optional(),
+      hour: z.number().int().min(0).max(23).optional(),
+    })
+    .optional(),
 });
 
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
@@ -74,6 +84,20 @@ function defaults(userId: UserId): Record<string, unknown> {
     scope: { playThreshold: 20, windowDays: 180 },
     releases: { intervalHours: 24, lastSyncAt: null },
     baselineAt: { releases: null, events: null },
+    weekly: weeklyDefaults(),
+  };
+}
+
+function weeklyDefaults(): TlSettings["weekly"] {
+  return {
+    enabled: false,
+    total: 50,
+    releasesCap: 15,
+    topCap: 20,
+    day: 5,
+    hour: 6,
+    playlistId: null,
+    lastBuiltAt: null,
   };
 }
 
@@ -84,6 +108,7 @@ export async function getSettings(userId: UserId): Promise<TlSettings> {
     return {
       ...existing,
       releases: existing.releases ?? { intervalHours: 24, lastSyncAt: null },
+      weekly: existing.weekly ?? weeklyDefaults(),
     };
   }
   try {
@@ -155,6 +180,43 @@ export async function setReleasesSyncedAt(
   at: Date,
 ): Promise<void> {
   await setFields(userId, { "releases.lastSyncAt": at });
+}
+
+export async function setWeeklyState(
+  userId: UserId,
+  fields: { playlistId?: string; lastBuiltAt?: Date },
+): Promise<void> {
+  await setFields(userId, flatten(fields, "weekly."));
+}
+
+export function weeklyCapsError(w: {
+  total: number;
+  releasesCap: number;
+  topCap: number;
+}): string | null {
+  return w.releasesCap + w.topCap > w.total ? "WEEKLY_CAPS_EXCEED_TOTAL" : null;
+}
+
+/** The most recent weekly slot at or before `now`, in server local time. */
+export function weeklySlotAt(day: number, hour: number, now: Date): Date {
+  const slot = new Date(now);
+  slot.setHours(hour, 0, 0, 0);
+  slot.setDate(slot.getDate() - ((now.getDay() - day + 7) % 7));
+  if (slot > now) {
+    slot.setDate(slot.getDate() - 7);
+  }
+  return slot;
+}
+
+export function isWeeklyDue(
+  w: Pick<TlSettings["weekly"], "enabled" | "day" | "hour" | "lastBuiltAt">,
+  now: Date,
+): boolean {
+  return (
+    w.enabled &&
+    (w.lastBuiltAt === null ||
+      new Date(w.lastBuiltAt) < weeklySlotAt(w.day, w.hour, now))
+  );
 }
 
 const HOUR_MS = 3_600_000;
