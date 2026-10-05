@@ -257,6 +257,28 @@ export class SpotifyAPI {
     return res.data.items;
   }
 
+  public async createPrivatePlaylist(name: string): Promise<string> {
+    const client = await this.checkToken();
+    const { data } = await client.post(`/me/playlists`, {
+      data: { name, public: false, collaborative: false, description: "" },
+    });
+    return data.id;
+  }
+
+  /** Replaces all items of the playlist; Spotify accepts up to 100 uris. */
+  public async replacePlaylist(id: string, uris: string[]): Promise<void> {
+    const client = await this.checkToken();
+    await client.put(`/playlists/${id}/tracks`, { data: { uris } });
+  }
+
+  public async setPlaylistDescription(
+    id: string,
+    description: string,
+  ): Promise<void> {
+    const client = await this.checkToken();
+    await client.put(`/playlists/${id}`, { data: { description } });
+  }
+
   /** Up to 5 tracks for an exact-phrase title and artist search. */
   public async searchTracks(
     title: string,
