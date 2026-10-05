@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    # A Markdown-only push skips CI, and so the Release run that follows it.
+    paths-ignore: ["**/*.md"]
   pull_request:
 
 permissions:
