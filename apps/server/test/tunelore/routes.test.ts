@@ -14,7 +14,7 @@ import {
   ReleaseModel,
   WatchlistModel,
 } from "../../src/tunelore/models";
-import { triggerSync } from "../../src/tunelore/scheduler";
+import { triggerSync, triggerWeeklyBuild } from "../../src/tunelore/scheduler";
 import { updateSettings } from "../../src/tunelore/settings";
 import {
   authCookie,
@@ -39,6 +39,7 @@ vi.mock("../../src/tools/logger", () => ({
 vi.mock("../../src/tunelore/scheduler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/tunelore/scheduler")>()),
   triggerSync: vi.fn(),
+  triggerWeeklyBuild: vi.fn(),
 }));
 
 useMemoryMongo();
@@ -86,6 +87,7 @@ const routes: [string, string][] = [
   ["post", "/tunelore/notify/test"],
   ["post", "/tunelore/play"],
   ["post", "/tunelore/sync"],
+  ["post", "/tunelore/weekly/build"],
   ["post", "/tunelore/events/hide"],
   ["post", "/tunelore/events/unhide"],
   ["get", "/tunelore/events/hidden"],
@@ -340,6 +342,18 @@ describe("sync", () => {
     expect(res.status).toBe(202);
     expect(triggerSync).toHaveBeenCalledTimes(1);
     expect(String(vi.mocked(triggerSync).mock.calls[0]![0])).toBe(
+      user._id.toString(),
+    );
+  });
+
+  it("POST /tunelore/weekly/build starts a rebuild and answers 202 at once", async () => {
+    const { cookie, user } = await login();
+    vi.mocked(triggerWeeklyBuild).mockReturnValue(new Promise<void>(() => {}));
+    const res = await request(app)
+      .post("/tunelore/weekly/build")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(202);
+    expect(String(vi.mocked(triggerWeeklyBuild).mock.calls[0]![0])).toBe(
       user._id.toString(),
     );
   });

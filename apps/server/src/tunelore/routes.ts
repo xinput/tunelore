@@ -14,7 +14,7 @@ import {
   type TlSettings,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
-import { triggerSync } from "./scheduler";
+import { triggerSync, triggerWeeklyBuild } from "./scheduler";
 import {
   getSettings,
   settingsPatchSchema,
@@ -186,5 +186,13 @@ router.delete("/artists/:id/untrack", logged, async (req, res) => {
 router.post("/sync", logged, (req, res) => {
   const { user } = req as LoggedRequest;
   triggerSync(user._id).catch((e) => logger.error("Tunelore: sync failed", e));
+  res.status(202).end();
+});
+
+router.post("/weekly/build", logged, (req, res) => {
+  const { user } = req as LoggedRequest;
+  triggerWeeklyBuild(user._id).catch((e) =>
+    logger.error("Tunelore: weekly build failed", e),
+  );
   res.status(202).end();
 });

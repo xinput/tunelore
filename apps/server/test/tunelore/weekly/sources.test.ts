@@ -1,11 +1,7 @@
 import type { Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  ArtistModel,
-  InfosModel,
-  TrackModel,
-} from "../../../src/database/Models";
+import { TrackModel } from "../../../src/database/Models";
 import type { SpotifyAlbumTrack } from "../../../src/tools/apis/spotifyApi";
 import { ReleaseModel, WatchlistModel } from "../../../src/tunelore/models";
 import {
@@ -16,7 +12,13 @@ import {
   topArtistNames,
   topTracks,
 } from "../../../src/tunelore/weekly/sources";
-import { makeUser, releaseFixture, useMemoryMongo } from "../helpers";
+import {
+  knownTrack as known,
+  makeUser,
+  playTrack as play,
+  releaseFixture,
+  useMemoryMongo,
+} from "../helpers";
 
 vi.mock("../../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -41,39 +43,6 @@ function albumTrack(
     uri: `spotify:track:${id}`,
     artists: [{ id: artist.toLowerCase(), name: artist }],
   };
-}
-
-async function known(
-  id: string,
-  title: string,
-  artistId: string,
-  artist: string,
-) {
-  await TrackModel.create({ id, name: title, artists: [artistId] });
-  if (!(await ArtistModel.exists({ id: artistId }))) {
-    await ArtistModel.create({ id: artistId, name: artist });
-  }
-}
-
-async function play(
-  owner: Types.ObjectId,
-  id: string,
-  artistId: string,
-  times: Date[],
-  extra: Record<string, unknown> = {},
-) {
-  await InfosModel.insertMany(
-    times.map((played_at) => ({
-      owner,
-      id,
-      albumId: `album-${id}`,
-      primaryArtistId: artistId,
-      artistIds: [artistId],
-      durationMs: 180_000,
-      played_at,
-      ...extra,
-    })),
-  );
 }
 
 function watch(userId: Types.ObjectId, ids: string[]) {

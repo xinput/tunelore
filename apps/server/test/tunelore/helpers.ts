@@ -3,7 +3,12 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
 import { afterAll, beforeAll, beforeEach, vi, type Mock } from "vitest";
 
-import { InfosModel, UserModel } from "../../src/database/Models";
+import {
+  ArtistModel,
+  InfosModel,
+  TrackModel,
+  UserModel,
+} from "../../src/database/Models";
 import {
   createPrivateData,
   getPrivateData,
@@ -65,6 +70,41 @@ export async function addPlays(
     played_at: playedAt,
   }));
   await InfosModel.insertMany(docs);
+}
+
+/** Caches a track and its primary artist like the play importer does. */
+export async function knownTrack(
+  id: string,
+  title: string,
+  artistId: string,
+  artist: string,
+): Promise<void> {
+  await TrackModel.create({ id, name: title, artists: [artistId] });
+  if (!(await ArtistModel.exists({ id: artistId }))) {
+    await ArtistModel.create({ id: artistId, name: artist });
+  }
+}
+
+/** One play of track `id` per date. */
+export async function playTrack(
+  owner: Types.ObjectId,
+  id: string,
+  artistId: string,
+  times: Date[],
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  await InfosModel.insertMany(
+    times.map((played_at) => ({
+      owner,
+      id,
+      albumId: `album-${id}`,
+      primaryArtistId: artistId,
+      artistIds: [artistId],
+      durationMs: 180_000,
+      played_at,
+      ...extra,
+    })),
+  );
 }
 
 export function stubFetch(

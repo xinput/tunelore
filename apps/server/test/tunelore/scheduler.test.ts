@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import cron from "node-cron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,8 +11,10 @@ import { runReleaseSync } from "../../src/tunelore/releases";
 import {
   startTunelore,
   triggerSync,
+  triggerWeeklyBuild,
   withLock,
 } from "../../src/tunelore/scheduler";
+import { runWeeklyBuild } from "../../src/tunelore/weekly/run";
 
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -28,6 +31,10 @@ vi.mock("../../src/tunelore/notifications", () => ({
 }));
 vi.mock("../../src/tunelore/releases", () => ({
   runReleaseSync: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("../../src/tunelore/weekly/run", () => ({
+  runWeeklyBuild: vi.fn().mockResolvedValue(undefined),
+  defaultWeeklyDeps: vi.fn(() => ({ syncReleases: vi.fn() })),
 }));
 vi.mock("../../src/tunelore/events/sync", () => ({
   runEventSync: vi.fn().mockResolvedValue(undefined),
@@ -150,12 +157,20 @@ describe("startTunelore", () => {
       tuneloreModels.length,
     );
     const calls = vi.mocked(cron.schedule).mock.calls;
-    expect(calls.map((c) => c[0])).toEqual(["0 * * * *", "30 * * * *"]);
+    expect(calls.map((c) => c[0])).toEqual([
+      "0 * * * *",
+      "30 * * * *",
+      "15 * * * *",
+    ]);
 
     await (calls[0]![1] as () => Promise<void>)();
     await (calls[1]![1] as () => Promise<void>)();
+    await (calls[2]![1] as () => Promise<void>)();
     expect(runReleaseSync).toHaveBeenCalledWith({}, { onlyDue: true });
     expect(runEventSync).toHaveBeenCalledWith();
+    expect(runWeeklyBuild).toHaveBeenCalledWith(expect.anything(), {
+      onlyDue: true,
+    });
   });
 
   it("warns that RELEASE_CRON is no longer used", async () => {
@@ -197,6 +212,37 @@ describe("startTunelore", () => {
       "Tunelore: init failed",
       expect.any(Error),
     );
-    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(2);
+    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(3);
+  });
+});
+
+describe("triggerWeeklyBuild", () => {
+  beforeEach(() => {
+    vi.mocked(runWeeklyBuild).mockReset();
+  });
+
+  it("builds the given user regardless of the schedule", async () => {
+    vi.mocked(runWeeklyBuild).mockResolvedValue(undefined);
+    const id = new Types.ObjectId();
+    await triggerWeeklyBuild(id);
+    expect(runWeeklyBuild).toHaveBeenCalledWith(expect.anything(), {
+      userIds: [id],
+    });
+  });
+
+  it("a rebuild during a running weekly build is skipped, not run twice", async () => {
+    let finish!: () => void;
+    vi.mocked(runWeeklyBuild).mockImplementation(
+      () =>
+        new Promise<void>((r) => {
+          finish = r;
+        }),
+    );
+    const first = triggerWeeklyBuild();
+    await new Promise((r) => setTimeout(r, 0));
+    await triggerWeeklyBuild(new Types.ObjectId());
+    expect(runWeeklyBuild).toHaveBeenCalledTimes(1);
+    finish();
+    await first;
   });
 });

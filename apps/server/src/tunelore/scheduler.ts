@@ -7,13 +7,17 @@ import { runEventSync, syncUserEvents } from "./events/sync";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { runReleaseSync } from "./releases";
+import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
 
 // Both syncs tick hourly; each user's interval decides who is due.
 const RELEASE_TICK = "0 * * * *";
 const EVENT_TICK = "30 * * * *";
+// Weekly playlists: each user's day and hour decide who is due.
+const WEEKLY_TICK = "15 * * * *";
 
 const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");
+const weeklyLock = new Lock("Tunelore_WeeklyBuild");
 
 /** Skips (instead of queueing) a run while the previous one is in flight. */
 export function withLock(
@@ -43,6 +47,41 @@ const releaseJob = withLock(releaseLock, () =>
   runReleaseSync({}, { onlyDue: true }),
 );
 const eventJob = withLock(eventLock, () => runEventSync());
+
+/** The weekly build's release sync shares the release lock with the hourly sync. */
+function weeklyDeps() {
+  return {
+    ...defaultWeeklyDeps(),
+    syncReleases: (userId: Types.ObjectId) =>
+      withLock(releaseLock, () => runReleaseSync({}, { userIds: [userId] }))(),
+  };
+}
+
+let weeklyRunning = false;
+
+/**
+ * Weekly playlist build: every due user, or one user on "Rebuild now". A build
+ * that starts while another is running is skipped.
+ */
+export async function triggerWeeklyBuild(
+  userId?: Types.ObjectId,
+): Promise<void> {
+  if (weeklyRunning) {
+    logger.debug("Tunelore: weekly build already running, skipping");
+    return;
+  }
+  weeklyRunning = true;
+  try {
+    await withLock(weeklyLock, () =>
+      runWeeklyBuild(
+        weeklyDeps(),
+        userId ? { userIds: [userId] } : { onlyDue: true },
+      ),
+    )();
+  } finally {
+    weeklyRunning = false;
+  }
+}
 
 /**
  * Release sync, then event sync; a sync that is already running is skipped.
@@ -78,6 +117,7 @@ export async function startTunelore(): Promise<void> {
   }
   cron.schedule(RELEASE_TICK, releaseJob);
   cron.schedule(EVENT_TICK, eventJob);
+  cron.schedule(WEEKLY_TICK, () => triggerWeeklyBuild());
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {
