@@ -71,6 +71,8 @@ export interface TlSettings {
     hour: number;
     playlistId: string | null;
     lastBuiltAt: Date | null;
+    /** Start of the latest build, successful or not; spaces out retries. */
+    lastAttemptAt: Date | null;
   };
 }
 
@@ -213,6 +215,7 @@ const settingsSchema = new Schema<TlSettings>(
       hour: { type: Number, default: 6 },
       playlistId: { type: String, default: null },
       lastBuiltAt: { type: Date, default: null },
+      lastAttemptAt: { type: Date, default: null },
     },
   },
   { minimize: false },

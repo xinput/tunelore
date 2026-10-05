@@ -98,17 +98,30 @@ function weeklyDefaults(): TlSettings["weekly"] {
     hour: 6,
     playlistId: null,
     lastBuiltAt: null,
+    lastAttemptAt: null,
   };
+}
+
+function releasesDefaults(): TlSettings["releases"] {
+  return { intervalHours: 24, lastSyncAt: null };
 }
 
 export async function getSettings(userId: UserId): Promise<TlSettings> {
   const existing = await SettingsModel.findOne({ userId }).lean();
   if (existing) {
-    // Settings saved by older versions miss newer sections; lean() applies no defaults.
+    // Settings saved by older versions miss newer sections, and lean() applies
+    // no defaults. Store the missing sections so a later dotted $set (for
+    // example "weekly.enabled") does not leave a section with only that field.
+    const missing: Record<string, unknown> = {};
+    if (!existing.releases) missing.releases = releasesDefaults();
+    if (!existing.weekly) missing.weekly = weeklyDefaults();
+    if (Object.keys(missing).length > 0) {
+      await SettingsModel.updateOne({ userId }, { $set: missing });
+    }
     return {
       ...existing,
-      releases: existing.releases ?? { intervalHours: 24, lastSyncAt: null },
-      weekly: existing.weekly ?? weeklyDefaults(),
+      releases: { ...releasesDefaults(), ...existing.releases },
+      weekly: { ...weeklyDefaults(), ...existing.weekly },
     };
   }
   try {
@@ -184,7 +197,7 @@ export async function setReleasesSyncedAt(
 
 export async function setWeeklyState(
   userId: UserId,
-  fields: { playlistId?: string; lastBuiltAt?: Date },
+  fields: { playlistId?: string; lastBuiltAt?: Date; lastAttemptAt?: Date },
 ): Promise<void> {
   await setFields(userId, flatten(fields, "weekly."));
 }
@@ -208,14 +221,28 @@ export function weeklySlotAt(day: number, hour: number, now: Date): Date {
   return slot;
 }
 
+/** A failed weekly build is retried at most this often. */
+const WEEKLY_RETRY_MS = 6 * 3_600_000;
+
 export function isWeeklyDue(
-  w: Pick<TlSettings["weekly"], "enabled" | "day" | "hour" | "lastBuiltAt">,
+  w: Pick<
+    TlSettings["weekly"],
+    "enabled" | "day" | "hour" | "lastBuiltAt" | "lastAttemptAt"
+  >,
   now: Date,
 ): boolean {
+  if (!w.enabled) {
+    return false;
+  }
+  const slot = weeklySlotAt(w.day, w.hour, now);
+  if (w.lastBuiltAt !== null && new Date(w.lastBuiltAt) >= slot) {
+    return false;
+  }
+  const attempt = w.lastAttemptAt === null ? null : new Date(w.lastAttemptAt);
   return (
-    w.enabled &&
-    (w.lastBuiltAt === null ||
-      new Date(w.lastBuiltAt) < weeklySlotAt(w.day, w.hour, now))
+    attempt === null ||
+    attempt < slot ||
+    now.getTime() - attempt.getTime() >= WEEKLY_RETRY_MS
   );
 }
 

@@ -131,6 +131,7 @@ describe("weekly settings", () => {
       hour: 6,
       playlistId: null,
       lastBuiltAt: null,
+      lastAttemptAt: null,
     });
   });
 
@@ -146,6 +147,47 @@ describe("weekly settings", () => {
     const s = await getSettings(id);
     expect(s.weekly.total).toBe(50);
     expect(s.weekly.enabled).toBe(false);
+  });
+
+  it("a weekly patch on legacy settings keeps the other weekly defaults", async () => {
+    const id = new Types.ObjectId();
+    await SettingsModel.collection.insertOne({
+      userId: id,
+      ntfy: { url: null, topic: null },
+      notify: { releases: true, events: true },
+      scope: { playThreshold: 20, windowDays: 180 },
+      baselineAt: { releases: null, events: null },
+    });
+    await updateSettings(id, { weekly: { enabled: true } });
+    const { weekly } = await getSettings(id);
+    expect(weekly).toEqual({
+      enabled: true,
+      total: 50,
+      releasesCap: 15,
+      topCap: 20,
+      day: 5,
+      hour: 6,
+      playlistId: null,
+      lastBuiltAt: null,
+      lastAttemptAt: null,
+    });
+    expect(isWeeklyDue(weekly, new Date(2026, 9, 9, 6, 15))).toBe(true);
+  });
+
+  it("a releases patch on legacy settings keeps lastSyncAt null", async () => {
+    const id = new Types.ObjectId();
+    await SettingsModel.collection.insertOne({
+      userId: id,
+      ntfy: { url: null, topic: null },
+      notify: { releases: true, events: true },
+      scope: { playThreshold: 20, windowDays: 180 },
+      baselineAt: { releases: null, events: null },
+    });
+    await updateSettings(id, { releases: { intervalHours: 6 } });
+    expect((await getSettings(id)).releases).toEqual({
+      intervalHours: 6,
+      lastSyncAt: null,
+    });
   });
 
   it("partial weekly update keeps the other weekly fields", async () => {
@@ -201,7 +243,13 @@ describe("weekly settings", () => {
 
 describe("isWeeklyDue", () => {
   // 2026-10-09 is a Friday; dates are local time like the scheduler.
-  const w = { enabled: true, day: 5, hour: 6, lastBuiltAt: null };
+  const w = {
+    enabled: true,
+    day: 5,
+    hour: 6,
+    lastBuiltAt: null as Date | null,
+    lastAttemptAt: null as Date | null,
+  };
 
   it("is due when never built", () => {
     expect(isWeeklyDue(w, new Date(2026, 9, 9, 6, 15))).toBe(true);
@@ -245,6 +293,30 @@ describe("isWeeklyDue", () => {
       isWeeklyDue(
         { ...w, lastBuiltAt: new Date(2026, 9, 2, 6, 15) },
         new Date(2026, 9, 11, 10, 15),
+      ),
+    ).toBe(true);
+  });
+
+  it("waits 6 hours after a failed attempt before retrying", () => {
+    const lastWeek = new Date(2026, 9, 2, 6, 15);
+    const failed = {
+      ...w,
+      lastBuiltAt: lastWeek,
+      lastAttemptAt: new Date(2026, 9, 9, 6, 15),
+    };
+    expect(isWeeklyDue(failed, new Date(2026, 9, 9, 7, 15))).toBe(false);
+    expect(isWeeklyDue(failed, new Date(2026, 9, 9, 12, 15))).toBe(true);
+  });
+
+  it("ignores an attempt from before this week's slot", () => {
+    expect(
+      isWeeklyDue(
+        {
+          ...w,
+          lastBuiltAt: new Date(2026, 9, 2, 6, 15),
+          lastAttemptAt: new Date(2026, 9, 9, 5, 15),
+        },
+        new Date(2026, 9, 9, 6, 15),
       ),
     ).toBe(true);
   });

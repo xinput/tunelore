@@ -192,6 +192,19 @@ describe("runWeeklyBuild", () => {
     expect((await getSettings(user._id)).weekly.lastBuiltAt).toBeNull();
   });
 
+  it("records the attempt so a failed build is not retried on the next tick", async () => {
+    const user = await enabledUser();
+    await weeklyTop(user._id);
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValue(new Error("403"));
+    const d = deps({ [user._id.toString()]: spotify });
+    await runWeeklyBuild(d, { onlyDue: true });
+    expect((await getSettings(user._id)).weekly.lastAttemptAt).toEqual(NOW);
+    const nextTick = new Date(NOW.getTime() + 3_600_000);
+    await runWeeklyBuild({ ...d, now: () => nextTick }, { onlyDue: true });
+    expect(d.spotifyFor).toHaveBeenCalledTimes(1);
+  });
+
   it("one user's failure does not stop the next user", async () => {
     const first = await enabledUser();
     const second = await enabledUser();

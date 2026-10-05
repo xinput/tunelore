@@ -63,6 +63,7 @@ async function buildForUser(
   deps: WeeklyDeps,
   now: Date,
 ): Promise<void> {
+  await setWeeklyState(userId, { lastAttemptAt: now });
   const spotify = deps.spotifyFor(userId.toString());
   try {
     // Friday's releases must be stored even if the user's release interval is long.

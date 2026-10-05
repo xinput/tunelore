@@ -89,6 +89,7 @@ export interface WeeklySettings {
   hour: number;
   playlistId: string | null;
   lastBuiltAt: string | null;
+  lastAttemptAt: string | null;
 }
 
 export interface SettingsResponse {
