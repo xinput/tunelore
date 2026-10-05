@@ -124,6 +124,8 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file). |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
+| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Enables recommendations in the weekly playlist; without it the playlist is filled from your own history. |
+| `TZ` | no | Server timezone, for example `Europe/Berlin`. The weekly playlist is rebuilt at the day and hour set in Settings → Radar in this timezone. Default `UTC`. |
 | `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |
 | `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
 | `COOKIE_VALIDITY_MS` | no | Login token lifetime. Default `1h`. |
@@ -133,7 +135,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Default `info`. |
 | `PORT` | no | Server port. Default `8080`. |
 
-Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. Release and concert check intervals are set per user in Settings → Radar; the old `RELEASE_CRON` variable is ignored.
+Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. Release and concert check intervals are set per user in Settings → Radar; the old `RELEASE_CRON` variable is ignored. The weekly playlist ("Tunelore Weekly", private) is also turned on per user in Settings → Radar.
 
 ### Cut-over from Spotinews
 

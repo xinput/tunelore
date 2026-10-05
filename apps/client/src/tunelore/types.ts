@@ -76,6 +76,19 @@ export interface TlSettings {
   scope: { playThreshold: number; windowDays: number };
   releases: { intervalHours: IntervalHours; lastSyncAt: string | null };
   baselineAt: { releases: string | null; events: string | null };
+  weekly: WeeklySettings;
+}
+
+export interface WeeklySettings {
+  enabled: boolean;
+  total: number;
+  releasesCap: number;
+  topCap: number;
+  /** 0 = Sunday … 6 = Saturday, server time. */
+  day: number;
+  hour: number;
+  playlistId: string | null;
+  lastBuiltAt: string | null;
 }
 
 export interface SettingsResponse {
@@ -95,6 +108,12 @@ export type SettingsPatch = {
   };
   scope?: { playThreshold?: number; windowDays?: number };
   releases?: { intervalHours?: IntervalHours };
+  weekly?: Partial<
+    Pick<
+      WeeklySettings,
+      "enabled" | "total" | "releasesCap" | "topCap" | "day" | "hour"
+    >
+  >;
 };
 
 export interface ArtistRadar {

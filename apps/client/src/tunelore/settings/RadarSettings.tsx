@@ -28,7 +28,9 @@ import {
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
 import HiddenConcerts from "./HiddenConcerts";
 import LinkBrowserSetting from "./LinkBrowserSetting";
+import NumberField from "./NumberField";
 import UntrackedArtists from "./UntrackedArtists";
+import WeeklyPlaylistCard from "./WeeklyPlaylistCard";
 
 import s from "./index.module.css";
 
@@ -43,60 +45,6 @@ const INTERVALS: { value: IntervalHours; label: string }[] = [
 
 const IOS_HINT =
   'On iPhone, push works only after "Add to Home Screen" (iOS 16.4 or later).';
-
-interface NumberFieldProps {
-  label: string;
-  value: number | null;
-  nullable?: boolean;
-  onCommit: (value: number | null) => Promise<boolean>;
-}
-
-// Saves on blur, only when the value changed. Reverts the draft if the save fails.
-function NumberField({ label, value, nullable, onCommit }: NumberFieldProps) {
-  const toText = (v: number | null) => (v === null ? "" : String(v));
-  const [draft, setDraft] = useState(toText(value));
-
-  useEffect(() => {
-    setDraft(toText(value));
-  }, [value]);
-
-  const commit = async () => {
-    const trimmed = draft.trim();
-    let next: number | null;
-    if (trimmed === "") {
-      next = null;
-    } else {
-      next = Number(trimmed);
-      if (!Number.isFinite(next)) {
-        await onCommit(Number.NaN);
-        setDraft(toText(value));
-        return;
-      }
-    }
-    if (next === value) {
-      setDraft(toText(value));
-      return;
-    }
-    if (next === null && !nullable) {
-      setDraft(toText(value));
-      return;
-    }
-    if (!(await onCommit(next))) setDraft(toText(value));
-  };
-
-  return (
-    <TextField
-      size="small"
-      type="number"
-      label={label}
-      value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        commit().catch(console.error);
-      }}
-    />
-  );
-}
 
 interface TextSettingProps {
   label: string;
@@ -364,6 +312,7 @@ export default function RadarSettings() {
           right={<Button onClick={() => void sync()}>Sync now</Button>}
         />
       </TitleCard>
+      <WeeklyPlaylistCard settings={settings.weekly} save={save} />
       <TitleCard title="Notifications">
         <SettingLine
           left="New releases"

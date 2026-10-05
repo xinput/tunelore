@@ -94,7 +94,6 @@ describe("triggerSync", () => {
 
   it("with a user id, forces that user's event sync instead of the due check", async () => {
     const { syncUserEvents } = await import("../../src/tunelore/events/sync");
-    const { Types } = await import("mongoose");
     const id = new Types.ObjectId();
     await triggerSync(id);
     expect(runReleaseSync).toHaveBeenCalledTimes(1);

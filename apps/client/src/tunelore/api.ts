@@ -57,6 +57,8 @@ export const tuneloreApi = {
   playAlbum: (uri: string): Promise<{ data: void }> =>
     axios.post("/tunelore/play", { uri }),
   sync: (): Promise<{ data: void }> => axios.post("/tunelore/sync"),
+  buildWeekly: (): Promise<{ data: void }> =>
+    axios.post("/tunelore/weekly/build"),
   hideEvents: (eventIds: string[]): Promise<{ data: { hidden: number } }> =>
     axios.post("/tunelore/events/hide", { eventIds }),
   unhideEvents: (eventIds: string[]): Promise<{ data: { restored: number } }> =>
