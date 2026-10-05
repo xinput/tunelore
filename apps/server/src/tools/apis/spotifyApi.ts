@@ -41,6 +41,13 @@ export interface SpotifyAlbumTrack {
   artists: { id: string; name: string }[];
 }
 
+export interface SpotifySearchTrack {
+  id: string;
+  name: string;
+  uri: string;
+  artists: { id: string; name: string }[];
+}
+
 export class SpotifyAPI {
   constructor(private readonly userId: string) {}
 
@@ -248,5 +255,25 @@ export class SpotifyAPI {
     const client = await this.checkToken();
     const res = await client.get(`/albums/${albumId}/tracks?limit=50`);
     return res.data.items;
+  }
+
+  /** Up to 5 tracks for an exact-phrase title and artist search. */
+  public async searchTracks(
+    title: string,
+    artist: string,
+  ): Promise<SpotifySearchTrack[]> {
+    const q = `track:"${title.slice(0, 100)}" artist:"${artist.slice(0, 100)}"`;
+    try {
+      const client = await this.checkToken();
+      const res = await client.get(
+        `/search?q=${encodeURIComponent(q)}&type=track&limit=5`,
+      );
+      return res.data.tracks.items;
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 404) {
+        return [];
+      }
+      throw e;
+    }
   }
 }
