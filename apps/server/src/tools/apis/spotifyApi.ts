@@ -33,6 +33,14 @@ export interface SpotifyAlbumItem {
   artists: { id: string; name: string }[];
 }
 
+export interface SpotifyAlbumTrack {
+  id: string;
+  name: string;
+  duration_ms: number;
+  uri: string;
+  artists: { id: string; name: string }[];
+}
+
 export class SpotifyAPI {
   constructor(private readonly userId: string) {}
 
@@ -234,5 +242,11 @@ export class SpotifyAPI {
       items.push(...res.data.items);
     }
     return items;
+  }
+
+  public async albumTracks(albumId: string): Promise<SpotifyAlbumTrack[]> {
+    const client = await this.checkToken();
+    const res = await client.get(`/albums/${albumId}/tracks?limit=50`);
+    return res.data.items;
   }
 }

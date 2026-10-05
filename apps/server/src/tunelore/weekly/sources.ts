@@ -1,0 +1,260 @@
+import type { Types } from "mongoose";
+
+import { ArtistModel, InfosModel, TrackModel } from "../../database/Models";
+import type {
+  SpotifyAlbumTrack,
+  SpotifyAPI,
+} from "../../tools/apis/spotifyApi";
+import { logger } from "../../tools/logger";
+import { ReleaseModel, WatchlistModel, type Release } from "../models";
+import { watchedIds } from "../watchlist";
+import { normalizeText, trackKey } from "./normalize";
+import type { WeeklySource, WeeklyTrack } from "./types";
+
+const DAY_MS = 86_400_000;
+
+export type AlbumTracksApi = Pick<SpotifyAPI, "albumTracks">;
+export type Played = { ids: Set<string>; keys: Set<string> };
+
+const daysBefore = (now: Date, days: number) =>
+  new Date(now.getTime() - days * DAY_MS);
+
+/** YYYY-MM-DD in server local time, comparable with `Release.releaseDate`. */
+function localDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+type TrackStat = { _id: string; count: number; last: Date };
+
+/** Per-track play counts of the user since `since`; blacklisted plays excluded. */
+function trackStats(userId: Types.ObjectId, since: Date): Promise<TrackStat[]> {
+  return InfosModel.aggregate<TrackStat>([
+    {
+      $match: {
+        owner: userId,
+        played_at: { $gte: since },
+        blacklistedBy: { $exists: false },
+      },
+    },
+    {
+      $group: { _id: "$id", count: { $sum: 1 }, last: { $max: "$played_at" } },
+    },
+    { $sort: { count: -1, last: -1 } },
+  ]);
+}
+
+/** Title and primary artist name from the cached track and artist documents. */
+async function trackMeta(
+  ids: string[],
+): Promise<Map<string, { title: string; artistName: string }>> {
+  const tracks = await TrackModel.find(
+    { id: { $in: ids } },
+    { id: 1, name: 1, artists: 1 },
+  ).lean();
+  const artistIds = tracks.flatMap((t) => t.artists[0] ?? []);
+  const artists = await ArtistModel.find(
+    { id: { $in: artistIds } },
+    { id: 1, name: 1 },
+  ).lean();
+  const names = new Map(artists.map((a) => [a.id, a.name]));
+  const meta = new Map<string, { title: string; artistName: string }>();
+  for (const t of tracks) {
+    const artistName = t.artists[0] ? names.get(t.artists[0]) : undefined;
+    if (t.name && artistName) {
+      meta.set(t.id, { title: t.name, artistName });
+    }
+  }
+  return meta;
+}
+
+async function toTracks(
+  ids: string[],
+  source: WeeklySource,
+  limit: number,
+): Promise<WeeklyTrack[]> {
+  const meta = await trackMeta(ids);
+  const result: WeeklyTrack[] = [];
+  for (const id of ids) {
+    if (result.length >= limit) break;
+    const m = meta.get(id);
+    if (m) {
+      result.push({ id, uri: `spotify:track:${id}`, source, ...m });
+    }
+  }
+  return result;
+}
+
+function fromAlbumTrack(
+  track: SpotifyAlbumTrack,
+  release: Release,
+  source: WeeklySource,
+): WeeklyTrack {
+  return {
+    id: track.id,
+    uri: track.uri,
+    artistName: track.artists[0]?.name ?? release.artistName,
+    title: track.name,
+    source,
+  };
+}
+
+async function watchedReleases(
+  userId: Types.ObjectId,
+  since: Date,
+): Promise<Release[]> {
+  const watchlist = await WatchlistModel.findOne({ userId }).lean();
+  if (!watchlist) {
+    return [];
+  }
+  return ReleaseModel.find({
+    artistId: { $in: watchedIds(watchlist) },
+    releaseDate: { $gte: localDay(since) },
+  })
+    .sort({ releaseDate: -1 })
+    .lean();
+}
+
+async function albumTracksOrEmpty(
+  spotify: AlbumTracksApi,
+  release: Release,
+): Promise<SpotifyAlbumTrack[]> {
+  try {
+    return await spotify.albumTracks(release.id);
+  } catch (e) {
+    logger.warn(`Tunelore weekly: tracks of release ${release.id} failed`, e);
+    return [];
+  }
+}
+
+/** Title track, else the first track over 60 s, else the first track. */
+export function pickReleaseTrack(
+  release: { title: string },
+  tracks: SpotifyAlbumTrack[],
+): SpotifyAlbumTrack | undefined {
+  const title = normalizeText(release.title);
+  return (
+    tracks.find((t) => normalizeText(t.name) === title) ??
+    tracks.find((t) => t.duration_ms > 60_000) ??
+    tracks[0]
+  );
+}
+
+export async function releaseTracks(
+  userId: Types.ObjectId,
+  spotify: AlbumTracksApi,
+  now: Date,
+  limit: number,
+): Promise<WeeklyTrack[]> {
+  const result: WeeklyTrack[] = [];
+  for (const release of await watchedReleases(userId, daysBefore(now, 7))) {
+    if (result.length >= limit) break;
+    const pick = pickReleaseTrack(
+      release,
+      await albumTracksOrEmpty(spotify, release),
+    );
+    if (pick) {
+      result.push(fromAlbumTrack(pick, release, "release"));
+    }
+  }
+  return result;
+}
+
+export async function topTracks(
+  userId: Types.ObjectId,
+  now: Date,
+  limit: number,
+): Promise<WeeklyTrack[]> {
+  const stats = await trackStats(userId, daysBefore(now, 7));
+  return toTracks(
+    stats.map((s) => s._id),
+    "top",
+    limit,
+  );
+}
+
+export async function topArtistNames(
+  userId: Types.ObjectId,
+  days: number,
+  limit: number,
+  now: Date,
+): Promise<string[]> {
+  const rows = await InfosModel.aggregate<{ _id: string }>([
+    {
+      $match: {
+        owner: userId,
+        played_at: { $gte: daysBefore(now, days) },
+        blacklistedBy: { $exists: false },
+      },
+    },
+    { $group: { _id: "$primaryArtistId", count: { $sum: 1 } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: limit },
+  ]);
+  const artists = await ArtistModel.find(
+    { id: { $in: rows.map((r) => r._id) } },
+    { id: 1, name: 1 },
+  ).lean();
+  const names = new Map(artists.map((a) => [a.id, a.name]));
+  return rows.flatMap((r) => names.get(r._id) ?? []);
+}
+
+function playedIds(
+  userId: Types.ObjectId,
+  days: number,
+  now: Date,
+): Promise<string[]> {
+  return InfosModel.distinct("id", {
+    owner: userId,
+    played_at: { $gte: daysBefore(now, days) },
+  });
+}
+
+export async function playedSince(
+  userId: Types.ObjectId,
+  days: number,
+  now: Date,
+): Promise<Played> {
+  const ids = await playedIds(userId, days, now);
+  const meta = await trackMeta(ids);
+  return {
+    ids: new Set(ids),
+    keys: new Set(
+      [...meta.values()].map((m) => trackKey(m.artistName, m.title)),
+    ),
+  };
+}
+
+/**
+ * Forgotten favourites (≥3 plays in 180 days, none in the last 30), then
+ * never-played tracks of Radar releases from the last 90 days, at most 2 per
+ * release.
+ */
+export async function fallbackTracks(
+  userId: Types.ObjectId,
+  spotify: AlbumTracksApi,
+  now: Date,
+  limit: number,
+): Promise<WeeklyTrack[]> {
+  const recentCutoff = daysBefore(now, 30);
+  const favourites = (await trackStats(userId, daysBefore(now, 180)))
+    .filter((s) => s.count >= 3 && s.last < recentCutoff)
+    .map((s) => s._id);
+  const result = await toTracks(favourites, "fallback", limit);
+  if (result.length >= limit) {
+    return result;
+  }
+
+  const played = new Set(await playedIds(userId, 3650, now));
+  for (const release of await watchedReleases(userId, daysBefore(now, 90))) {
+    if (result.length >= limit) break;
+    const fresh = (await albumTracksOrEmpty(spotify, release))
+      .filter((t) => !played.has(t.id))
+      .slice(0, 2);
+    for (const track of fresh) {
+      if (result.length >= limit) break;
+      result.push(fromAlbumTrack(track, release, "fallback"));
+    }
+  }
+  return result;
+}
