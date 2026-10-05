@@ -109,7 +109,8 @@ async function watchedReleases(
   }
   return ReleaseModel.find({
     artistId: { $in: watchedIds(watchlist) },
-    releaseDate: { $gte: localDay(since) },
+    // Exclusive: on a weekly build the day 7 days back was last build's day.
+    releaseDate: { $gt: localDay(since) },
   })
     .sort({ releaseDate: -1 })
     .lean();

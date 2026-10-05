@@ -110,6 +110,23 @@ describe("releaseTracks", () => {
     });
   });
 
+  it("leaves out last week's release day, which the previous build used", async () => {
+    const user = await makeUser();
+    await watch(user._id, ["a"]);
+    await ReleaseModel.insertMany([
+      releaseFixture("r-last-fri", {
+        artistId: "a",
+        releaseDate: "2026-10-02",
+      }),
+      releaseFixture("r-sat", { artistId: "a", releaseDate: "2026-10-03" }),
+    ]);
+    const spotify = {
+      albumTracks: vi.fn(async (id: string) => [albumTrack(`${id}-t`, "x")]),
+    };
+    const result = await releaseTracks(user._id, spotify, NOW, 15);
+    expect(result.map((t) => t.id)).toEqual(["r-sat-t"]);
+  });
+
   it("skips a release whose album tracks call fails", async () => {
     const user = await makeUser();
     await watch(user._id, ["a"]);

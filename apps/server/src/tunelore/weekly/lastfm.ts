@@ -10,6 +10,19 @@ import type { WeeklyTrack } from "./types";
 const API_URL = "https://ws.audioscrobbler.com/2.0/";
 const UNWANTED_VERSION = /\b(live|remaster(ed)?|acoustic|demo)\b/i;
 const TRACKS_PER_ARTIST = 2;
+/** Last.fm error 6: the artist is unknown. Only that artist is skipped. */
+const NOT_FOUND = 6;
+
+async function unlessNotFound<T>(load: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await load();
+  } catch (e) {
+    if (e instanceof LastfmError && e.code === NOT_FOUND) {
+      return [];
+    }
+    throw e;
+  }
+}
 
 export class LastfmError extends Error {
   constructor(
@@ -116,7 +129,9 @@ async function rankSimilarArtists(
   const seedKeys = new Set(seeds.map(normalizeText));
   const scores = new Map<string, { name: string; score: number }>();
   for (const seed of seeds) {
-    for (const { name, match } of await lastfm.similarArtists(seed)) {
+    for (const { name, match } of await unlessNotFound(() =>
+      lastfm.similarArtists(seed),
+    )) {
       const key = normalizeText(name);
       if (seedKeys.has(key)) continue;
       const entry = scores.get(key) ?? { name, score: 0 };
@@ -157,7 +172,9 @@ export async function similarTracks(
     for (const artist of await rankSimilarArtists(seeds, deps.lastfm)) {
       if (result.length >= limit) break;
       let fromArtist = 0;
-      for (const track of await deps.lastfm.topTracks(artist)) {
+      for (const track of await unlessNotFound(() =>
+        deps.lastfm.topTracks(artist),
+      )) {
         if (fromArtist >= TRACKS_PER_ARTIST || result.length >= limit) break;
         if (played.keys.has(trackKey(track.artist, track.title))) continue;
         const match = pickSpotifyMatch(

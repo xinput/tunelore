@@ -243,6 +243,34 @@ describe("similarTracks", () => {
     expect(tracks.map((t) => t.title)).toEqual(["c1"]);
   });
 
+  it("skips a seed or similar artist that Last.fm does not know (error 6)", async () => {
+    const lastfm = fakeLastfm(
+      {
+        B: [
+          { name: "C", match: 1 },
+          { name: "D", match: 0.5 },
+        ],
+      },
+      { D: ["d1"] },
+    );
+    lastfm.similarArtists.mockImplementation(async (a: string) => {
+      if (a === "Unknown") throw new LastfmError(6, "Artist not found");
+      return [
+        { name: "C", match: 1 },
+        { name: "D", match: 0.5 },
+      ];
+    });
+    lastfm.topTracks.mockImplementation(async (a: string) => {
+      if (a === "C") throw new LastfmError(6, "Artist not found");
+      return [{ title: "d1", artist: "D" }];
+    });
+    const tracks = await similarTracks(
+      { seeds: ["Unknown", "B"], played: nothingPlayed(), limit: 10 },
+      { lastfm, spotify: fakeSpotify() },
+    );
+    expect(tracks.map((t) => t.title)).toEqual(["d1"]);
+  });
+
   it("skips tracks without a Spotify match or whose search fails", async () => {
     const lastfm = fakeLastfm(
       { A: [{ name: "C", match: 1 }] },
