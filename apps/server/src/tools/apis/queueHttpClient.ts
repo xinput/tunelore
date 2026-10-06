@@ -204,7 +204,9 @@ export class QueuedHttpClient {
       await this.sleep(retryAfterMs);
     }
 
-    const data = await response.json();
+    // Tunelore: some writes (e.g. PUT /playlists/{id}) answer with an empty body.
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : null;
     queueItem.resolve({
       data,
       status: response.status,
