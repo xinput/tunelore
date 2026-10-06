@@ -7,6 +7,8 @@ export type WeeklyTrack = {
   artistName: string;
   title: string;
   source: WeeklySource;
+  /** Spotify id of the primary artist, when known. */
+  artistId?: string;
 };
 
 export type WeeklyCaps = { total: number; releasesCap: number; topCap: number };
