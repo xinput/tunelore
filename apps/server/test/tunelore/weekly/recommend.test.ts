@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { DeezerClient } from "../../../src/tunelore/weekly/deezer";
-import { LastfmError, type LastfmClient } from "../../../src/tunelore/weekly/lastfm";
+import {
+  LastfmError,
+  type LastfmClient,
+} from "../../../src/tunelore/weekly/lastfm";
 import { artistKey, trackKey } from "../../../src/tunelore/weekly/normalize";
 import {
   recommendTracks,
@@ -148,7 +151,10 @@ describe("recommendTracks", () => {
       input({
         limit: 50,
         known: new Set([artistKey("Known")]),
-        ignored: { ids: new Set(["sp-IgnoredById"]), names: new Set([artistKey("Ignored")]) },
+        ignored: {
+          ids: new Set(["sp-IgnoredById"]),
+          names: new Set([artistKey("Ignored")]),
+        },
         played: { ids: new Set(), keys: new Set([trackKey("Ok", "Ok 1")]) },
       }),
       {

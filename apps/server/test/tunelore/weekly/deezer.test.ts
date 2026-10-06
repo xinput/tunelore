@@ -46,7 +46,9 @@ describe("createDeezerClient", () => {
       url.pathname.endsWith("/related")
         ? jsonResponse({ data: [{ id: 2, name: "While She Sleeps" }] })
         : jsonResponse({
-            data: [{ title: "Machine", artist: { id: 159126, name: "Architects" } }],
+            data: [
+              { title: "Machine", artist: { id: 159126, name: "Architects" } },
+            ],
           }),
     );
     const client = createDeezerClient(noSleep);

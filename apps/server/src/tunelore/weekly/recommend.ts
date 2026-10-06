@@ -69,10 +69,14 @@ async function similarLists(
     });
   }
   if (deezer) {
-    const related = await orElse(`Deezer related to ${seed.name}`, [], async () => {
-      const found = await deezer.searchArtist(seed.name);
-      return found ? deezer.related(found.id) : [];
-    });
+    const related = await orElse(
+      `Deezer related to ${seed.name}`,
+      [],
+      async () => {
+        const found = await deezer.searchArtist(seed.name);
+        return found ? deezer.related(found.id) : [];
+      },
+    );
     lists.push({
       seed: seed.name,
       source: "deezer",
@@ -148,7 +152,12 @@ export async function recommendTracks(
     const fresh = (await topTracksOf(artist, deps)).filter(
       (t) => !played.keys.has(trackKey(t.artist, t.title)),
     );
-    const picks = weightedSample(fresh, () => 1, TRACKS_PER_ARTIST, deps.random);
+    const picks = weightedSample(
+      fresh,
+      () => 1,
+      TRACKS_PER_ARTIST,
+      deps.random,
+    );
     for (const track of picks) {
       if (result.length >= limit) break;
       const match = pickSpotifyMatch(

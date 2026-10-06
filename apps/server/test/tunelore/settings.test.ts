@@ -132,7 +132,25 @@ describe("weekly settings", () => {
       playlistId: null,
       lastBuiltAt: null,
       lastAttemptAt: null,
+      lastRecommended: [],
     });
+  });
+
+  it("stores lastRecommended as an array", async () => {
+    const id = new Types.ObjectId();
+    await setWeeklyState(id, {
+      lastRecommended: [{ artistId: "x", artistName: "X" }],
+    });
+    expect((await getSettings(id)).weekly.lastRecommended).toEqual([
+      { artistId: "x", artistName: "X" },
+    ]);
+  });
+
+  it("rejects lastRecommended in a settings patch", () => {
+    expect(
+      settingsPatchSchema.safeParse({ weekly: { lastRecommended: [] } })
+        .success,
+    ).toBe(false);
   });
 
   it("fills weekly defaults for settings saved before it existed", async () => {
@@ -170,6 +188,7 @@ describe("weekly settings", () => {
       playlistId: null,
       lastBuiltAt: null,
       lastAttemptAt: null,
+      lastRecommended: [],
     });
     expect(isWeeklyDue(weekly, new Date(2026, 9, 9, 6, 15))).toBe(true);
   });

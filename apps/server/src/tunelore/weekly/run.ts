@@ -7,21 +7,28 @@ import { getTuneloreEnv } from "../env";
 import type { TlSettings } from "../models";
 import { runReleaseSync } from "../releases";
 import { getSettings, isWeeklyDue, setWeeklyState } from "../settings";
-import { createLastfmClient, type LastfmClient, similarTracks } from "./lastfm";
+import { ignoredArtists } from "../untracked";
+import { createDeezerClient, type DeezerClient } from "./deezer";
+import { createLastfmClient, type LastfmClient } from "./lastfm";
 import { mixWeekly } from "./mix";
 import { type PlaylistApi, writeWeeklyPlaylist } from "./playlist";
+import { recommendTracks } from "./recommend";
 import {
   type AlbumTracksApi,
   fallbackTracks,
+  knownArtistKeys,
   playedSince,
   releaseTracks,
-  topArtistNames,
+  topArtists,
   topTracks,
 } from "./sources";
 import type { WeeklyTrack } from "./types";
 
 /** Extra fallback candidates, since the mixer drops duplicates. */
 const FALLBACK_SLACK = 5;
+/** Seeds for recommendations: top artists of the last 28 days. */
+const SEED_DAYS = 28;
+const SEED_COUNT = 15;
 
 export type WeeklySpotify = AlbumTracksApi &
   PlaylistApi &
@@ -30,6 +37,8 @@ export type WeeklySpotify = AlbumTracksApi &
 export type WeeklyDeps = {
   spotifyFor(userId: string): WeeklySpotify;
   lastfm: LastfmClient | null;
+  deezer: DeezerClient | null;
+  random(): number;
   syncReleases(userId: Types.ObjectId): Promise<void>;
   now(): Date;
 };
@@ -39,6 +48,8 @@ export function defaultWeeklyDeps(): WeeklyDeps {
   return {
     spotifyFor: (userId) => new SpotifyAPI(userId),
     lastfm: key ? createLastfmClient(key) : null,
+    deezer: createDeezerClient(),
+    random: Math.random,
     syncReleases: (userId) => runReleaseSync({}, { userIds: [userId] }),
     now: () => new Date(),
   };
@@ -55,6 +66,19 @@ async function orEmpty(
     logger.warn(`Tunelore weekly: ${what} failed`, e);
     return [];
   }
+}
+
+/** Distinct primary artists of the recommendation tracks, in playlist order. */
+function recommendedArtists(
+  tracks: WeeklyTrack[],
+): TlSettings["weekly"]["lastRecommended"] {
+  const seen = new Map<string, string>();
+  for (const t of tracks) {
+    if (t.source === "recommendation" && t.artistId && !seen.has(t.artistId)) {
+      seen.set(t.artistId, t.artistName);
+    }
+  }
+  return [...seen].map(([artistId, artistName]) => ({ artistId, artistName }));
 }
 
 async function buildForUser(
@@ -83,17 +107,19 @@ async function buildForUser(
   );
   const remaining = weekly.total - release.length - top.length;
 
-  const lastfm = deps.lastfm;
+  const { lastfm, deezer } = deps;
   const recommendation =
-    lastfm && remaining > 0
-      ? await orEmpty("Last.fm recommendations", async () =>
-          similarTracks(
+    (lastfm || deezer) && remaining > 0
+      ? await orEmpty("recommendations", async () =>
+          recommendTracks(
             {
-              seeds: await topArtistNames(userId, 28, 5, now),
+              seeds: await topArtists(userId, SEED_DAYS, SEED_COUNT, now),
+              known: await knownArtistKeys(userId, now),
+              ignored: await ignoredArtists(userId),
               played: await playedSince(userId, 90, now),
               limit: remaining,
             },
-            { lastfm, spotify },
+            { lastfm, deezer, spotify, random: () => deps.random() },
           ),
         )
       : [];
@@ -107,7 +133,10 @@ async function buildForUser(
 
   const tracks = mixWeekly({ release, top, recommendation, fallback }, weekly);
   await writeWeeklyPlaylist(userId, spotify, tracks, weekly.playlistId, now);
-  await setWeeklyState(userId, { lastBuiltAt: now });
+  await setWeeklyState(userId, {
+    lastBuiltAt: now,
+    lastRecommended: recommendedArtists(tracks),
+  });
   logger.info(
     `[tunelore] weekly playlist for user ${userId}: ${tracks.length} tracks`,
   );

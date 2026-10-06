@@ -73,6 +73,8 @@ export interface TlSettings {
     lastBuiltAt: Date | null;
     /** Start of the latest build, successful or not; spaces out retries. */
     lastAttemptAt: Date | null;
+    /** Artists recommended by the last successful build, in playlist order. */
+    lastRecommended: { artistId: string; artistName: string }[];
   };
 }
 
@@ -216,6 +218,10 @@ const settingsSchema = new Schema<TlSettings>(
       playlistId: { type: String, default: null },
       lastBuiltAt: { type: Date, default: null },
       lastAttemptAt: { type: Date, default: null },
+      lastRecommended: {
+        type: [{ artistId: String, artistName: String, _id: false }],
+        default: [],
+      },
     },
   },
   { minimize: false },

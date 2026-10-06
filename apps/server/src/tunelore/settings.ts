@@ -99,6 +99,7 @@ function weeklyDefaults(): TlSettings["weekly"] {
     playlistId: null,
     lastBuiltAt: null,
     lastAttemptAt: null,
+    lastRecommended: [],
   };
 }
 
@@ -144,7 +145,12 @@ function flatten(
     if (v === undefined) {
       continue;
     }
-    if (v !== null && typeof v === "object" && !(v instanceof Date)) {
+    if (
+      v !== null &&
+      typeof v === "object" &&
+      !(v instanceof Date) &&
+      !Array.isArray(v)
+    ) {
       flatten(v, `${prefix}${key}.`, out);
     } else {
       out[`${prefix}${key}`] = v;
@@ -197,7 +203,12 @@ export async function setReleasesSyncedAt(
 
 export async function setWeeklyState(
   userId: UserId,
-  fields: { playlistId?: string; lastBuiltAt?: Date; lastAttemptAt?: Date },
+  fields: {
+    playlistId?: string;
+    lastBuiltAt?: Date;
+    lastAttemptAt?: Date;
+    lastRecommended?: TlSettings["weekly"]["lastRecommended"];
+  },
 ): Promise<void> {
   await setFields(userId, flatten(fields, "weekly."));
 }

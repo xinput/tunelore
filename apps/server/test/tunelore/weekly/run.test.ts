@@ -7,6 +7,8 @@ import {
   setWeeklyState,
   updateSettings,
 } from "../../../src/tunelore/settings";
+import { untrackArtist } from "../../../src/tunelore/untracked";
+import type { DeezerClient } from "../../../src/tunelore/weekly/deezer";
 import type { LastfmClient } from "../../../src/tunelore/weekly/lastfm";
 import {
   runWeeklyBuild,
@@ -65,6 +67,8 @@ function deps(
   const spotifyFor = vi.fn((id: string) => spotifyByUser[id] ?? fallback);
   const result: WeeklyDeps = {
     lastfm: null,
+    deezer: null,
+    random: () => 0.5,
     syncReleases: vi.fn(async () => {}),
     now: () => NOW,
     ...overrides,
@@ -82,6 +86,17 @@ async function enabledUser() {
 async function weeklyTop(userId: Types.ObjectId) {
   await knownTrack("top1", "Top One", "a1", "A1");
   await playTrack(userId, "top1", "a1", [daysAgo(1)]);
+}
+
+/** Deezer fake: every seed has `artist` as its only related artist. */
+function deezerSuggesting(artist: string): DeezerClient {
+  return {
+    searchArtist: vi.fn(async (name: string) => ({ id: 1, name })),
+    related: vi.fn(async () => [{ id: 2, name: artist }]),
+    topTracks: vi.fn(async () => [
+      { title: `${artist.toLowerCase()}1`, artist },
+    ]),
+  };
 }
 
 const urisOf = (s: FakeSpotify) => s.replacePlaylist.mock.calls[0]?.[1] ?? [];
@@ -157,6 +172,77 @@ describe("runWeeklyBuild", () => {
       "spotify:track:top1",
       "spotify:track:C-c1",
     ]);
+  });
+
+  it("stores the recommended artists after a successful build", async () => {
+    const user = await enabledUser();
+    await weeklyTop(user._id);
+    const spotify = fakeSpotify();
+    await runWeeklyBuild(
+      deps(
+        { [user._id.toString()]: spotify },
+        { deezer: deezerSuggesting("C") },
+      ),
+      { onlyDue: true },
+    );
+    expect(urisOf(spotify)).toContain("spotify:track:C-c1");
+    expect((await getSettings(user._id)).weekly.lastRecommended).toEqual([
+      { artistId: "C", artistName: "C" },
+    ]);
+  });
+
+  it("keeps lastRecommended when the build fails", async () => {
+    const user = await enabledUser();
+    await weeklyTop(user._id);
+    await setWeeklyState(user._id, {
+      lastRecommended: [{ artistId: "old", artistName: "Old" }],
+    });
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValue(new Error("403"));
+    await runWeeklyBuild(
+      deps(
+        { [user._id.toString()]: spotify },
+        { deezer: deezerSuggesting("C") },
+      ),
+      { onlyDue: true },
+    );
+    expect((await getSettings(user._id)).weekly.lastRecommended).toEqual([
+      { artistId: "old", artistName: "Old" },
+    ]);
+  });
+
+  it("skips ignored artists", async () => {
+    const user = await enabledUser();
+    await weeklyTop(user._id);
+    await untrackArtist(user._id, "C", "C");
+    const spotify = fakeSpotify();
+    await runWeeklyBuild(
+      deps(
+        { [user._id.toString()]: spotify },
+        { deezer: deezerSuggesting("C") },
+      ),
+      { onlyDue: true },
+    );
+    expect(urisOf(spotify)).not.toContain("spotify:track:C-c1");
+    expect((await getSettings(user._id)).weekly.lastRecommended).toEqual([]);
+  });
+
+  it("still builds when both recommendation sources fail", async () => {
+    const user = await enabledUser();
+    await weeklyTop(user._id);
+    const down = new Error("down");
+    const deezer: DeezerClient = {
+      searchArtist: vi.fn(async () => Promise.reject(down)),
+      related: vi.fn(async () => Promise.reject(down)),
+      topTracks: vi.fn(async () => Promise.reject(down)),
+    };
+    const spotify = fakeSpotify();
+    await runWeeklyBuild(deps({ [user._id.toString()]: spotify }, { deezer }), {
+      onlyDue: true,
+    });
+    expect(deezer.searchArtist).toHaveBeenCalled();
+    expect(urisOf(spotify)).toEqual(["spotify:track:top1"]);
+    expect((await getSettings(user._id)).weekly.lastBuiltAt).toEqual(NOW);
   });
 
   it("builds from releases and fallback for a user without plays this week", async () => {
