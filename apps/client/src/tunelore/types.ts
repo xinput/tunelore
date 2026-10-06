@@ -51,6 +51,8 @@ export interface UntrackedArtist {
   artistId: string;
   artistName: string;
   at: string;
+  /** Tunelore has the artist (an artist page exists). */
+  inLibrary?: boolean;
 }
 
 export type Reasons = { followed: boolean; plays: number };

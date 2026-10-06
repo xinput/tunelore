@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { recommendedRows } from "./recommended";
+import { ignoredIdSet, recommendedRows, spotifyArtistUrl } from "./recommended";
 
 const list = Array.from({ length: 12 }, (_, i) => ({
   artistId: `a${i}`,
@@ -27,5 +27,27 @@ describe("recommendedRows", () => {
       rows: [],
       hiddenCount: 0,
     });
+  });
+});
+
+describe("ignoredIdSet", () => {
+  it("merges the loaded list with artists ignored on this page", () => {
+    const set = ignoredIdSet(
+      [{ artistId: "a", artistName: "A", at: "", inLibrary: true }],
+      new Set(["b"]),
+    );
+    expect([...set].sort()).toEqual(["a", "b"]);
+  });
+
+  it("still hides artists ignored on this page when the list is not loaded", () => {
+    expect([...ignoredIdSet(null, new Set(["b"]))]).toEqual(["b"]);
+  });
+});
+
+describe("spotifyArtistUrl", () => {
+  it("links to the artist on Spotify", () => {
+    expect(spotifyArtistUrl("4NHQ")).toBe(
+      "https://open.spotify.com/artist/4NHQ",
+    );
   });
 });

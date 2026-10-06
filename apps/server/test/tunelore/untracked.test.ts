@@ -6,7 +6,7 @@ import {
   untrackArtist,
 } from "../../src/tunelore/untracked";
 import { artistKey } from "../../src/tunelore/weekly/normalize";
-import { makeUser, useMemoryMongo } from "./helpers";
+import { knownTrack, makeUser, useMemoryMongo } from "./helpers";
 
 useMemoryMongo();
 
@@ -34,5 +34,19 @@ describe("untrackArtist", () => {
     expect(
       (await listUntrackedArtists(user._id)).map((a) => a.artistId),
     ).toEqual(["stranger"]);
+  });
+});
+
+describe("listUntrackedArtists", () => {
+  it("says whether Tunelore knows the artist, so the client can link it", async () => {
+    const user = await makeUser();
+    await knownTrack("t1", "Song", "known", "Known");
+    await untrackArtist(user._id, "known", "Known");
+    await untrackArtist(user._id, "stranger", "Stranger");
+    const list = await listUntrackedArtists(user._id);
+    expect(list.map((a) => [a.artistId, a.inLibrary])).toEqual([
+      ["known", true],
+      ["stranger", false],
+    ]);
   });
 });

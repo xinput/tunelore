@@ -10,6 +10,7 @@ import { tuneloreApi } from "../api";
 import ArtistLink from "../common/ArtistLink";
 import type { TuneloreFeed } from "../common/useTuneloreFeed";
 import type { UntrackedArtist } from "../types";
+import { spotifyArtistUrl } from "./recommended";
 
 import s from "./index.module.css";
 
@@ -58,7 +59,18 @@ export default function UntrackedArtists({ feed }: UntrackedArtistsProps) {
       {data?.map((a) => (
         <SettingLine
           key={a.artistId}
-          left={<ArtistLink id={a.artistId} name={a.artistName} />}
+          left={
+            a.inLibrary === false ? (
+              <a
+                href={spotifyArtistUrl(a.artistId)}
+                target="_blank"
+                rel="noreferrer">
+                {a.artistName}
+              </a>
+            ) : (
+              <ArtistLink id={a.artistId} name={a.artistName} />
+            )
+          }
           right={
             <Button
               size="small"

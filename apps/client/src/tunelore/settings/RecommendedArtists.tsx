@@ -8,7 +8,12 @@ import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
 import type { TuneloreFeed } from "../common/useTuneloreFeed";
 import type { UntrackedArtist } from "../types";
-import { recommendedRows, type RecommendedArtist } from "./recommended";
+import {
+  ignoredIdSet,
+  recommendedRows,
+  spotifyArtistUrl,
+  type RecommendedArtist,
+} from "./recommended";
 
 import s from "./index.module.css";
 
@@ -25,9 +30,10 @@ export default function RecommendedArtists({
   const dispatch = useAppDispatch();
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [justIgnored, setJustIgnored] = useState<Set<string>>(new Set());
   const ignoredIds = useMemo(
-    () => new Set((ignored.data ?? []).map((a) => a.artistId)),
-    [ignored.data],
+    () => ignoredIdSet(ignored.data, justIgnored),
+    [ignored.data, justIgnored],
   );
   const { rows, hiddenCount } = recommendedRows(list, ignoredIds, showAll);
 
@@ -39,10 +45,13 @@ export default function RecommendedArtists({
     setBusy(true);
     try {
       await tuneloreApi.untrackArtist(artist.artistId, artist.artistName);
-      ignored.mutate((current) => [
-        ...current,
-        { ...artist, at: new Date().toISOString() },
-      ]);
+      setJustIgnored((current) => new Set(current).add(artist.artistId));
+      ignored.mutate((current) =>
+        [
+          ...current,
+          { ...artist, at: new Date().toISOString(), inLibrary: false },
+        ].sort((a, b) => a.artistName.localeCompare(b.artistName)),
+      );
     } catch {
       dispatch(
         alertMessage({ level: "error", message: "Could not ignore artist" }),
@@ -62,7 +71,7 @@ export default function RecommendedArtists({
           key={a.artistId}
           left={
             <a
-              href={`https://open.spotify.com/artist/${encodeURIComponent(a.artistId)}`}
+              href={spotifyArtistUrl(a.artistId)}
               target="_blank"
               rel="noreferrer">
               {a.artistName}
