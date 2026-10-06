@@ -28,7 +28,7 @@ function result(id: string, name: string, artist: string): SpotifySearchTrack {
 }
 
 describe("createLastfmClient", () => {
-  it("sends method, artist, key, json format and limit 10", async () => {
+  it("sends method, artist, key, json format and limit 20 for similar artists", async () => {
     const fetch = stubFetch(() =>
       jsonResponse({
         similarartists: { artist: [{ name: "Deftones", match: "0.87" }] },
@@ -50,8 +50,26 @@ describe("createLastfmClient", () => {
       artist: "Korn",
       api_key: "KEY",
       format: "json",
-      limit: "10",
+      limit: "20",
     });
+  });
+
+  it("asks for 10 top tracks", async () => {
+    const fetch = stubFetch(() => jsonResponse({ toptracks: { track: [] } }));
+    const client = createLastfmClient("KEY", { sleep: async () => {} });
+    await client.topTracks("Korn");
+    const url = new URL(String(fetch.mock.calls[0]![0]));
+    expect(url.searchParams.get("method")).toBe("artist.gettoptracks");
+    expect(url.searchParams.get("limit")).toBe("10");
+  });
+
+  it("passes an abort signal so a hung request times out", async () => {
+    const fetch = stubFetch(() =>
+      jsonResponse({ similarartists: { artist: [] } }),
+    );
+    const client = createLastfmClient("KEY", { sleep: async () => {} });
+    await client.similarArtists("Korn");
+    expect(fetch.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("maps top tracks", async () => {

@@ -48,14 +48,23 @@ type LastfmBody = {
 /** Requests are sequential with `gapMs` between them (Last.fm asks for ≤5/s). */
 export function createLastfmClient(
   apiKey: string,
-  opts: { gapMs?: number; sleep?: (ms: number) => Promise<void> } = {},
+  opts: {
+    gapMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+    timeoutMs?: number;
+  } = {},
 ): LastfmClient {
   const gapMs = opts.gapMs ?? 250;
+  const timeoutMs = opts.timeoutMs ?? 10_000;
   const sleep =
     opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   let calls = 0;
 
-  const call = async (method: string, artist: string): Promise<LastfmBody> => {
+  const call = async (
+    method: string,
+    artist: string,
+    limit: number,
+  ): Promise<LastfmBody> => {
     if (calls++ > 0) {
       await sleep(gapMs);
     }
@@ -65,10 +74,10 @@ export function createLastfmClient(
       artist,
       api_key: apiKey,
       format: "json",
-      limit: "10",
+      limit: String(limit),
       autocorrect: "1",
     }).toString();
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     const body = (await res.json().catch(() => null)) as LastfmBody | null;
     if (!res.ok || !body || body.error) {
       throw new LastfmError(
@@ -81,14 +90,14 @@ export function createLastfmClient(
 
   return {
     async similarArtists(artist) {
-      const body = await call("artist.getsimilar", artist);
+      const body = await call("artist.getsimilar", artist, 20);
       return (body.similarartists?.artist ?? []).map((a) => ({
         name: a.name,
         match: Number(a.match) || 0,
       }));
     },
     async topTracks(artist) {
-      const body = await call("artist.gettoptracks", artist);
+      const body = await call("artist.gettoptracks", artist, 10);
       return (body.toptracks?.track ?? []).map((t) => ({
         title: t.name,
         artist: t.artist.name,
