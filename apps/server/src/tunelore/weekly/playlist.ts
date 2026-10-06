@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 
+import { HttpError } from "../../tools/apis/queueHttpClient";
 import type { SpotifyAPI } from "../../tools/apis/spotifyApi";
 import { setWeeklyState } from "../settings";
 import type { WeeklyTrack } from "./types";
@@ -8,10 +9,7 @@ export const WEEKLY_PLAYLIST_NAME = "Tunelore Weekly";
 
 export type PlaylistApi = Pick<
   SpotifyAPI,
-  | "playlists"
-  | "createPrivatePlaylist"
-  | "replacePlaylist"
-  | "setPlaylistDescription"
+  "createPrivatePlaylist" | "replacePlaylist" | "setPlaylistDescription"
 >;
 
 /** For example "Updated Fri 9 Oct · 12 new · 20 top · 18 for you". */
@@ -33,10 +31,22 @@ export function weeklyDescription(tracks: WeeklyTrack[], now: Date): string {
   return `Updated ${date} · ${fresh} new · ${top} top · ${forYou} for you`;
 }
 
+async function createWeeklyPlaylist(
+  userId: Types.ObjectId,
+  spotify: PlaylistApi,
+): Promise<string> {
+  const playlistId = await spotify.createPrivatePlaylist(WEEKLY_PLAYLIST_NAME);
+  await setWeeklyState(userId, { playlistId });
+  return playlistId;
+}
+
 /**
- * Writes the tracks to the user's weekly playlist, creating it when the stored
- * one is missing (never created, or deleted in Spotify). A new playlist id is
- * saved at once; `lastBuiltAt` is left to the caller.
+ * Writes the tracks to the user's weekly playlist. The stored id is used as
+ * is: /me/playlists hides private playlists without the
+ * playlist-read-private scope, so it cannot tell whether the playlist still
+ * exists. A new playlist is created when none is stored or Spotify answers
+ * 404 for the stored one; its id is saved at once. `lastBuiltAt` is left to
+ * the caller.
  */
 export async function writeWeeklyPlaylist(
   userId: Types.ObjectId,
@@ -48,18 +58,21 @@ export async function writeWeeklyPlaylist(
   if (tracks.length === 0) {
     throw new Error("Tunelore weekly: no tracks to write");
   }
-  let playlistId = currentPlaylistId;
-  if (
-    playlistId === null ||
-    !(await spotify.playlists()).some((p) => p.id === playlistId)
-  ) {
-    playlistId = await spotify.createPrivatePlaylist(WEEKLY_PLAYLIST_NAME);
-    await setWeeklyState(userId, { playlistId });
+  const uris = tracks.map((t) => t.uri);
+  let playlistId =
+    currentPlaylistId ?? (await createWeeklyPlaylist(userId, spotify));
+  try {
+    await spotify.replacePlaylist(playlistId, uris);
+  } catch (e) {
+    if (
+      currentPlaylistId === null ||
+      !(e instanceof HttpError && e.status === 404)
+    ) {
+      throw e;
+    }
+    playlistId = await createWeeklyPlaylist(userId, spotify);
+    await spotify.replacePlaylist(playlistId, uris);
   }
-  await spotify.replacePlaylist(
-    playlistId,
-    tracks.map((t) => t.uri),
-  );
   await spotify.setPlaylistDescription(
     playlistId,
     weeklyDescription(tracks, now),

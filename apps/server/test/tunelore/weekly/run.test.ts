@@ -49,7 +49,6 @@ function fakeSpotify() {
         artists: [{ id: artist, name: artist }],
       },
     ]),
-    playlists: vi.fn(async () => []),
     createPrivatePlaylist: vi.fn(async () => "new-id"),
     replacePlaylist: vi.fn(async (_id: string, _uris: string[]) => {}),
     setPlaylistDescription: vi.fn(async () => {}),

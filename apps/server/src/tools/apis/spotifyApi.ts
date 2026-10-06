@@ -120,7 +120,7 @@ export class SpotifyAPI {
       const chk = chunks[i]!;
 
       const client = await this.checkToken();
-      await client.post(`/playlists/${id}/tracks`, {
+      await client.post(`/playlists/${id}/items`, {
         data: { uris: chk.map((trackId) => `spotify:track:${trackId}`) },
       });
     }
@@ -268,7 +268,7 @@ export class SpotifyAPI {
   /** Replaces all items of the playlist; Spotify accepts up to 100 uris. */
   public async replacePlaylist(id: string, uris: string[]): Promise<void> {
     const client = await this.checkToken();
-    await client.put(`/playlists/${id}/tracks`, { data: { uris } });
+    await client.put(`/playlists/${id}/items`, { data: { uris } });
   }
 
   public async setPlaylistDescription(

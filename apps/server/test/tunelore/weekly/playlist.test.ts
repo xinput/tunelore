@@ -1,6 +1,8 @@
 import { Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 
+import { HttpError } from "../../../src/tools/apis/queueHttpClient";
+import { SpotifyAPI } from "../../../src/tools/apis/spotifyApi";
 import { getSettings } from "../../../src/tunelore/settings";
 import {
   weeklyDescription,
@@ -26,11 +28,11 @@ function tracks(source: WeeklySource, n: number): WeeklyTrack[] {
   }));
 }
 
-function fakeSpotify(existing: string[] = []) {
+const notFound = () =>
+  new HttpError({ status: 404, statusText: "Not Found", body: "" });
+
+function fakeSpotify() {
   return {
-    playlists: vi.fn(async () =>
-      existing.map((id) => ({ id, name: "x", owner: { id: "me" } })),
-    ),
     createPrivatePlaylist: vi.fn(async () => "new-id"),
     replacePlaylist: vi.fn(async () => {}),
     setPlaylistDescription: vi.fn(async () => {}),
@@ -66,27 +68,38 @@ describe("writeWeeklyPlaylist", () => {
     expect((await getSettings(userId)).weekly.playlistId).toBe("new-id");
   });
 
-  it("reuses the stored playlist when it is still in /me/playlists", async () => {
+  it("reuses the stored playlist without looking it up", async () => {
+    // /me/playlists hides private playlists without playlist-read-private,
+    // so a lookup there made every build create a new playlist.
     const userId = new Types.ObjectId();
-    const spotify = fakeSpotify(["other", "pl1"]);
+    const spotify = fakeSpotify();
     expect(await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW)).toBe(
       "pl1",
     );
     expect(spotify.createPrivatePlaylist).not.toHaveBeenCalled();
+    expect(spotify.replacePlaylist).toHaveBeenCalledWith(
+      "pl1",
+      expect.any(Array),
+    );
   });
 
-  it("recreates the playlist when the stored id is gone", async () => {
+  it("recreates the playlist when Spotify answers 404 for the stored id", async () => {
     const userId = new Types.ObjectId();
-    const spotify = fakeSpotify(["other"]);
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValueOnce(notFound());
     expect(await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW)).toBe(
       "new-id",
+    );
+    expect(spotify.replacePlaylist).toHaveBeenLastCalledWith(
+      "new-id",
+      expect.any(Array),
     );
     expect((await getSettings(userId)).weekly.playlistId).toBe("new-id");
   });
 
   it("replaces tracks with the given uris in order, then sets the description", async () => {
     const userId = new Types.ObjectId();
-    const spotify = fakeSpotify(["pl1"]);
+    const spotify = fakeSpotify();
     await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW);
     expect(spotify.replacePlaylist).toHaveBeenCalledWith("pl1", [
       "spotify:track:top-0",
@@ -104,7 +117,7 @@ describe("writeWeeklyPlaylist", () => {
 
   it("throws without storing lastBuiltAt when replacePlaylist fails", async () => {
     const userId = new Types.ObjectId();
-    const spotify = fakeSpotify(["pl1"]);
+    const spotify = fakeSpotify();
     spotify.replacePlaylist.mockRejectedValueOnce(new Error("403"));
     await expect(
       writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW),
@@ -115,11 +128,32 @@ describe("writeWeeklyPlaylist", () => {
 
   it("throws on zero tracks without touching Spotify", async () => {
     const userId = new Types.ObjectId();
-    const spotify = fakeSpotify(["pl1"]);
+    const spotify = fakeSpotify();
     await expect(
       writeWeeklyPlaylist(userId, spotify, [], "pl1", NOW),
     ).rejects.toThrow();
-    expect(spotify.playlists).not.toHaveBeenCalled();
+    expect(spotify.createPrivatePlaylist).not.toHaveBeenCalled();
     expect(spotify.replacePlaylist).not.toHaveBeenCalled();
+  });
+});
+
+describe("SpotifyAPI playlist writes", () => {
+  // Spotify removed /playlists/{id}/tracks in February 2026.
+  it("replaces and adds playlist items through /items", async () => {
+    const put = vi.fn(async () => ({ data: null }));
+    const post = vi.fn(async () => ({ data: null }));
+    vi.spyOn(
+      SpotifyAPI.prototype as unknown as { checkToken: () => unknown },
+      "checkToken",
+    ).mockResolvedValue({ put, post });
+    const api = new SpotifyAPI("u");
+    await api.replacePlaylist("pl1", ["spotify:track:t1"]);
+    await api.addToPlaylist("pl1", ["t2"]);
+    expect(put).toHaveBeenCalledWith("/playlists/pl1/items", {
+      data: { uris: ["spotify:track:t1"] },
+    });
+    expect(post).toHaveBeenCalledWith("/playlists/pl1/items", {
+      data: { uris: ["spotify:track:t2"] },
+    });
   });
 });
