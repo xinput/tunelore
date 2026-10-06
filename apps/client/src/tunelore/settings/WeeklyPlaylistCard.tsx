@@ -8,9 +8,11 @@ import { DateFormatter } from "../../services/date";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
-import type { SettingsPatch, WeeklySettings } from "../types";
+import type { TuneloreFeed } from "../common/useTuneloreFeed";
+import type { SettingsPatch, UntrackedArtist, WeeklySettings } from "../types";
 import { spotifyPlaylistUrl, weeklyCapsError } from "../weekly";
 import NumberField from "./NumberField";
+import RecommendedArtists from "./RecommendedArtists";
 
 import s from "./index.module.css";
 
@@ -30,11 +32,13 @@ type WeeklyNumber = "total" | "releasesCap" | "topCap";
 interface WeeklyPlaylistCardProps {
   settings: WeeklySettings;
   save: (patch: SettingsPatch) => Promise<boolean>;
+  ignored: TuneloreFeed<UntrackedArtist[]>;
 }
 
 export default function WeeklyPlaylistCard({
   settings,
   save,
+  ignored,
 }: WeeklyPlaylistCardProps) {
   const dispatch = useAppDispatch();
   const [capsError, setCapsError] = useState<string | null>(null);
@@ -193,6 +197,10 @@ export default function WeeklyPlaylistCard({
             </Button>
           </div>
         }
+      />
+      <RecommendedArtists
+        list={settings.lastRecommended ?? []}
+        ignored={ignored}
       />
     </TitleCard>
   );

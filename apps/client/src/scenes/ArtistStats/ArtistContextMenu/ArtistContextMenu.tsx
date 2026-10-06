@@ -22,9 +22,7 @@ export default function ArtistContextMenu({
   const items: Array<ThreePointItem> = compact([
     conditionalEntry(
       {
-        label: tracking.untracked
-          ? "Track releases & concerts"
-          : "Do not track",
+        label: tracking.untracked ? "Stop ignoring" : "Ignore artist",
         onClick: () => void tracking.toggle(),
         disabled: tracking.busy,
       },

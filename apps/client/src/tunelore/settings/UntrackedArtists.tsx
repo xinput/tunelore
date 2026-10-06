@@ -8,14 +8,19 @@ import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
 import ArtistLink from "../common/ArtistLink";
-import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import type { TuneloreFeed } from "../common/useTuneloreFeed";
+import type { UntrackedArtist } from "../types";
 
 import s from "./index.module.css";
 
-/** Artists excluded from release and concert tracking, with a way to track them again. */
-export default function UntrackedArtists() {
+interface UntrackedArtistsProps {
+  feed: TuneloreFeed<UntrackedArtist[]>;
+}
+
+/** Ignored artists (no Radar tracking, never recommended), with a way to undo it. */
+export default function UntrackedArtists({ feed }: UntrackedArtistsProps) {
   const dispatch = useAppDispatch();
-  const { data, error, mutate } = useTuneloreFeed(tuneloreApi.untrackedArtists);
+  const { data, error, mutate } = feed;
   const [busy, setBusy] = useState(false);
 
   const retrack = async (artistId: string) => {
@@ -25,7 +30,10 @@ export default function UntrackedArtists() {
       mutate((list) => list.filter((a) => a.artistId !== artistId));
     } catch {
       dispatch(
-        alertMessage({ level: "error", message: "Could not track artist" }),
+        alertMessage({
+          level: "error",
+          message: "Could not stop ignoring artist",
+        }),
       );
     } finally {
       setBusy(false);
@@ -33,17 +41,18 @@ export default function UntrackedArtists() {
   };
 
   return (
-    <TitleCard title="Untracked artists">
-      {error && <Text size="normal">Could not load untracked artists.</Text>}
+    <TitleCard title="Ignored artists">
+      {error && <Text size="normal">Could not load ignored artists.</Text>}
       {data && data.length === 0 && (
         <Text size="normal" greyed>
-          No untracked artists. Use "Do not track" in an artist's menu to stop
-          release and concert tracking but keep the stats.
+          No ignored artists. Use "Ignore artist" in an artist's menu or
+          "Ignore" in the weekly playlist card. No release or concert alerts,
+          and never recommended.
         </Text>
       )}
       {data && data.length > 0 && (
         <Text size="small" greyed className={s.help}>
-          Tracking starts again from the next release sync.
+          No release or concert alerts, and never recommended.
         </Text>
       )}
       {data?.map((a) => (
@@ -54,9 +63,9 @@ export default function UntrackedArtists() {
             <Button
               size="small"
               disabled={busy}
-              aria-label={`Track ${a.artistName} again`}
+              aria-label={`Stop ignoring ${a.artistName}`}
               onClick={() => void retrack(a.artistId)}>
-              Track again
+              Stop ignoring
             </Button>
           }
         />

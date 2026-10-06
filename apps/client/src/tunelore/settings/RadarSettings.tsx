@@ -84,6 +84,7 @@ function TextSetting({ label, value, onCommit }: TextSettingProps) {
 export default function RadarSettings() {
   const dispatch = useAppDispatch();
   const { data, error } = useTuneloreFeed(tuneloreApi.settings);
+  const ignored = useTuneloreFeed(tuneloreApi.untrackedArtists);
   const [resp, setResp] = useState<SettingsResponse | null>(null);
   const [pushOn, setPushOn] = useState(false);
   const [pushDenied, setPushDenied] = useState(false);
@@ -312,7 +313,11 @@ export default function RadarSettings() {
           right={<Button onClick={() => void sync()}>Sync now</Button>}
         />
       </TitleCard>
-      <WeeklyPlaylistCard settings={settings.weekly} save={save} />
+      <WeeklyPlaylistCard
+        settings={settings.weekly}
+        save={save}
+        ignored={ignored}
+      />
       <TitleCard title="Notifications">
         <SettingLine
           left="New releases"
@@ -472,7 +477,7 @@ export default function RadarSettings() {
       </TitleCard>
       <LinkBrowserSetting />
       <HiddenConcerts />
-      <UntrackedArtists />
+      <UntrackedArtists feed={ignored} />
     </Masonry>
   );
 }

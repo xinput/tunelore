@@ -1,16 +1,18 @@
 import { isAxiosError } from "axios";
 import { useCallback, useEffect, useState } from "react";
 
-export function useTuneloreFeed<T>(
-  call: () => Promise<{ data: T }>,
-  deps: unknown[] = [],
-): {
+export type TuneloreFeed<T> = {
   data: T | null;
   error: boolean;
   reload: () => void;
   /** Update the loaded data in place (optimistic changes), keeping the list on screen. */
   mutate: (fn: (current: T) => T) => void;
-} {
+};
+
+export function useTuneloreFeed<T>(
+  call: () => Promise<{ data: T }>,
+  deps: unknown[] = [],
+): TuneloreFeed<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState(false);
   const [nonce, setNonce] = useState(0);

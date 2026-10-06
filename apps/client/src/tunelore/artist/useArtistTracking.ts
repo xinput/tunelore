@@ -44,8 +44,8 @@ export function useArtistTracking(artistId: string, artistName: string) {
         alertMessage({
           level: "info",
           message: untracked
-            ? `Tracking ${artistName} again from the next release sync.`
-            : `No more release and concert tracking for ${artistName}. Undo in Settings → Radar.`,
+            ? `No longer ignoring ${artistName}. Tracking starts from the next release sync.`
+            : `Ignoring ${artistName}: no release or concert alerts, never recommended. Undo in Settings → Radar.`,
         }),
       );
     } catch {

@@ -90,6 +90,8 @@ export interface WeeklySettings {
   playlistId: string | null;
   lastBuiltAt: string | null;
   lastAttemptAt: string | null;
+  /** Artists recommended by the last successful build. */
+  lastRecommended: { artistId: string; artistName: string }[];
 }
 
 export interface SettingsResponse {
