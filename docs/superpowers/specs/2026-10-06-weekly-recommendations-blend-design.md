@@ -18,6 +18,7 @@ strongest matches stay the most likely, by:
 2. Blending both sources into one weighted artist score.
 3. Picking artists and tracks by weighted random sampling.
 4. Skipping artists the user already knows well.
+5. Letting the user block artists from recommendations ("Ignore artist").
 
 Success means:
 
@@ -27,6 +28,9 @@ Success means:
   recommendation section.
 - The build still fills the section when one of the two sources is missing or
   failing.
+- An ignored artist never appears in the recommendation section again, and
+  the user can ignore an artist straight from the list of last build's
+  recommendations.
 
 ## 2. Decisions taken during brainstorming
 
@@ -36,6 +40,7 @@ Success means:
 | Second source | Deezer only (no API key). ListenBrainz needs MusicBrainz IDs and has no top-tracks call; deferred. |
 | Known artists | Skipped: artists with plays ≥ Radar `scope.playThreshold` within `scope.windowDays`, plus blacklisted artists. |
 | Seeds | Top 15 artists of the last 28 days (was 5), weighted by plays. |
+| Recommendation blacklist | Reuse the "Do not track" list (`tl_untracked_artists`). One list means "ignore this artist": no release/concert alerts and no recommendations. UI label becomes "Ignore artist". |
 
 ## 3. Scoring
 
@@ -57,7 +62,8 @@ score(a) = Σ over sources Σ over seeds  w(seed) × sim(source, seed, a)
 if both sources named a (for any seed): score(a) × 1.5
 ```
 
-Dropped before sampling: the seeds themselves and known artists (§2).
+Dropped before sampling: the seeds themselves, known artists (§2) and
+ignored artists (§5, matched by normalized name).
 
 ## 4. Picking
 
@@ -75,10 +81,35 @@ keys). `random` is injected; production uses `Math.random`.
    then sample 2 with equal weight.
 4. Resolve each on Spotify with `searchTracks` + `pickSpotifyMatch` (exact
    artist and title, studio version preferred, as today). Skip played or
-   already taken Spotify ids.
+   already taken Spotify ids, and tracks whose primary Spotify artist id is
+   ignored (catches names that differ between sources).
 5. Stop at `remaining` tracks.
 
-## 5. Components
+## 5. Ignore artist (recommendation blacklist)
+
+The existing "Do not track" list (`tl_untracked_artists`: `userId`,
+Spotify `artistId`, `artistName`, `at`; routes `GET /tunelore/artists/untracked`,
+`POST`/`DELETE /tunelore/artists/:id/untrack`) gains a second meaning: the
+artist is never recommended. No schema or route change.
+
+- **Build:** `recommendTracks` gets the ignored set (`ids` and normalized
+  `names`) and applies it in §3 (names) and §4 step 4 (ids).
+- **Last recommendations:** each successful build stores
+  `weekly.lastRecommended: { artistId, artistName }[]` (distinct primary
+  Spotify artists of the recommendation tracks, in playlist order). It is
+  returned with the settings like the other `weekly` fields and is not
+  writable through the settings PATCH.
+- **Weekly card:** a "Recommended last build" list under the existing
+  controls, one row per artist with an "Ignore" button. Ignoring calls the
+  existing untrack route and removes the row; the next build skips the
+  artist. Rows for already ignored artists are hidden. The list is collapsed
+  to 10 rows with "Show all".
+- **Labels:** the artist menu entry "Do not track" becomes "Ignore artist"
+  (undo: "Stop ignoring"). The "Untracked artists" card becomes "Ignored
+  artists" with help text "No release or concert alerts, and never
+  recommended." Restore works as today.
+
+## 6. Components
 
 All in `apps/server/src/tunelore/weekly/`.
 
@@ -105,13 +136,17 @@ All in `apps/server/src/tunelore/weekly/`.
   returns normalized names of artists at/above the Radar threshold within the
   window, plus blacklisted artists (via the existing play-count query used by
   `watchlist.ts`).
-- `run.ts`: calls `recommendTracks` with both clients. Runs the step when at
-  least one client exists. `WeeklyDeps` gains `deezer` and `random`.
+- `run.ts`: calls `recommendTracks` with both clients and the ignored set.
+  Runs the step when at least one client exists. `WeeklyDeps` gains `deezer`
+  and `random`. Stores `weekly.lastRecommended` with `lastBuiltAt`.
+- `untracked.ts`: new `ignoredArtists(userId)` → `{ ids, names }`.
+- Client: `WeeklyPlaylistCard.tsx` (list + Ignore), `UntrackedArtists.tsx`
+  and `ArtistContextMenu.tsx` (labels).
 
 The `WeeklySource` value stays `"recommendation"`; the mixer, playlist writer
 and description are unchanged.
 
-## 6. Error handling
+## 7. Error handling
 
 - Both clients get a 10 s fetch timeout (`AbortSignal.timeout`). This also
   closes the deferred "no Last.fm fetch timeout" item.
@@ -122,14 +157,14 @@ and description are unchanged.
 - When the step yields fewer tracks than `remaining`, the existing fallback
   (forgotten favourites, then unplayed Radar tracks) fills the rest.
 
-## 7. Request budget
+## 8. Request budget
 
 Per build, worst case: 15 Last.fm `getSimilar` + 15 Deezer search + 15 Deezer
 `related` + about 20 top-track calls + Spotify searches for about 40 tracks.
 About 65 non-Spotify calls, roughly 10–15 s with the gaps. Fine for a weekly
 job.
 
-## 8. Testing
+## 9. Testing
 
 - `similar.test.ts`: seed weights, rank-based Deezer similarity, the 1.5×
   agreement bonus, seeds and known artists dropped; `weightedSample` returns
@@ -142,10 +177,14 @@ job.
   `limit`; different `random` gives a different selection.
 - `sources.test.ts`: `topArtists` play counts; `knownArtistKeys` honours the
   threshold, window and blacklist.
-- Existing `run.test.ts` keeps passing with the new deps.
+- `run.test.ts`: ignored artists are skipped; `weekly.lastRecommended` is
+  stored after a successful build and left unchanged after a failed one.
+- `settings.test.ts`: `lastRecommended` cannot be set through the PATCH.
+- Client: Weekly card renders the list, hides ignored artists, and "Ignore"
+  calls the untrack route.
 
-## 9. Out of scope
+## 10. Out of scope
 
 - ListenBrainz.
 - Excluding earlier weeks' recommendations (would need stored history).
-- UI changes. The Settings card and description text stay as they are.
+- Other UI changes. The playlist description text stays as it is.
