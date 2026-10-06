@@ -1,14 +1,22 @@
 import type { Types } from "mongoose";
 
-import { ArtistModel, InfosModel, TrackModel } from "../../database/Models";
+import {
+  ArtistModel,
+  InfosModel,
+  TrackModel,
+  UserModel,
+} from "../../database/Models";
 import type {
   SpotifyAlbumTrack,
   SpotifyAPI,
 } from "../../tools/apis/spotifyApi";
 import { logger } from "../../tools/logger";
 import { ReleaseModel, WatchlistModel, type Release } from "../models";
+import { getPlayCounts } from "../playCounts";
+import { getSettings } from "../settings";
 import { watchedIds } from "../watchlist";
-import { normalizeText, trackKey } from "./normalize";
+import { artistKey, normalizeText, trackKey } from "./normalize";
+import type { Seed } from "./similar";
 import type { WeeklySource, WeeklyTrack } from "./types";
 
 const DAY_MS = 86_400_000;
@@ -174,13 +182,14 @@ export async function topTracks(
   );
 }
 
-export async function topArtistNames(
+/** Most played primary artists of the window, with play counts. */
+export async function topArtists(
   userId: Types.ObjectId,
   days: number,
   limit: number,
   now: Date,
-): Promise<string[]> {
-  const rows = await InfosModel.aggregate<{ _id: string }>([
+): Promise<Seed[]> {
+  const rows = await InfosModel.aggregate<{ _id: string; count: number }>([
     {
       $match: {
         owner: userId,
@@ -197,7 +206,34 @@ export async function topArtistNames(
     { id: 1, name: 1 },
   ).lean();
   const names = new Map(artists.map((a) => [a.id, a.name]));
-  return rows.flatMap((r) => names.get(r._id) ?? []);
+  return rows.flatMap((r) => {
+    const name = names.get(r._id);
+    return name === undefined ? [] : [{ name, plays: r.count }];
+  });
+}
+
+/**
+ * Artist keys the user already knows well: plays at or above the Radar
+ * threshold within its window, plus blacklisted artists.
+ */
+export async function knownArtistKeys(
+  userId: Types.ObjectId,
+  now: Date,
+): Promise<Set<string>> {
+  const { scope } = await getSettings(userId);
+  const counts = await getPlayCounts(userId, scope.windowDays, now);
+  const ids = [...counts.entries()]
+    .filter(([, count]) => count >= scope.playThreshold)
+    .map(([id]) => id);
+  const user = await UserModel.findById(userId)
+    .select({ "settings.blacklistedArtists": 1 })
+    .lean();
+  ids.push(...(user?.settings?.blacklistedArtists ?? []));
+  const artists = await ArtistModel.find(
+    { id: { $in: ids } },
+    { name: 1 },
+  ).lean();
+  return new Set(artists.map((a) => artistKey(a.name)));
 }
 
 function playedIds(

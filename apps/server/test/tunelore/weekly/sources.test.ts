@@ -4,12 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { TrackModel } from "../../../src/database/Models";
 import type { SpotifyAlbumTrack } from "../../../src/tools/apis/spotifyApi";
 import { ReleaseModel, WatchlistModel } from "../../../src/tunelore/models";
+import { updateSettings } from "../../../src/tunelore/settings";
+import { artistKey } from "../../../src/tunelore/weekly/normalize";
 import {
   fallbackTracks,
+  knownArtistKeys,
   pickReleaseTrack,
   playedSince,
   releaseTracks,
-  topArtistNames,
+  topArtists,
   topTracks,
 } from "../../../src/tunelore/weekly/sources";
 import {
@@ -220,16 +223,44 @@ describe("topTracks", () => {
   });
 });
 
-describe("topArtistNames", () => {
-  it("returns the most played primary artists by name", async () => {
+describe("topArtists", () => {
+  it("returns the most played primary artists with play counts", async () => {
     const user = await makeUser();
     await known("t1", "One", "a1", "A1");
     await known("t2", "Two", "a2", "A2");
     await play(user._id, "t1", "a1", [daysAgo(1)]);
     await play(user._id, "t2", "a2", [daysAgo(1), daysAgo(20)]);
     await play(user._id, "t1", "a1", [daysAgo(40), daysAgo(41), daysAgo(42)]);
-    expect(await topArtistNames(user._id, 28, 5, NOW)).toEqual(["A2", "A1"]);
-    expect(await topArtistNames(user._id, 28, 1, NOW)).toEqual(["A2"]);
+    expect(await topArtists(user._id, 28, 5, NOW)).toEqual([
+      { name: "A2", plays: 2 },
+      { name: "A1", plays: 1 },
+    ]);
+    expect(await topArtists(user._id, 28, 1, NOW)).toEqual([
+      { name: "A2", plays: 2 },
+    ]);
+  });
+});
+
+describe("knownArtistKeys", () => {
+  it("holds artists at the Radar threshold within the window, and blacklisted ones", async () => {
+    const user = await makeUser({
+      settings: { dateFormat: "default", blacklistedArtists: ["d"] } as never,
+    });
+    await updateSettings(user._id, {
+      scope: { playThreshold: 3, windowDays: 180 },
+    });
+    await known("ta", "A song", "a", "Of Mice & Men");
+    await known("tb", "B song", "b", "B");
+    await known("tc", "C song", "c", "C");
+    await known("td", "D song", "d", "D");
+    await play(user._id, "ta", "a", [daysAgo(10), daysAgo(11), daysAgo(12)]);
+    await play(user._id, "tb", "b", [daysAgo(10), daysAgo(11)]);
+    await play(user._id, "tc", "c", [daysAgo(200), daysAgo(201), daysAgo(202)]);
+    const keys = await knownArtistKeys(user._id, NOW);
+    expect(keys.has(artistKey("Of Mice and Men"))).toBe(true);
+    expect(keys.has(artistKey("B"))).toBe(false);
+    expect(keys.has(artistKey("C"))).toBe(false);
+    expect(keys.has(artistKey("D"))).toBe(true);
   });
 });
 
