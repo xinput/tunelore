@@ -78,6 +78,16 @@ Settings → Radar holds all Tunelore options for your account:
 - **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button.
 - **Concerts:** latitude and longitude (or "Use my location"), radius in km, concert check interval (default 24 hours) and the fallback providers switch.
 - **Hidden concerts:** concerts hidden with "Not this artist", with restore.
+- **Weekly playlist:** on/off, track counts, weekday and hour, "Rebuild now", and the artists recommended by the last build, each with an "Ignore" button.
+- **Ignored artists:** artists ignored with "Ignore artist" (artist menu) or "Ignore" (weekly playlist card), with "Stop ignoring". An ignored artist gets no release or concert alerts and is never recommended; its listening stats stay.
+
+### Weekly playlist
+
+- A private Spotify playlist, "Tunelore Weekly", replaced once a week (off by default; turn it on in Settings → Radar). The playlist keeps its ID, so the link stays the same.
+- Order: new releases of your Radar artists from the last 7 days, your top tracks of the week, then recommendations, then forgotten favourites as a fallback.
+- Recommendations blend two sources: [Last.fm](https://www.last.fm) similar artists (needs `LASTFM_API_KEY`) and Deezer related artists (no key needed). Your top 15 artists of the last 28 days are the seeds, weighted by how often you play them; artists both sources suggest score higher.
+- Artists and tracks are drawn at random by score, so every build is different while the strongest matches stay the most likely.
+- Recommendations skip artists you already know well (at or above the alert scope threshold), blacklisted and ignored artists, and tracks you played in the last 90 days.
 
 ### Combined (new in Tunelore)
 
@@ -124,7 +134,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file). |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
-| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Enables recommendations in the weekly playlist; without it the playlist is filled from your own history. |
+| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations. Without it, Deezer (no key needed) is the only recommendation source. |
 | `TZ` | no | Server timezone, for example `Europe/Berlin`. The weekly playlist is rebuilt at the day and hour set in Settings → Radar in this timezone. Default `UTC`. |
 | `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |
 | `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
