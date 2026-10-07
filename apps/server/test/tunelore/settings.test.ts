@@ -133,6 +133,7 @@ describe("weekly settings", () => {
       lastBuiltAt: null,
       lastAttemptAt: null,
       lastRecommended: [],
+      coverVersion: null,
     });
   });
 
@@ -189,6 +190,7 @@ describe("weekly settings", () => {
       lastBuiltAt: null,
       lastAttemptAt: null,
       lastRecommended: [],
+      coverVersion: null,
     });
     expect(isWeeklyDue(weekly, new Date(2026, 9, 9, 6, 15))).toBe(true);
   });

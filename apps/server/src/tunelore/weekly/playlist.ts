@@ -2,14 +2,22 @@ import type { Types } from "mongoose";
 
 import { HttpError } from "../../tools/apis/queueHttpClient";
 import type { SpotifyAPI } from "../../tools/apis/spotifyApi";
-import { setWeeklyState } from "../settings";
+import { logger } from "../../tools/logger";
+import { getSettings, setWeeklyState } from "../settings";
+import cover from "./cover.jpg?inline";
 import type { WeeklyTrack } from "./types";
 
 export const WEEKLY_PLAYLIST_NAME = "Tunelore Weekly";
+/** Bump when cover.jpg changes, so every playlist gets the new cover. */
+export const WEEKLY_COVER_VERSION = 1;
+const COVER_BASE64 = cover.slice(cover.indexOf(",") + 1);
 
 export type PlaylistApi = Pick<
   SpotifyAPI,
-  "createPrivatePlaylist" | "replacePlaylist" | "setPlaylistDescription"
+  | "createPrivatePlaylist"
+  | "replacePlaylist"
+  | "setPlaylistDescription"
+  | "setPlaylistCover"
 >;
 
 /** For example "Updated Fri 9 Oct · 12 new · 20 top · 18 for you". */
@@ -31,12 +39,35 @@ export function weeklyDescription(tracks: WeeklyTrack[], now: Date): string {
   return `Updated ${date} · ${fresh} new · ${top} top · ${forYou} for you`;
 }
 
+/**
+ * Uploads the Tunelore cover when the playlist does not have the current
+ * version. A failure (for example 403 before the user granted
+ * ugc-image-upload) is logged and retried on the next build.
+ */
+async function uploadCoverIfOutdated(
+  userId: Types.ObjectId,
+  spotify: PlaylistApi,
+  playlistId: string,
+): Promise<void> {
+  const { weekly } = await getSettings(userId);
+  if (weekly.coverVersion === WEEKLY_COVER_VERSION) {
+    return;
+  }
+  try {
+    await spotify.setPlaylistCover(playlistId, COVER_BASE64);
+    await setWeeklyState(userId, { coverVersion: WEEKLY_COVER_VERSION });
+  } catch (e) {
+    logger.warn("Tunelore weekly: cover upload failed", e);
+  }
+}
+
 async function createWeeklyPlaylist(
   userId: Types.ObjectId,
   spotify: PlaylistApi,
 ): Promise<string> {
   const playlistId = await spotify.createPrivatePlaylist(WEEKLY_PLAYLIST_NAME);
-  await setWeeklyState(userId, { playlistId });
+  // A new playlist has no cover yet.
+  await setWeeklyState(userId, { playlistId, coverVersion: null });
   return playlistId;
 }
 
@@ -77,5 +108,6 @@ export async function writeWeeklyPlaylist(
     playlistId,
     weeklyDescription(tracks, now),
   );
+  await uploadCoverIfOutdated(userId, spotify, playlistId);
   return playlistId;
 }

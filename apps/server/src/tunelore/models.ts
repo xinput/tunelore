@@ -75,6 +75,8 @@ export interface TlSettings {
     lastAttemptAt: Date | null;
     /** Artists recommended by the last successful build, in playlist order. */
     lastRecommended: { artistId: string; artistName: string }[];
+    /** Version of the Tunelore cover on the playlist; null = not uploaded. */
+    coverVersion: number | null;
   };
 }
 
@@ -222,6 +224,7 @@ const settingsSchema = new Schema<TlSettings>(
         type: [{ artistId: String, artistName: String, _id: false }],
         default: [],
       },
+      coverVersion: { type: Number, default: null },
     },
   },
   { minimize: false },

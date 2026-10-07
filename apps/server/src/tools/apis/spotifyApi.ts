@@ -287,6 +287,15 @@ export class SpotifyAPI {
     await client.put(`/playlists/${id}`, { data: { description } });
   }
 
+  /** Sets the playlist cover: a base64 JPEG of at most 256 KB. */
+  public async setPlaylistCover(id: string, jpegBase64: string): Promise<void> {
+    const client = await this.checkToken();
+    await client.put(`/playlists/${id}/images`, {
+      rawBody: jpegBase64,
+      headers: { "Content-Type": "image/jpeg" },
+    });
+  }
+
   /** Up to 5 artists matching a free-text query (Tunelore "Ignore artist"). */
   public async searchArtists(query: string): Promise<SpotifyArtistHit[]> {
     const client = await this.checkToken();

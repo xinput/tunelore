@@ -100,6 +100,7 @@ function weeklyDefaults(): TlSettings["weekly"] {
     lastBuiltAt: null,
     lastAttemptAt: null,
     lastRecommended: [],
+    coverVersion: null,
   };
 }
 
@@ -208,6 +209,7 @@ export async function setWeeklyState(
     lastBuiltAt?: Date;
     lastAttemptAt?: Date;
     lastRecommended?: TlSettings["weekly"]["lastRecommended"];
+    coverVersion?: number | null;
   },
 ): Promise<void> {
   await setFields(userId, flatten(fields, "weekly."));

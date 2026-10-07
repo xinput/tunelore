@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { HttpError } from "../../../src/tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../../../src/tools/apis/spotifyApi";
-import { getSettings } from "../../../src/tunelore/settings";
+import { getSettings, setWeeklyState } from "../../../src/tunelore/settings";
 import {
+  WEEKLY_COVER_VERSION,
   weeklyDescription,
   writeWeeklyPlaylist,
 } from "../../../src/tunelore/weekly/playlist";
@@ -33,6 +34,7 @@ const notFound = () =>
 
 function fakeSpotify() {
   return {
+    setPlaylistCover: vi.fn(async () => {}),
     createPrivatePlaylist: vi.fn(async () => "new-id"),
     replacePlaylist: vi.fn(async () => {}),
     setPlaylistDescription: vi.fn(async () => {}),
@@ -134,6 +136,69 @@ describe("writeWeeklyPlaylist", () => {
     ).rejects.toThrow();
     expect(spotify.createPrivatePlaylist).not.toHaveBeenCalled();
     expect(spotify.replacePlaylist).not.toHaveBeenCalled();
+  });
+});
+
+describe("weekly playlist cover", () => {
+  const list = tracks("top", 3);
+
+  it("uploads the cover to a new playlist and stores the cover version", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    await writeWeeklyPlaylist(userId, spotify, list, null, NOW);
+    expect(spotify.setPlaylistCover).toHaveBeenCalledWith(
+      "new-id",
+      expect.stringMatching(/^\/9j\//), // base64 of a JPEG (FF D8 FF)
+    );
+    expect((await getSettings(userId)).weekly.coverVersion).toBe(
+      WEEKLY_COVER_VERSION,
+    );
+  });
+
+  it("uploads to an existing playlist whose cover is outdated", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW);
+    expect(spotify.setPlaylistCover).toHaveBeenCalledWith(
+      "pl1",
+      expect.any(String),
+    );
+  });
+
+  it("does not upload again when the cover is current", async () => {
+    const userId = new Types.ObjectId();
+    await setWeeklyState(userId, { coverVersion: WEEKLY_COVER_VERSION });
+    const spotify = fakeSpotify();
+    await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW);
+    expect(spotify.setPlaylistCover).not.toHaveBeenCalled();
+  });
+
+  it("a failed upload (missing ugc-image-upload) keeps the build going", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    spotify.setPlaylistCover.mockRejectedValue(
+      new HttpError({ status: 403, statusText: "Forbidden", body: "" }),
+    );
+    expect(await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW)).toBe(
+      "pl1",
+    );
+    expect(spotify.setPlaylistDescription).toHaveBeenCalled();
+    expect((await getSettings(userId)).weekly.coverVersion).toBeNull();
+  });
+});
+
+describe("SpotifyAPI.setPlaylistCover", () => {
+  it("PUTs the base64 JPEG to /playlists/{id}/images", async () => {
+    const put = vi.fn(async () => ({ data: null }));
+    vi.spyOn(
+      SpotifyAPI.prototype as unknown as { checkToken: () => unknown },
+      "checkToken",
+    ).mockResolvedValue({ put });
+    await new SpotifyAPI("u").setPlaylistCover("pl1", "AAAA");
+    expect(put).toHaveBeenCalledWith("/playlists/pl1/images", {
+      rawBody: "AAAA",
+      headers: { "Content-Type": "image/jpeg" },
+    });
   });
 });
 

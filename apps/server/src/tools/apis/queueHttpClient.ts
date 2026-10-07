@@ -4,6 +4,8 @@ interface HttpClientRequestConfig {
   method: string;
   url: string;
   data?: any;
+  /** Sent as-is instead of JSON `data` (Tunelore: playlist cover upload). */
+  rawBody?: string;
   params?: Record<string, string>;
   headers?: Record<string, string>;
   priority?: RequestPriority;
@@ -167,9 +169,11 @@ export class QueuedHttpClient {
     const payload: RequestInit = {
       method: queueItem.config.method,
       headers: queueItem.config.headers,
-      body: queueItem.config.data
-        ? JSON.stringify(queueItem.config.data)
-        : undefined,
+      body:
+        queueItem.config.rawBody ??
+        (queueItem.config.data
+          ? JSON.stringify(queueItem.config.data)
+          : undefined),
       credentials: "include",
     };
 

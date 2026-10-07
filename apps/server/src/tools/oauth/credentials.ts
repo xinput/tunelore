@@ -12,6 +12,7 @@ export const credentials = {
       "playlist-modify-private",
       "playlist-modify-public",
       "user-follow-read",
+      "ugc-image-upload",
     ].join(" "),
     redirectUri: `${get("API_ENDPOINT")}/oauth/spotify/callback`,
   },

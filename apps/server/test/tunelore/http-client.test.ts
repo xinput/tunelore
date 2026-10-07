@@ -36,3 +36,23 @@ describe("QueuedHttpClient responses", () => {
     expect(res.data).toEqual({ snapshot_id: "s1" });
   });
 });
+
+describe("QueuedHttpClient raw bodies", () => {
+  // Spotify's playlist cover upload takes base64 text, not JSON.
+  it("sends rawBody as-is with its content type", async () => {
+    const fetch = stubFetch(() => new Response(null, { status: 202 }));
+    const client = new QueuedHttpClient("https://api.test", {
+      Authorization: "Bearer t",
+    });
+    await client.put("/playlists/p1/images", {
+      rawBody: "AAAA",
+      headers: { "Content-Type": "image/jpeg" },
+    });
+    const init = fetch.mock.calls[0]![1] as RequestInit;
+    expect(init.body).toBe("AAAA");
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer t",
+      "Content-Type": "image/jpeg",
+    });
+  });
+});

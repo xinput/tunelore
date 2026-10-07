@@ -83,7 +83,7 @@ Settings → Radar holds all Tunelore options for your account:
 
 ### Weekly playlist
 
-- A private Spotify playlist, "Tunelore Weekly", replaced once a week (off by default; turn it on in Settings → Radar). The playlist keeps its ID, so the link stays the same.
+- A private Spotify playlist, "Tunelore Weekly", replaced once a week (off by default; turn it on in Settings → Radar). The playlist keeps its ID, so the link stays the same. It gets a "Weekly Radar" cover; uploading it needs the `ugc-image-upload` Spotify permission, so users who logged in before v0.1.22 use Settings → Account → "Relog" once.
 - Order: new releases of your Radar artists from the last 7 days, your top tracks of the week, then recommendations, then forgotten favourites as a fallback.
 - Recommendations blend two sources: [Last.fm](https://www.last.fm) similar artists (needs `LASTFM_API_KEY`) and Deezer related artists (no key needed). Your top 15 artists of the last 28 days are the seeds, weighted by how often you play them; artists both sources suggest score higher.
 - Artists and tracks are drawn at random by score, so every build is different while the strongest matches stay the most likely.
