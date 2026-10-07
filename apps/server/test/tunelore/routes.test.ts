@@ -441,3 +441,32 @@ describe("untracked artists routes", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("artist search", () => {
+  it("GET /tunelore/artists/search returns Spotify artists", async () => {
+    const { cookie } = await login();
+    const spy = vi
+      .spyOn(SpotifyAPI.prototype, "searchArtists")
+      .mockResolvedValue([{ id: "a1", name: "Caliban", image: null }]);
+    const res = await request(app)
+      .get("/tunelore/artists/search")
+      .query({ q: "Caliban" })
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: "a1", name: "Caliban", image: null }]);
+    expect(spy).toHaveBeenCalledWith("Caliban");
+  });
+
+  it("rejects an empty or too long query", async () => {
+    const { cookie } = await login();
+    const spy = vi.spyOn(SpotifyAPI.prototype, "searchArtists");
+    for (const q of ["", " ", "x".repeat(101)]) {
+      const res = await request(app)
+        .get("/tunelore/artists/search")
+        .query({ q })
+        .set("Cookie", cookie);
+      expect(res.status).toBe(400);
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+});

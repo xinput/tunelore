@@ -6,3 +6,78 @@
 .help {
   font-weight: 400;
 }
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 24px;
+  max-width: 600px;
+  max-height: 80vh;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* The fixed bottom tab bar (z-index 1300) overlaps the drawer on mobile. */
+@media (max-width: 900px) {
+  .sheet {
+    padding-bottom: calc(
+      var(--tl-tabbar-height) + env(safe-area-inset-bottom) + 24px
+    );
+  }
+}
+
+.handle {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 8px;
+  border-radius: var(--tl-radius-pill);
+  background: #3a4350;
+  flex-shrink: 0;
+}
+
+.sheetList {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.artistRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.artistRow .artistName,
+.artistRow .artistName:visited {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.artistRow .artistName:hover,
+.artistRow .artistName:focus-visible {
+  text-decoration: underline;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #2a313b;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}

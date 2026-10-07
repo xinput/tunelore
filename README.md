@@ -78,8 +78,8 @@ Settings → Radar holds all Tunelore options for your account:
 - **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button.
 - **Concerts:** latitude and longitude (or "Use my location"), radius in km, concert check interval (default 24 hours) and the fallback providers switch.
 - **Hidden concerts:** concerts hidden with "Not this artist", with restore.
-- **Weekly playlist:** on/off, track counts, weekday and hour, "Rebuild now", and the artists recommended by the last build, each with an "Ignore" button.
-- **Ignored artists:** artists ignored with "Ignore artist" (artist menu) or "Ignore" (weekly playlist card), with "Stop ignoring". An ignored artist gets no release or concert alerts and is never recommended; its listening stats stay.
+- **Weekly playlist:** on/off, track counts, weekday and hour, "Rebuild now", and "Recommended last build", which opens a sheet listing the artists the last build recommended, each with an "Ignore" button.
+- **Ignored artists:** an "Add artist" search (Spotify) to ignore any artist, plus artists ignored with "Ignore artist" (artist menu) or "Ignore" (recommended artists sheet), with "Stop ignoring". An ignored artist gets no release or concert alerts and is never recommended; its listening stats stay.
 
 ### Weekly playlist
 

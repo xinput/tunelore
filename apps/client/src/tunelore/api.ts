@@ -9,6 +9,7 @@ import type {
   SettingsPatch,
   SettingsResponse,
   UntrackedArtist,
+  ArtistHit,
 } from "./types";
 
 const axios = Axios.create({
@@ -69,6 +70,8 @@ export const tuneloreApi = {
     axios.get("/tunelore/artists/untracked"),
   untrackArtist: (id: string, name: string): Promise<{ data: void }> =>
     axios.post(`/tunelore/artists/${encodeURIComponent(id)}/untrack`, { name }),
+  searchArtists: (q: string): Promise<{ data: ArtistHit[] }> =>
+    axios.get("/tunelore/artists/search", { params: { q } }),
   retrackArtist: (id: string): Promise<{ data: void }> =>
     axios.delete(`/tunelore/artists/${encodeURIComponent(id)}/untrack`),
 };

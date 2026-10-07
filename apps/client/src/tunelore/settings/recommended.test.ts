@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ignoredIdSet, recommendedRows, spotifyArtistUrl } from "./recommended";
+import {
+  ignoredIdSet,
+  recommendedRows,
+  searchableQuery,
+  spotifyArtistUrl,
+} from "./recommended";
 
 const list = Array.from({ length: 12 }, (_, i) => ({
   artistId: `a${i}`,
@@ -8,25 +13,27 @@ const list = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 describe("recommendedRows", () => {
-  it("drops ignored artists and caps at 10 rows", () => {
-    const { rows, hiddenCount } = recommendedRows(list, new Set(["a1"]), false);
-    expect(rows).toHaveLength(10);
+  it("drops ignored artists and keeps every other row in order", () => {
+    const rows = recommendedRows(list, new Set(["a1"]));
+    expect(rows).toHaveLength(11);
     expect(rows[0]!.artistId).toBe("a0");
     expect(rows[1]!.artistId).toBe("a2");
-    expect(hiddenCount).toBe(1);
-  });
-
-  it("shows every row with showAll", () => {
-    const { rows, hiddenCount } = recommendedRows(list, new Set(["a1"]), true);
-    expect(rows).toHaveLength(11);
-    expect(hiddenCount).toBe(0);
   });
 
   it("handles an empty list", () => {
-    expect(recommendedRows([], new Set(), false)).toEqual({
-      rows: [],
-      hiddenCount: 0,
-    });
+    expect(recommendedRows([], new Set())).toEqual([]);
+  });
+});
+
+describe("searchableQuery", () => {
+  it("trims and needs at least 2 characters", () => {
+    expect(searchableQuery("  ca ")).toBe("ca");
+    expect(searchableQuery(" c ")).toBeNull();
+    expect(searchableQuery("")).toBeNull();
+  });
+
+  it("cuts the query at 100 characters", () => {
+    expect(searchableQuery("x".repeat(150))).toHaveLength(100);
   });
 });
 

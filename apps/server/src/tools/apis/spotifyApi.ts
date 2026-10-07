@@ -48,6 +48,14 @@ export interface SpotifySearchTrack {
   artists: { id: string; name: string }[];
 }
 
+// Tunelore
+export interface SpotifyArtistHit {
+  id: string;
+  name: string;
+  /** Smallest artist image, if any. */
+  image: string | null;
+}
+
 export class SpotifyAPI {
   constructor(private readonly userId: string) {}
 
@@ -277,6 +285,25 @@ export class SpotifyAPI {
   ): Promise<void> {
     const client = await this.checkToken();
     await client.put(`/playlists/${id}`, { data: { description } });
+  }
+
+  /** Up to 5 artists matching a free-text query (Tunelore "Ignore artist"). */
+  public async searchArtists(query: string): Promise<SpotifyArtistHit[]> {
+    const client = await this.checkToken();
+    const res = await client.get(
+      `/search?q=${encodeURIComponent(query)}&type=artist&limit=5`,
+    );
+    const items: {
+      id: string;
+      name: string;
+      images?: { url: string; width: number | null }[];
+    }[] = res.data.artists?.items ?? [];
+    return items.map((a) => {
+      const images = [...(a.images ?? [])].sort(
+        (x, y) => (x.width ?? 0) - (y.width ?? 0),
+      );
+      return { id: a.id, name: a.name, image: images[0]?.url ?? null };
+    });
   }
 
   /** Up to 5 tracks for an exact-phrase title and artist search. */

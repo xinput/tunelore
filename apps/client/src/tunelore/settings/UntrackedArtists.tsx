@@ -10,6 +10,7 @@ import { tuneloreApi } from "../api";
 import ArtistLink from "../common/ArtistLink";
 import type { TuneloreFeed } from "../common/useTuneloreFeed";
 import type { UntrackedArtist } from "../types";
+import IgnoreArtistSearch from "./IgnoreArtistSearch";
 import { spotifyArtistUrl } from "./recommended";
 
 import s from "./index.module.css";
@@ -43,12 +44,13 @@ export default function UntrackedArtists({ feed }: UntrackedArtistsProps) {
 
   return (
     <TitleCard title="Ignored artists">
+      <IgnoreArtistSearch feed={feed} />
       {error && <Text size="normal">Could not load ignored artists.</Text>}
       {data && data.length === 0 && (
         <Text size="normal" greyed>
-          No ignored artists. Use "Ignore artist" in an artist's menu or
-          "Ignore" in the weekly playlist card. No release or concert alerts,
-          and never recommended.
+          No ignored artists. Search above, use "Ignore artist" in an artist's
+          menu, or review the weekly playlist's recommendations. No release or
+          concert alerts, and never recommended.
         </Text>
       )}
       {data && data.length > 0 && (

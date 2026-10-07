@@ -2,18 +2,18 @@ import type { UntrackedArtist } from "../types";
 
 export type RecommendedArtist = { artistId: string; artistName: string };
 
-/** Rows shown before "Show all". */
-export const RECOMMENDED_ROWS = 10;
-
-/** Last build's recommended artists without the ignored ones, capped unless `showAll`. */
+/** Last build's recommended artists without the ignored ones. */
 export function recommendedRows(
   list: RecommendedArtist[],
   ignoredIds: Set<string>,
-  showAll: boolean,
-): { rows: RecommendedArtist[]; hiddenCount: number } {
-  const visible = list.filter((a) => !ignoredIds.has(a.artistId));
-  const rows = showAll ? visible : visible.slice(0, RECOMMENDED_ROWS);
-  return { rows, hiddenCount: visible.length - rows.length };
+): RecommendedArtist[] {
+  return list.filter((a) => !ignoredIds.has(a.artistId));
+}
+
+/** The artist search query to send, or null while it is too short. */
+export function searchableQuery(input: string): string | null {
+  const q = input.trim().slice(0, 100);
+  return q.length >= 2 ? q : null;
 }
 
 /** Ignored ids: the loaded list plus artists ignored on this page (shown even before the list loads). */

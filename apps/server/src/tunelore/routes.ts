@@ -39,6 +39,7 @@ const eventIdsSchema = z.object({
 });
 const artistIdSchema = z.object({ id: z.string().min(1).max(64) });
 const untrackSchema = z.object({ name: z.string().min(1).max(500) });
+const artistSearchSchema = z.object({ q: z.string().trim().min(1).max(100) });
 const playSchema = z.object({
   uri: z.string().regex(/^spotify:album:[A-Za-z0-9]{22}$/),
 });
@@ -166,6 +167,20 @@ router.get("/events/hidden", logged, async (req, res) => {
 router.get("/artists/untracked", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.status(200).send(await listUntrackedArtists(user._id));
+});
+
+router.get("/artists/search", logged, withHttpClient, async (req, res) => {
+  const { client } = req as SpotifyRequest;
+  const { q } = validate(req.query, artistSearchSchema);
+  try {
+    res.status(200).send(await client.searchArtists(q));
+  } catch (e) {
+    if (e instanceof HttpError) {
+      res.status(400).send({ spotifyStatus: e.status });
+      return;
+    }
+    throw e;
+  }
 });
 
 router.post("/artists/:id/untrack", logged, async (req, res) => {

@@ -157,3 +157,37 @@ describe("SpotifyAPI playlist writes", () => {
     });
   });
 });
+
+describe("SpotifyAPI.searchArtists", () => {
+  it("searches artists and keeps id, name and the smallest image", async () => {
+    const get = vi.fn(async () => ({
+      data: {
+        artists: {
+          items: [
+            {
+              id: "a1",
+              name: "Caliban",
+              images: [
+                { url: "big", width: 640 },
+                { url: "small", width: 160 },
+              ],
+            },
+            { id: "a2", name: "Caliban Tribute", images: [] },
+          ],
+        },
+      },
+    }));
+    vi.spyOn(
+      SpotifyAPI.prototype as unknown as { checkToken: () => unknown },
+      "checkToken",
+    ).mockResolvedValue({ get });
+    const found = await new SpotifyAPI("u").searchArtists("Caliban & co");
+    expect(get).toHaveBeenCalledWith(
+      `/search?q=${encodeURIComponent("Caliban & co")}&type=artist&limit=5`,
+    );
+    expect(found).toEqual([
+      { id: "a1", name: "Caliban", image: "small" },
+      { id: "a2", name: "Caliban Tribute", image: null },
+    ]);
+  });
+});

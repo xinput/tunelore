@@ -12,7 +12,7 @@ import type { TuneloreFeed } from "../common/useTuneloreFeed";
 import type { SettingsPatch, UntrackedArtist, WeeklySettings } from "../types";
 import { spotifyPlaylistUrl, weeklyCapsError } from "../weekly";
 import NumberField from "./NumberField";
-import RecommendedArtists from "./RecommendedArtists";
+import RecommendedSheet from "./RecommendedSheet";
 
 import s from "./index.module.css";
 
@@ -43,6 +43,8 @@ export default function WeeklyPlaylistCard({
   const dispatch = useAppDispatch();
   const [capsError, setCapsError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const recommended = settings.lastRecommended ?? [];
 
   const saveNumber =
     (field: WeeklyNumber) =>
@@ -198,8 +200,23 @@ export default function WeeklyPlaylistCard({
           </div>
         }
       />
-      <RecommendedArtists
-        list={settings.lastRecommended ?? []}
+      {recommended.length > 0 && (
+        <SettingLine
+          left={
+            <span className={s.label}>
+              Recommended last build
+              <Text size="small" greyed className={s.help}>
+                {`${recommended.length} artists · ignore the ones you do not want`}
+              </Text>
+            </span>
+          }
+          right={<Button onClick={() => setSheetOpen(true)}>Show</Button>}
+        />
+      )}
+      <RecommendedSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        list={recommended}
         ignored={ignored}
       />
     </TitleCard>
