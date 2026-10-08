@@ -24,10 +24,7 @@ export default function SpotifyHandoff() {
       title={handoff?.title ?? ""}
       maxWidth="xs"
       fullWidth>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ justifyContent: "flex-end" }}>
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
         <Button onClick={close}>Close</Button>
         <Button
           variant="contained"
