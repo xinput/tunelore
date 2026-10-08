@@ -30,6 +30,7 @@ import { useDetectPointerType } from "./services/pointer";
 import { ShortcutsContextProvider } from "./services/shortcuts";
 import ConcertsPage from "./tunelore/concerts/ConcertsPage";
 import ReleasesPage from "./tunelore/releases/ReleasesPage";
+import SpotifyHandoff from "./tunelore/SpotifyHandoff";
 import "./App.css";
 
 function App() {
@@ -49,6 +50,7 @@ function App() {
             <Wrapper />
             <Message />
             <PlaylistDialog />
+            <SpotifyHandoff />
             <Layout>
               <Routes>
                 <Route

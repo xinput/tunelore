@@ -27,6 +27,31 @@ self.addEventListener("push", (event) => {
   );
 });
 
+// Apple WebKit rejects spotify: uris in openWindow and keeps open.spotify.com
+// in Safari, so the app asks for a tap that iOS hands to the Spotify app.
+const APPLE_WEBKIT =
+  /iPhone|iPad|iPod|Macintosh/.test(self.navigator.userAgent) &&
+  !/Chrome|Chromium|Firefox|Edg/.test(self.navigator.userAgent);
+
+async function openInApp(path) {
+  const list = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  for (const client of list) {
+    if (!("focus" in client)) continue;
+    if (path && "navigate" in client) {
+      try {
+        await client.navigate(path);
+      } catch {
+        continue;
+      }
+    }
+    return client.focus();
+  }
+  return self.clients.openWindow(path || "/");
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const { uri, url } = event.notification.data ?? {};
@@ -34,15 +59,13 @@ self.addEventListener("notificationclick", (event) => {
 
   event.waitUntil(
     (async () => {
-      if (!target) {
-        const list = await self.clients.matchAll({
-          type: "window",
-          includeUncontrolled: true,
+      if (!target) return openInApp(null);
+      if (uri && url && APPLE_WEBKIT) {
+        const params = new URLSearchParams({
+          spotify: url,
+          title: event.notification.title,
         });
-        for (const client of list) {
-          if ("focus" in client) return client.focus();
-        }
-        return self.clients.openWindow("/");
+        return openInApp(`/releases?${params}`);
       }
       let win = null;
       try {
