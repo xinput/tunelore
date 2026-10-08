@@ -4,10 +4,12 @@ import { Link } from "react-router-dom";
 
 import Loader from "../../components/Loader";
 import { tuneloreApi } from "../api";
+import MonthGroups from "../common/MonthGroups";
 import RadarEmpty from "../common/RadarEmpty";
 import RadarPage from "../common/RadarPage";
 import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import type { EventFeedItem } from "../types";
 import EventRow from "./EventRow";
 import { removeHidden } from "./removeHidden";
 
@@ -28,6 +30,14 @@ export default function ConcertsPage() {
     }
     return events;
   }, [events, sort]);
+
+  const row = (e: EventFeedItem) => (
+    <EventRow
+      key={e.id}
+      event={e}
+      onHidden={(ids) => mutate((list) => removeHidden(list, ids))}
+    />
+  );
 
   return (
     <RadarPage
@@ -59,13 +69,13 @@ export default function ConcertsPage() {
           }
         />
       )}
-      {visible.map((e) => (
-        <EventRow
-          key={e.id}
-          event={e}
-          onHidden={(ids) => mutate((list) => removeHidden(list, ids))}
-        />
-      ))}
+      {sort === "soonest" ? (
+        <MonthGroups items={visible} date={(e) => e.datetime}>
+          {row}
+        </MonthGroups>
+      ) : (
+        visible.map(row)
+      )}
     </RadarPage>
   );
 }

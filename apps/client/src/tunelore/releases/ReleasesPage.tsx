@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import Loader from "../../components/Loader";
 import { tuneloreApi } from "../api";
+import MonthGroups from "../common/MonthGroups";
 import RadarEmpty from "../common/RadarEmpty";
 import RadarPage from "../common/RadarPage";
 import SortSelect from "../common/SortSelect";
@@ -125,9 +126,13 @@ export default function ReleasesPage() {
       {releases && releases.length > 0 && visible.length === 0 && (
         <RadarEmpty text="No release matches these filters." />
       )}
-      {visible.map((r) => (
-        <ReleaseRow key={r.id} release={r} />
-      ))}
+      {sort === "newest" ? (
+        <MonthGroups items={visible} date={(r) => r.releaseDate}>
+          {(r) => <ReleaseRow key={r.id} release={r} />}
+        </MonthGroups>
+      ) : (
+        visible.map((r) => <ReleaseRow key={r.id} release={r} />)
+      )}
     </RadarPage>
   );
 }
