@@ -36,6 +36,7 @@ function fakeSpotify() {
     addTracksToPlaylist: vi.fn(async () => {}),
     setPlaylistDetails: vi.fn(async () => {}),
     setPlaylistCover: vi.fn(async () => {}),
+    saveToLibrary: vi.fn(async (_uris: string[]) => {}),
   };
 }
 

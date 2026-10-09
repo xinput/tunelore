@@ -18,6 +18,7 @@ export type PlaylistApi = Pick<
   | "replacePlaylist"
   | "setPlaylistDescription"
   | "setPlaylistCover"
+  | "saveToLibrary"
 >;
 
 /** For example "Updated Fri 9 Oct · 12 new · 20 top · 18 for you". */
@@ -68,6 +69,13 @@ async function createWeeklyPlaylist(
   const playlistId = await spotify.createPrivatePlaylist(WEEKLY_PLAYLIST_NAME);
   // A new playlist has no cover yet.
   await setWeeklyState(userId, { playlistId, coverVersion: null });
+  // Spotify does not always add a playlist created through the API to the
+  // library. A failure is logged only; the tracks are written anyway.
+  try {
+    await spotify.saveToLibrary([`spotify:playlist:${playlistId}`]);
+  } catch (e) {
+    logger.warn("Tunelore weekly: saving playlist to library failed", e);
+  }
   return playlistId;
 }
 

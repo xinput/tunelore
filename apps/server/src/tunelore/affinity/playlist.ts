@@ -18,6 +18,7 @@ export type AffinityPlaylistApi = Pick<
   | "addTracksToPlaylist"
   | "setPlaylistDetails"
   | "setPlaylistCover"
+  | "saveToLibrary"
 >;
 
 async function createAffinityPlaylist(
@@ -28,6 +29,13 @@ async function createAffinityPlaylist(
   const playlistId = await spotify.createPrivatePlaylist(name);
   // A new playlist has no cover yet.
   await setAffinityState(doc._id, { playlistId, coverVersion: null });
+  // Spotify does not always add a playlist created through the API to the
+  // library. A failure is logged only; the tracks are written anyway.
+  try {
+    await spotify.saveToLibrary([`spotify:playlist:${playlistId}`]);
+  } catch (e) {
+    logger.warn("Tunelore affinity: saving playlist to library failed", e);
+  }
   return playlistId;
 }
 

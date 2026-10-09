@@ -40,6 +40,9 @@ function stubSpotify() {
     cover: vi
       .spyOn(SpotifyAPI.prototype, "setPlaylistCover")
       .mockResolvedValue(),
+    library: vi
+      .spyOn(SpotifyAPI.prototype, "saveToLibrary")
+      .mockResolvedValue(),
   };
 }
 

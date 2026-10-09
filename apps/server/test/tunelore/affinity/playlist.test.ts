@@ -33,6 +33,7 @@ function fakeSpotify() {
     addTracksToPlaylist: vi.fn(async () => {}),
     setPlaylistDetails: vi.fn(async () => {}),
     setPlaylistCover: vi.fn(async () => {}),
+    saveToLibrary: vi.fn(async (_uris: string[]) => {}),
   };
 }
 
@@ -136,6 +137,45 @@ describe("writeAffinityPlaylist", () => {
     expect(spotify.replacePlaylist.mock.invocationCallOrder[0]!).toBeLessThan(
       spotify.setPlaylistDetails.mock.invocationCallOrder[0]!,
     );
+  });
+});
+
+describe("affinity playlist library", () => {
+  it("adds a new playlist to the owner's library", async () => {
+    const doc = await makeDoc();
+    const spotify = fakeSpotify();
+    await writeAffinityPlaylist(doc, spotify, uris(1), "N", "D");
+    expect(spotify.saveToLibrary).toHaveBeenCalledExactlyOnceWith([
+      "spotify:playlist:new-id",
+    ]);
+  });
+
+  it("adds the recreated playlist to the library after a 404", async () => {
+    const doc = await makeDoc({ playlistId: "gone" });
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValueOnce(httpError(404));
+    await writeAffinityPlaylist(doc, spotify, uris(1), "N", "D");
+    expect(spotify.saveToLibrary).toHaveBeenCalledExactlyOnceWith([
+      "spotify:playlist:new-id",
+    ]);
+  });
+
+  it("does not touch the library for a stored playlist", async () => {
+    const doc = await makeDoc({ playlistId: "pl1" });
+    const spotify = fakeSpotify();
+    await writeAffinityPlaylist(doc, spotify, uris(1), "N", "D");
+    expect(spotify.saveToLibrary).not.toHaveBeenCalled();
+  });
+
+  it("logs a failed library save and still writes the tracks", async () => {
+    const doc = await makeDoc();
+    const spotify = fakeSpotify();
+    spotify.saveToLibrary.mockRejectedValueOnce(httpError(403));
+    await expect(
+      writeAffinityPlaylist(doc, spotify, uris(1), "N", "D"),
+    ).resolves.toBe("new-id");
+    expect(spotify.replacePlaylist).toHaveBeenCalledWith("new-id", uris(1));
+    expect(logger.warn).toHaveBeenCalled();
   });
 });
 

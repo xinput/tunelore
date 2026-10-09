@@ -303,6 +303,15 @@ export class SpotifyAPI {
     }
   }
 
+  /**
+   * Saves items to the user's library, for example a playlist Tunelore
+   * created (`spotify:playlist:{id}`). At most 40 uris per request.
+   */
+  public async saveToLibrary(uris: string[]): Promise<void> {
+    const client = await this.checkToken();
+    await client.put("/me/library", { params: { uris: uris.join(",") } });
+  }
+
   /** Sets the playlist cover: a base64 JPEG of at most 256 KB. */
   public async setPlaylistCover(id: string, jpegBase64: string): Promise<void> {
     const client = await this.checkToken();

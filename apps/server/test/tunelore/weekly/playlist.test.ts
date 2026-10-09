@@ -38,6 +38,7 @@ function fakeSpotify() {
     createPrivatePlaylist: vi.fn(async () => "new-id"),
     replacePlaylist: vi.fn(async () => {}),
     setPlaylistDescription: vi.fn(async () => {}),
+    saveToLibrary: vi.fn(async (_uris: string[]) => {}),
   };
 }
 
@@ -126,6 +127,48 @@ describe("writeWeeklyPlaylist", () => {
     ).rejects.toThrow("403");
     expect((await getSettings(userId)).weekly.lastBuiltAt).toBeNull();
     expect(spotify.setPlaylistDescription).not.toHaveBeenCalled();
+  });
+
+  it("adds a new playlist to the user's library", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    await writeWeeklyPlaylist(userId, spotify, list, null, NOW);
+    expect(spotify.saveToLibrary).toHaveBeenCalledExactlyOnceWith([
+      "spotify:playlist:new-id",
+    ]);
+  });
+
+  it("adds the recreated playlist to the library after a 404", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValueOnce(notFound());
+    await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW);
+    expect(spotify.saveToLibrary).toHaveBeenCalledExactlyOnceWith([
+      "spotify:playlist:new-id",
+    ]);
+  });
+
+  it("does not touch the library for a stored playlist", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    await writeWeeklyPlaylist(userId, spotify, list, "pl1", NOW);
+    expect(spotify.saveToLibrary).not.toHaveBeenCalled();
+  });
+
+  it("a failed library save keeps the build going", async () => {
+    const userId = new Types.ObjectId();
+    const spotify = fakeSpotify();
+    spotify.saveToLibrary.mockRejectedValueOnce(
+      new HttpError({ status: 403, statusText: "Forbidden", body: "" }),
+    );
+    expect(await writeWeeklyPlaylist(userId, spotify, list, null, NOW)).toBe(
+      "new-id",
+    );
+    expect(spotify.replacePlaylist).toHaveBeenCalledWith(
+      "new-id",
+      expect.any(Array),
+    );
+    expect(spotify.setPlaylistDescription).toHaveBeenCalled();
   });
 
   it("throws on zero tracks without touching Spotify", async () => {
@@ -219,6 +262,25 @@ describe("SpotifyAPI playlist writes", () => {
     });
     expect(post).toHaveBeenCalledWith("/playlists/pl1/items", {
       data: { uris: ["spotify:track:t2"] },
+    });
+  });
+});
+
+describe("SpotifyAPI.saveToLibrary", () => {
+  // Spotify replaced /playlists/{id}/followers with /me/library in
+  // February 2026.
+  it("PUTs the uris as a comma-separated query to /me/library", async () => {
+    const put = vi.fn(async () => ({ data: null }));
+    vi.spyOn(
+      SpotifyAPI.prototype as unknown as { checkToken: () => unknown },
+      "checkToken",
+    ).mockResolvedValue({ put });
+    await new SpotifyAPI("u").saveToLibrary([
+      "spotify:playlist:pl1",
+      "spotify:playlist:pl2",
+    ]);
+    expect(put).toHaveBeenCalledWith("/me/library", {
+      params: { uris: "spotify:playlist:pl1,spotify:playlist:pl2" },
     });
   });
 });
