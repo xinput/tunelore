@@ -1,7 +1,7 @@
 # Tunelore Affinity Playlist — Design Spec
 
 Date: 2026-10-09
-Status: draft, awaiting review
+Status: implemented on branch `feat/affinity-playlist`
 
 ## 1. Goal
 
@@ -130,9 +130,9 @@ All under `/tunelore/affinity`, `logged`, Spotify client attached:
 
 - `userIds` must be accounts the owner may compare with (`affinityAllowed`
   rules); unknown ids answer 400.
-- Concurrent updates of the same playlist: a per-doc lock
-  (`Tunelore_AffinityBuild_<id>`); a second request while one runs answers
-  409.
+- Concurrent updates of the same playlist: an in-memory guard keyed by
+  owner + user set (one server process); a second request while one runs
+  answers 409. (The named `Lock` class only queues, so it cannot answer 409.)
 - Spotify errors answer 400 `{ spotifyStatus }`, like `/tunelore/play`.
   403 on the cover is logged only.
 
@@ -182,8 +182,7 @@ Mobile (≤ 900px): rows stack like the Affinity result rows of v0.1.8.
 - Built as HTML with Manrope/Inter, rendered with playwright-core +
   @sparticuz/chromium, exported as JPEG quality ~85.
 - Source HTML kept in the repo: `docs/covers/affinity.html`. The Weekly
-  source is recreated as `docs/covers/weekly.html` in the same step, since
-  only its JPEG exists today.
+  cover's source is not recreated (only its JPEG exists).
 - `AFFINITY_COVER_VERSION = 1`; bump after changing the JPEG.
 
 ## 8. Tests
