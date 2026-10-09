@@ -111,8 +111,14 @@ export async function buildAffinityPlaylist(
       input.nb + IGNORED_HEADROOM,
     );
     const uris = rows
-      // minima 0: at least one user never played the song.
-      .filter((row) => row.minima > 0 && !ignored.ids.has(row.artist.id))
+      // Minima ranks by the user who played a song least; minima 0 means
+      // somebody never played it, so the order of those rows is arbitrary.
+      // Average keeps them, like the Affinity page.
+      .filter(
+        (row) =>
+          (input.mode !== CollaborativeMode.MINIMA || row.minima > 0) &&
+          !ignored.ids.has(row.artist.id),
+      )
       .slice(0, input.nb)
       .map((row) => `spotify:track:${row.track.id}`);
     if (uris.length === 0) {

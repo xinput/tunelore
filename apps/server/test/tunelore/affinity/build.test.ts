@@ -171,25 +171,54 @@ describe("buildAffinityPlaylist", () => {
     ).rejects.toBeInstanceOf(NoTracksError);
   });
 
-  it("throws NoTracksError when the users share no songs", async () => {
+  async function disjointPlays() {
     const owner = await makeUser();
     const other = await makeUser();
     await song("t1", "a1");
     await song("t2", "a2");
     await playTrack(owner._id, "t1", "a1", [new Date(2026, 9, 5, 10)]);
     await playTrack(other._id, "t2", "a2", [new Date(2026, 9, 5, 11)]);
-    for (const mode of [CollaborativeMode.AVERAGE, CollaborativeMode.MINIMA]) {
-      const spotify = fakeSpotify();
-      await expect(
-        buildAffinityPlaylist(
-          owner,
-          { userIds: [other._id.toString()], interval: MONTH, mode, nb: 50 },
-          spotify,
-          NOW,
-        ),
-      ).rejects.toBeInstanceOf(NoTracksError);
-      expect(spotify.replacePlaylist).not.toHaveBeenCalled();
-    }
+    return { owner, other };
+  }
+
+  it("throws NoTracksError in minima mode when the users share no songs", async () => {
+    const { owner, other } = await disjointPlays();
+    const spotify = fakeSpotify();
+    await expect(
+      buildAffinityPlaylist(
+        owner,
+        {
+          userIds: [other._id.toString()],
+          interval: MONTH,
+          mode: CollaborativeMode.MINIMA,
+          nb: 50,
+        },
+        spotify,
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(NoTracksError);
+    expect(spotify.replacePlaylist).not.toHaveBeenCalled();
+  });
+
+  it("keeps songs only one user played in average mode, like the Affinity page", async () => {
+    const { owner, other } = await disjointPlays();
+    const spotify = fakeSpotify();
+    const doc = await buildAffinityPlaylist(
+      owner,
+      {
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: CollaborativeMode.AVERAGE,
+        nb: 50,
+      },
+      spotify,
+      NOW,
+    );
+    expect([...spotify.replacePlaylist.mock.calls[0]![1]].sort()).toEqual([
+      "spotify:track:t1",
+      "spotify:track:t2",
+    ]);
+    expect(doc.lastTrackCount).toBe(2);
   });
 
   it("throws NoTracksError when one user has no plays in the period", async () => {
