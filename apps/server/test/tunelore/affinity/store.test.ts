@@ -22,6 +22,7 @@ function settings(ids: Types.ObjectId[], nb = 50) {
   return {
     userIds: sorted,
     key: sorted.map(String).join(","),
+    name: "Tunelore test",
     interval: { type: "preset" as const, name: "This month" as const },
     mode: CollaborativeMode.AVERAGE,
     nb,

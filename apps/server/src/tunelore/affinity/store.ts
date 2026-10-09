@@ -4,7 +4,7 @@ import { AffinityPlaylistModel, type AffinityPlaylist } from "../models";
 
 type Settings = Pick<
   AffinityPlaylist,
-  "userIds" | "key" | "interval" | "mode" | "nb"
+  "userIds" | "key" | "name" | "interval" | "mode" | "nb"
 >;
 type State = Partial<
   Pick<

@@ -171,6 +171,70 @@ describe("buildAffinityPlaylist", () => {
     ).rejects.toBeInstanceOf(NoTracksError);
   });
 
+  it("throws NoTracksError when the users share no songs", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    await song("t1", "a1");
+    await song("t2", "a2");
+    await playTrack(owner._id, "t1", "a1", [new Date(2026, 9, 5, 10)]);
+    await playTrack(other._id, "t2", "a2", [new Date(2026, 9, 5, 11)]);
+    for (const mode of [CollaborativeMode.AVERAGE, CollaborativeMode.MINIMA]) {
+      const spotify = fakeSpotify();
+      await expect(
+        buildAffinityPlaylist(
+          owner,
+          { userIds: [other._id.toString()], interval: MONTH, mode, nb: 50 },
+          spotify,
+          NOW,
+        ),
+      ).rejects.toBeInstanceOf(NoTracksError);
+      expect(spotify.replacePlaylist).not.toHaveBeenCalled();
+    }
+  });
+
+  it("throws NoTracksError when one user has no plays in the period", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    await song("t1", "a1");
+    await playTrack(owner._id, "t1", "a1", [new Date(2026, 9, 5, 10)]);
+    await expect(
+      buildAffinityPlaylist(
+        owner,
+        {
+          userIds: [other._id.toString()],
+          interval: MONTH,
+          mode: CollaborativeMode.AVERAGE,
+          nb: 50,
+        },
+        fakeSpotify(),
+        NOW,
+      ),
+    ).rejects.toBeInstanceOf(NoTracksError);
+  });
+
+  it("stores the name even when the first Spotify write fails", async () => {
+    const owner = await makeUser({ username: "Alex" });
+    const other = await makeUser({ username: "Ben" });
+    await shared([owner._id, other._id], "t1", "a1", 2);
+    const spotify = fakeSpotify();
+    spotify.createPrivatePlaylist.mockRejectedValueOnce(new Error("403"));
+    await expect(
+      buildAffinityPlaylist(
+        owner,
+        {
+          userIds: [other._id.toString()],
+          interval: MONTH,
+          mode: CollaborativeMode.AVERAGE,
+          nb: 50,
+        },
+        spotify,
+        NOW,
+      ),
+    ).rejects.toThrow("403");
+    const [doc] = await listAffinityPlaylists(owner._id);
+    expect(doc?.name).toBe("Tunelore Alex x Ben");
+  });
+
   it("refuses a second build of the same playlist while one runs", async () => {
     const owner = await makeUser();
     const other = await makeUser();

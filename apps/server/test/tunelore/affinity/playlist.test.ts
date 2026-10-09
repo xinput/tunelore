@@ -46,6 +46,7 @@ async function makeDoc(
   const doc = await upsertAffinitySettings(owner, {
     userIds: [owner],
     key: owner.toString(),
+    name: "N",
     interval: { type: "preset", name: "This month" },
     mode: CollaborativeMode.AVERAGE,
     nb: 50,

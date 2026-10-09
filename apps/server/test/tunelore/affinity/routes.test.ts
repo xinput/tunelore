@@ -168,6 +168,22 @@ describe("affinity playlist routes", () => {
     expect(res.body).toEqual({ reason: "no_tracks" });
   });
 
+  it("answers 422 when only the owner played in the period", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id]);
+    stubSpotify();
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ reason: "no_tracks" });
+  });
+
   it("answers 409 while the same playlist is updating", async () => {
     const { owner, other, cookie } = await setup();
     await sharedPlay([owner._id, other._id]);

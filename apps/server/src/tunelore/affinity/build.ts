@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 
-import { UserModel } from "../../database/Models";
+import { InfosModel, UserModel } from "../../database/Models";
 import {
   CollaborativeMode,
   getCollaborativeBestSongs,
@@ -87,6 +87,21 @@ export async function buildAffinityPlaylist(
       users.flatMap((u) => (u.firstListenedAt ? [u.firstListenedAt] : [])),
       now,
     );
+    // The ranking divides by each user's play count; a user without plays
+    // in the period shares nothing anyway.
+    // Same filter as basicMatchUsers in the ranking query.
+    const played = await Promise.all(
+      userIds.map((id) =>
+        InfosModel.exists({
+          owner: new Types.ObjectId(id),
+          blacklistedBy: { $exists: false },
+          played_at: { $gt: start, $lt: end },
+        }),
+      ),
+    );
+    if (played.some((p) => !p)) {
+      throw new NoTracksError();
+    }
     const ignored = await ignoredArtists(owner._id);
     const rows = await getCollaborativeBestSongs(
       userIds,
@@ -96,7 +111,8 @@ export async function buildAffinityPlaylist(
       input.nb + IGNORED_HEADROOM,
     );
     const uris = rows
-      .filter((row) => !ignored.ids.has(row.artist.id))
+      // minima 0: at least one user never played the song.
+      .filter((row) => row.minima > 0 && !ignored.ids.has(row.artist.id))
       .slice(0, input.nb)
       .map((row) => `spotify:track:${row.track.id}`);
     if (uris.length === 0) {
@@ -111,6 +127,7 @@ export async function buildAffinityPlaylist(
     const doc = await upsertAffinitySettings(owner._id, {
       userIds: userIds.map((id) => new Types.ObjectId(id)),
       key,
+      name,
       interval: input.interval,
       mode: input.mode,
       nb: input.nb,
@@ -118,7 +135,6 @@ export async function buildAffinityPlaylist(
     const description = affinityDescription(input.mode, input.interval, now);
     await writeAffinityPlaylist(doc, spotify, uris, name, description);
     await setAffinityState(doc._id, {
-      name,
       lastBuiltAt: now,
       lastTrackCount: uris.length,
     });
