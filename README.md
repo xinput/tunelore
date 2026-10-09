@@ -89,6 +89,13 @@ Settings → Radar holds all Tunelore options for your account:
 - Artists and tracks are drawn at random by score, so every build is different while the strongest matches stay the most likely.
 - Recommendations skip artists you already know well (at or above the alert scope threshold), blacklisted and ignored artists, and tracks you played in the last 90 days.
 
+### Affinity playlist
+
+- On the Affinity song result, "Save as Tunelore playlist" creates a private Spotify playlist named after the users, for example "Tunelore Anna x Ben" (five or more users: "Tunelore Anna x Ben +3"). It gets a fixed "Affinity Match" cover.
+- Tunelore keeps one playlist per set of users. Saving the same users again, in any order, updates that playlist: the tracks are replaced and the link stays the same. Mode, period and track count are taken from the current selection.
+- Preset periods ("This month", "This year", …) are recalculated on each update; custom dates stay fixed. Ignored artists are left out.
+- Updates happen only when you press "Update", on the result page or in "Your affinity playlists" on the Affinity page. "Forget" stops Tunelore from updating a playlist; the playlist stays in Spotify.
+
 ### Combined (new in Tunelore)
 
 - **Listening-aware alerts:** release and concert alerts include artists you listen to a lot, not only artists you follow.

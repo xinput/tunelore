@@ -1,16 +1,37 @@
 import { Router } from "express";
 import { z } from "zod";
 
+import { UserModel } from "../database/Models";
+import { CollaborativeMode } from "../database/queries/collaborative";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { logger } from "../tools/logger";
-import { logged, validate, withHttpClient } from "../tools/middleware";
+import {
+  affinityAllowed,
+  logged,
+  validate,
+  withHttpClient,
+} from "../tools/middleware";
 import type { LoggedRequest, SpotifyRequest } from "../tools/types";
+import {
+  type AffinityBuildInput,
+  buildAffinityPlaylist,
+  BuildRunningError,
+  NoTracksError,
+  UnknownUsersError,
+} from "./affinity/build";
+import { AFFINITY_PRESETS } from "./affinity/interval";
+import {
+  deleteAffinityPlaylist,
+  findAffinityById,
+  listAffinityPlaylists,
+} from "./affinity/store";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
 import { hideEvents, listHiddenEvents, unhideEvents } from "./hidden";
 import {
   getGlobal,
   PushSubscriptionModel,
   WatchlistModel,
+  type AffinityPlaylist,
   type TlSettings,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
@@ -40,6 +61,23 @@ const eventIdsSchema = z.object({
 const artistIdSchema = z.object({ id: z.string().min(1).max(64) });
 const untrackSchema = z.object({ name: z.string().min(1).max(500) });
 const artistSearchSchema = z.object({ q: z.string().trim().min(1).max(100) });
+const affinityIntervalSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("preset"), name: z.enum(AFFINITY_PRESETS) }),
+  z
+    .object({
+      type: z.literal("custom"),
+      start: z.coerce.date(),
+      end: z.coerce.date(),
+    })
+    .refine((i) => i.start < i.end, "start must be before end"),
+]);
+const affinitySaveSchema = z.object({
+  userIds: z.array(z.string().min(1).max(64)).min(1).max(20),
+  interval: affinityIntervalSchema,
+  mode: z.nativeEnum(CollaborativeMode),
+  nb: z.number().int().min(10).max(200).default(50),
+});
+const affinityIdSchema = z.object({ id: z.string().min(1).max(64) });
 const playSchema = z.object({
   uri: z.string().regex(/^spotify:album:[A-Za-z0-9]{22}$/),
 });
@@ -211,3 +249,101 @@ router.post("/weekly/build", logged, (req, res) => {
   );
   res.status(202).end();
 });
+
+async function affinityDtos(docs: AffinityPlaylist[]) {
+  const users = await UserModel.find(
+    { _id: { $in: docs.flatMap((d) => d.userIds) } },
+    { username: 1 },
+  ).lean();
+  const names = new Map(users.map((u) => [u._id.toString(), u.username]));
+  return docs.map((d) => ({
+    id: d._id.toString(),
+    playlistId: d.playlistId,
+    name: d.name,
+    users: d.userIds.map((id) => ({
+      id: id.toString(),
+      username: names.get(id.toString()) ?? "",
+    })),
+    interval: d.interval,
+    mode: d.mode,
+    nb: d.nb,
+    lastBuiltAt: d.lastBuiltAt,
+    lastTrackCount: d.lastTrackCount,
+  }));
+}
+
+/** Builds the playlist and answers with it, or maps the known failures. */
+async function sendAffinityBuild(
+  req: LoggedRequest & SpotifyRequest,
+  res: Parameters<Parameters<typeof router.post>[1]>[1],
+  input: AffinityBuildInput,
+) {
+  try {
+    const doc = await buildAffinityPlaylist(req.user, input, req.client);
+    const [dto] = await affinityDtos([doc]);
+    res.status(200).send(dto);
+  } catch (e) {
+    if (e instanceof UnknownUsersError) {
+      res.status(400).send({ reason: "unknown_users" });
+    } else if (e instanceof NoTracksError) {
+      res.status(422).send({ reason: "no_tracks" });
+    } else if (e instanceof BuildRunningError) {
+      res.status(409).send({ reason: "running" });
+    } else if (e instanceof HttpError) {
+      res.status(400).send({ spotifyStatus: e.status });
+    } else {
+      throw e;
+    }
+  }
+}
+
+router.get("/affinity/playlists", logged, affinityAllowed, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res
+    .status(200)
+    .send(await affinityDtos(await listAffinityPlaylists(user._id)));
+});
+
+router.post(
+  "/affinity/playlists",
+  logged,
+  affinityAllowed,
+  withHttpClient,
+  async (req, res) => {
+    const input = validate(req.body, affinitySaveSchema);
+    await sendAffinityBuild(req as LoggedRequest & SpotifyRequest, res, input);
+  },
+);
+
+router.post(
+  "/affinity/playlists/:id/build",
+  logged,
+  affinityAllowed,
+  withHttpClient,
+  async (req, res) => {
+    const { user } = req as LoggedRequest;
+    const { id } = validate(req.params, affinityIdSchema);
+    const doc = await findAffinityById(user._id, id);
+    if (!doc) {
+      res.status(404).end();
+      return;
+    }
+    await sendAffinityBuild(req as LoggedRequest & SpotifyRequest, res, {
+      userIds: doc.userIds.map(String),
+      interval: doc.interval,
+      mode: doc.mode,
+      nb: doc.nb,
+    });
+  },
+);
+
+router.delete(
+  "/affinity/playlists/:id",
+  logged,
+  affinityAllowed,
+  async (req, res) => {
+    const { user } = req as LoggedRequest;
+    const { id } = validate(req.params, affinityIdSchema);
+    res.status((await deleteAffinityPlaylist(user._id, id)) ? 204 : 404).end();
+  },
+);

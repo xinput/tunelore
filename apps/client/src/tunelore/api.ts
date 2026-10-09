@@ -2,6 +2,8 @@ import Axios from "axios";
 
 import { api } from "../services/apis/api";
 import type {
+  AffinityPlaylist,
+  AffinitySaveBody,
   ArtistRadar,
   EventFeedItem,
   HiddenEvent,
@@ -74,4 +76,14 @@ export const tuneloreApi = {
     axios.get("/tunelore/artists/search", { params: { q } }),
   retrackArtist: (id: string): Promise<{ data: void }> =>
     axios.delete(`/tunelore/artists/${encodeURIComponent(id)}/untrack`),
+  affinityPlaylists: (): Promise<{ data: AffinityPlaylist[] }> =>
+    axios.get("/tunelore/affinity/playlists"),
+  saveAffinityPlaylist: (
+    body: AffinitySaveBody,
+  ): Promise<{ data: AffinityPlaylist }> =>
+    axios.post("/tunelore/affinity/playlists", body),
+  buildAffinityPlaylist: (id: string): Promise<{ data: AffinityPlaylist }> =>
+    axios.post(`/tunelore/affinity/playlists/${encodeURIComponent(id)}/build`),
+  forgetAffinityPlaylist: (id: string): Promise<{ data: void }> =>
+    axios.delete(`/tunelore/affinity/playlists/${encodeURIComponent(id)}`),
 };
