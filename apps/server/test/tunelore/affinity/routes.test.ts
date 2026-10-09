@@ -1,0 +1,287 @@
+import { Types } from "mongoose";
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { app } from "../../../src/app";
+import {
+  AlbumModel,
+  ArtistModel,
+  GlobalPreferencesModel,
+  TrackModel,
+} from "../../../src/database/Models";
+import { HttpError } from "../../../src/tools/apis/queueHttpClient";
+import { SpotifyAPI } from "../../../src/tools/apis/spotifyApi";
+import { authCookie, makeUser, playTrack, useMemoryMongo } from "../helpers";
+
+vi.mock("../../../src/tools/logger", () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  LogLevelAccepts: vi.fn(() => false),
+}));
+
+useMemoryMongo();
+
+const BASE = "/tunelore/affinity/playlists";
+const MONTH = { type: "preset", name: "This month" };
+
+function stubSpotify() {
+  return {
+    create: vi
+      .spyOn(SpotifyAPI.prototype, "createPrivatePlaylist")
+      .mockResolvedValue("pl1"),
+    replace: vi
+      .spyOn(SpotifyAPI.prototype, "replacePlaylist")
+      .mockResolvedValue(),
+    add: vi
+      .spyOn(SpotifyAPI.prototype, "addTracksToPlaylist")
+      .mockResolvedValue(),
+    details: vi
+      .spyOn(SpotifyAPI.prototype, "setPlaylistDetails")
+      .mockResolvedValue(),
+    cover: vi
+      .spyOn(SpotifyAPI.prototype, "setPlaylistCover")
+      .mockResolvedValue(),
+  };
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+
+async function setup() {
+  await GlobalPreferencesModel.create({ allowAffinity: true });
+  const owner = await makeUser();
+  const other = await makeUser();
+  const cookie = await authCookie(owner._id.toString());
+  return { owner, other, cookie };
+}
+
+async function sharedPlay(users: Types.ObjectId[]) {
+  await TrackModel.create({
+    id: "t1",
+    name: "t1",
+    artists: ["a1"],
+    album: "al1",
+  });
+  await AlbumModel.create({ id: "al1", name: "Album" });
+  await ArtistModel.create({ id: "a1", name: "Artist" });
+  for (const user of users) {
+    await playTrack(user, "t1", "a1", [new Date(Date.now() - 60_000)]);
+  }
+}
+
+describe("affinity playlist routes", () => {
+  it("creates the playlist and returns it", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      playlistId: "pl1",
+      name: `Tunelore ${owner.username} x ${other.username}`,
+      nb: 50,
+      mode: "average",
+      lastTrackCount: 1,
+      interval: MONTH,
+    });
+    expect(res.body.users).toEqual(
+      expect.arrayContaining([
+        { id: owner._id.toString(), username: owner.username },
+        { id: other._id.toString(), username: other.username },
+      ]),
+    );
+    expect(spotify.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates the same playlist for the same users in another order", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    const first = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    const second = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString(), owner._id.toString()],
+        interval: MONTH,
+        mode: "minima",
+      });
+    expect(second.status).toBe(200);
+    expect(second.body.id).toBe(first.body.id);
+    expect(second.body.mode).toBe("minima");
+    expect(spotify.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([["000000000000000000000000"], ["nope"]])(
+    "answers 400 for unknown user id %s without calling Spotify",
+    async (id) => {
+      const { cookie } = await setup();
+      const spotify = stubSpotify();
+      const res = await request(app)
+        .post(BASE)
+        .set("Cookie", cookie)
+        .send({ userIds: [id], interval: MONTH, mode: "average" });
+      expect(res.status).toBe(400);
+      expect(spotify.replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers 400 for an invalid body", async () => {
+    const { other, cookie } = await setup();
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: { type: "preset", name: "Forever" },
+        mode: "average",
+      });
+    expect(res.status).toBe(400);
+  });
+
+  it("answers 422 when the users share no songs", async () => {
+    const { other, cookie } = await setup();
+    stubSpotify();
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "minima",
+      });
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ reason: "no_tracks" });
+  });
+
+  it("answers 409 while the same playlist is updating", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    let release!: () => void;
+    spotify.replace.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const body = {
+      userIds: [other._id.toString()],
+      interval: MONTH,
+      mode: "average",
+    };
+    const first = request(app).post(BASE).set("Cookie", cookie).send(body);
+    const firstDone = first.then((r) => r);
+    await vi.waitFor(() => expect(spotify.replace).toHaveBeenCalled());
+    const second = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send(body);
+    expect(second.status).toBe(409);
+    release();
+    expect((await firstDone).status).toBe(200);
+  });
+
+  it("maps Spotify errors to 400 with the Spotify status", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    spotify.replace.mockRejectedValueOnce(
+      new HttpError({ status: 403, statusText: "Forbidden", body: "" }),
+    );
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ spotifyStatus: 403 });
+  });
+
+  it("rebuilds with stored settings and hides other users' playlists", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+        nb: 10,
+      });
+    const rebuilt = await request(app)
+      .post(`${BASE}/${created.body.id}/build`)
+      .set("Cookie", cookie);
+    expect(rebuilt.status).toBe(200);
+    expect(rebuilt.body).toMatchObject({ id: created.body.id, nb: 10 });
+    expect(spotify.replace).toHaveBeenCalledTimes(2);
+
+    const strangerCookie = await authCookie(other._id.toString());
+    const foreign = await request(app)
+      .post(`${BASE}/${created.body.id}/build`)
+      .set("Cookie", strangerCookie);
+    expect(foreign.status).toBe(404);
+  });
+
+  it("lists and forgets playlists without touching Spotify", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    const list = await request(app).get(BASE).set("Cookie", cookie);
+    expect(list.body.map((p: { id: string }) => p.id)).toEqual([
+      created.body.id,
+    ]);
+    const unfollow = vi.spyOn(SpotifyAPI.prototype, "setPlaylistDetails");
+    unfollow.mockClear();
+    const del = await request(app)
+      .delete(`${BASE}/${created.body.id}`)
+      .set("Cookie", cookie);
+    expect(del.status).toBe(204);
+    expect(unfollow).not.toHaveBeenCalled();
+    expect((await request(app).get(BASE).set("Cookie", cookie)).body).toEqual(
+      [],
+    );
+    const again = await request(app)
+      .delete(`${BASE}/${created.body.id}`)
+      .set("Cookie", cookie);
+    expect(again.status).toBe(404);
+  });
+
+  it("is refused when affinity is disabled", async () => {
+    const { other, cookie } = await setup();
+    await GlobalPreferencesModel.updateMany({}, { allowAffinity: false });
+    const res = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    expect(res.status).toBe(401);
+  });
+});
