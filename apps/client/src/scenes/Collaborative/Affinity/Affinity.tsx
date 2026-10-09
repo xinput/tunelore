@@ -17,6 +17,7 @@ import Header from "../../../components/Header";
 import { AFFINITY_PREFIX } from "./types";
 import s from "./index.module.css";
 import { ITooltip } from "../../../components/iTooltip/iTooltip";
+import AffinityPlaylistsCard from "../../../tunelore/affinityPlaylists/AffinityPlaylistsCard";
 
 export default function Affinity() {
   const navigate = useNavigateAndSearch();
@@ -151,6 +152,7 @@ export default function Affinity() {
             Calculate affinity
           </Button>
         </div>
+        <AffinityPlaylistsCard />
       </div>
     </div>
   );

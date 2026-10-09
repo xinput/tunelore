@@ -131,3 +131,30 @@ export interface ArtistRadar {
   releases: ReleaseFeedItem[];
   events: EventFeedItem[];
 }
+
+export type AffinityIntervalBody =
+  | {
+      type: "preset";
+      name: "Today" | "This week" | "This month" | "This year" | "All";
+    }
+  | { type: "custom"; start: string; end: string };
+
+/** A stored Affinity playlist (`/tunelore/affinity/playlists`). */
+export interface AffinityPlaylist {
+  id: string;
+  playlistId: string | null;
+  name: string;
+  users: { id: string; username: string }[];
+  interval: AffinityIntervalBody;
+  mode: "average" | "minima";
+  nb: number;
+  lastBuiltAt: string | null;
+  lastTrackCount: number;
+}
+
+export interface AffinitySaveBody {
+  userIds: string[];
+  interval: AffinityIntervalBody;
+  mode: "average" | "minima";
+  nb?: number;
+}

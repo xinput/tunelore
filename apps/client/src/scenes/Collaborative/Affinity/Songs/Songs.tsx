@@ -2,7 +2,6 @@ import { CircularProgress } from "@mui/material";
 import clsx from "clsx";
 import { useSelector } from "react-redux";
 import { useParams, useSearchParams } from "react-router-dom";
-import AddToPlaylist from "../../../../components/AddToPlaylist";
 import Header from "../../../../components/Header";
 import InlineArtist from "../../../../components/InlineArtist";
 import InlineTrack from "../../../../components/InlineTrack";
@@ -22,6 +21,8 @@ import { CollaborativeMode } from "../../../../services/types";
 import { AFFINITY_PREFIX } from "../types";
 import s from "./index.module.css";
 import { PlaylistContext } from "../../../../services/redux/modules/playlist/types";
+import { intervalBodyFromQuery } from "../../../../tunelore/affinity";
+import SaveAffinityBar from "../../../../tunelore/affinityPlaylists/SaveAffinityBar";
 
 export default function Songs() {
   const user = useSelector(selectUser);
@@ -84,7 +85,20 @@ export default function Songs() {
       />
       <div className={s.content}>
         <div className={s.addtoplaylist}>
-          <AddToPlaylist context={context} />
+          <SaveAffinityBar
+            ownerId={user._id}
+            ownerName={user.username}
+            others={ids
+              .filter((id) => id !== user._id)
+              .map((id) => ({
+                id,
+                username: accountsDict[id]?.username ?? "",
+              }))}
+            mode={mode as CollaborativeMode}
+            interval={intervalBodyFromQuery(query, AFFINITY_PREFIX)}
+            nb={DEFAULT_PLAYLIST_NB}
+            context={context}
+          />
         </div>
         {result?.map((res, index) => {
           const listened = realIds.map((id) => res[id]);
