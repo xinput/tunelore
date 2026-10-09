@@ -1,5 +1,8 @@
 import { model, Schema, Types, type Document } from "mongoose";
 
+import type { CollaborativeMode } from "../database/queries/collaborative";
+import type { AffinityInterval } from "./affinity/interval";
+
 export type ReleaseType = "album" | "single" | "ep";
 export type EventProvider = "eventim" | "ticketmaster" | "jambase";
 export type AlertKind = "release" | "event";
@@ -120,6 +123,25 @@ export interface UntrackedArtist {
   artistId: string;
   artistName: string;
   at: Date;
+}
+
+/** A stored Affinity playlist: one per owner and set of users. */
+export interface AffinityPlaylist {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  /** All users incl. the owner, sorted by id. */
+  userIds: Types.ObjectId[];
+  /** `userIds` joined with ",": unique per owner. */
+  key: string;
+  playlistId: string | null;
+  name: string;
+  interval: AffinityInterval;
+  mode: CollaborativeMode;
+  nb: number;
+  coverVersion: number | null;
+  lastBuiltAt: Date | null;
+  lastTrackCount: number;
+  createdAt: Date;
 }
 
 const releaseSchema = new Schema<Release>({
@@ -279,6 +301,22 @@ const untrackedArtistSchema = new Schema<UntrackedArtist>({
 });
 untrackedArtistSchema.index({ userId: 1, artistId: 1 }, { unique: true });
 
+const affinityPlaylistSchema = new Schema<AffinityPlaylist>({
+  ownerId: { type: Schema.Types.ObjectId, required: true },
+  userIds: { type: [Schema.Types.ObjectId], required: true },
+  key: { type: String, required: true },
+  playlistId: { type: String, default: null },
+  name: { type: String, default: "" },
+  interval: { type: Schema.Types.Mixed, required: true },
+  mode: { type: String, required: true },
+  nb: { type: Number, required: true },
+  coverVersion: { type: Number, default: null },
+  lastBuiltAt: { type: Date, default: null },
+  lastTrackCount: { type: Number, default: 0 },
+  createdAt: { type: Date, default: () => new Date() },
+});
+affinityPlaylistSchema.index({ ownerId: 1, key: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -307,6 +345,12 @@ export const UntrackedArtistModel = model(
   "tl_untracked_artists",
 );
 
+export const AffinityPlaylistModel = model(
+  "TlAffinityPlaylist",
+  affinityPlaylistSchema,
+  "tl_affinity_playlists",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -317,6 +361,7 @@ export const tuneloreModels = [
   PushSubscriptionModel,
   HiddenEventModel,
   UntrackedArtistModel,
+  AffinityPlaylistModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */

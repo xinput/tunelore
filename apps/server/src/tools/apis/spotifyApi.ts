@@ -283,8 +283,24 @@ export class SpotifyAPI {
     id: string,
     description: string,
   ): Promise<void> {
+    await this.setPlaylistDetails(id, { description });
+  }
+
+  /** Renames the playlist and/or sets its description. */
+  public async setPlaylistDetails(
+    id: string,
+    details: { name?: string; description?: string },
+  ): Promise<void> {
     const client = await this.checkToken();
-    await client.put(`/playlists/${id}`, { data: { description } });
+    await client.put(`/playlists/${id}`, { data: details });
+  }
+
+  /** Appends uris to the playlist, 100 per request. */
+  public async addTracksToPlaylist(id: string, uris: string[]): Promise<void> {
+    for (const part of chunk(uris, 100)) {
+      const client = await this.checkToken();
+      await client.post(`/playlists/${id}/items`, { data: { uris: part } });
+    }
   }
 
   /** Sets the playlist cover: a base64 JPEG of at most 256 KB. */
