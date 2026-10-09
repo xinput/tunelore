@@ -32,7 +32,7 @@ const MONTH = { type: "preset", name: "This month" } as const;
 function fakeSpotify() {
   return {
     createPrivatePlaylist: vi.fn(async () => "pl-new"),
-    replacePlaylist: vi.fn(async () => {}),
+    replacePlaylist: vi.fn(async (_id: string, _uris: string[]) => {}),
     addTracksToPlaylist: vi.fn(async () => {}),
     setPlaylistDetails: vi.fn(async () => {}),
     setPlaylistCover: vi.fn(async () => {}),
@@ -125,7 +125,7 @@ describe("buildAffinityPlaylist", () => {
       spotify,
       NOW,
     );
-    const written = spotify.replacePlaylist.mock.calls[0]![1] as string[];
+    const written = spotify.replacePlaylist.mock.calls[0]![1];
     expect(written).toHaveLength(10);
     expect(written).not.toContain("spotify:track:t1");
     expect(doc.lastTrackCount).toBe(10);
