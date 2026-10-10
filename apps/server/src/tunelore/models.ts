@@ -139,6 +139,17 @@ export interface WrappedCache {
   computedAt: Date;
 }
 
+/** The "Tunelore Top <year>" playlist of a user. */
+export interface WrappedPlaylist {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  year: number;
+  playlistId: string | null;
+  coverVersion: number | null;
+  lastBuiltAt: Date | null;
+  lastTrackCount: number;
+}
+
 export interface AffinityPlaylist {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
@@ -340,6 +351,16 @@ const wrappedCacheSchema = new Schema<WrappedCache>({
 });
 wrappedCacheSchema.index({ userId: 1, year: 1 }, { unique: true });
 
+const wrappedPlaylistSchema = new Schema<WrappedPlaylist>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  year: { type: Number, required: true },
+  playlistId: { type: String, default: null },
+  coverVersion: { type: Number, default: null },
+  lastBuiltAt: { type: Date, default: null },
+  lastTrackCount: { type: Number, default: 0 },
+});
+wrappedPlaylistSchema.index({ userId: 1, year: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -380,6 +401,12 @@ export const WrappedCacheModel = model(
   "tl_wrapped",
 );
 
+export const WrappedPlaylistModel = model(
+  "TlWrappedPlaylist",
+  wrappedPlaylistSchema,
+  "tl_wrapped_playlists",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -392,6 +419,7 @@ export const tuneloreModels = [
   UntrackedArtistModel,
   AffinityPlaylistModel,
   WrappedCacheModel,
+  WrappedPlaylistModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */
