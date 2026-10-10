@@ -11,6 +11,7 @@ import ListeningRepartition from "../../components/ImplementedCharts/ListeningRe
 import TimeListenedPer from "../../components/ImplementedCharts/TimeListenedPer";
 import { selectUser } from "../../services/redux/modules/user/selector";
 import UpcomingConcertsCard from "../../tunelore/design/UpcomingConcertsCard";
+import WrappedHomeCard from "../../tunelore/wrapped/WrappedHomeCard";
 import s from "./index.module.css";
 
 export default function Home() {
@@ -50,6 +51,7 @@ export default function Home() {
           <Grid size={{ xs: 12, md: 6, lg: 4 }}>
             <BestSong />
           </Grid>
+          <WrappedHomeCard />
           <UpcomingConcertsCard />
           <Grid size={{ xs: 12, md: 12, lg: 12 }}>
             <History />

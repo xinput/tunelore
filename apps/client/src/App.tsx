@@ -31,6 +31,7 @@ import { ShortcutsContextProvider } from "./services/shortcuts";
 import ConcertsPage from "./tunelore/concerts/ConcertsPage";
 import ReleasesPage from "./tunelore/releases/ReleasesPage";
 import SpotifyHandoff from "./tunelore/SpotifyHandoff";
+import WrappedPage from "./tunelore/wrapped/WrappedPage";
 import "./App.css";
 
 function App() {
@@ -188,6 +189,22 @@ function App() {
                   element={
                     <PrivateRoute>
                       <ConcertsPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/wrapped"
+                  element={
+                    <PrivateRoute>
+                      <WrappedPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/wrapped/:year"
+                  element={
+                    <PrivateRoute>
+                      <WrappedPage />
                     </PrivateRoute>
                   }
                 />

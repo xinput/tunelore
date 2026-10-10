@@ -12,6 +12,7 @@ describe("splitNav", () => {
     expect(links(more)).toEqual([
       "/sessions",
       "/all",
+      "/wrapped",
       "/collaborative/affinity",
       "/share",
       "/settings/account",
@@ -24,11 +25,22 @@ describe("splitNav", () => {
     expect(links(tabs)).toEqual(["/", "/top/songs"]);
     expect(links(more)).not.toContain("/collaborative/affinity");
     expect(links(more)).not.toContain("/releases");
+    expect(links(more)).not.toContain("/wrapped");
   });
 
   it("leaves Affinity out when affinity is disabled", () => {
     const { more } = splitNav(buildLinks(false), false);
     expect(links(more)).not.toContain("/collaborative/affinity");
+  });
+});
+
+describe("buildLinks", () => {
+  it("includes Wrapped under Listening with mobile more", () => {
+    const listening = buildLinks(true).find((c) => c.label === "Listening");
+    expect(listening?.items.find((i) => i.link === "/wrapped")).toMatchObject({
+      label: "Wrapped",
+      mobile: "more",
+    });
   });
 });
 

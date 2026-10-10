@@ -20,6 +20,8 @@ import {
   NewReleasesOutlined,
   Event,
   EventOutlined,
+  AutoAwesome,
+  AutoAwesomeOutlined,
 } from "@mui/icons-material";
 
 import { SiderCategory } from "../../components/Layout/Sider/types";
@@ -50,6 +52,14 @@ export function buildLinks(affinityEnabled: boolean): SiderCategory[] {
           mobile: "more",
           icon: <BarChartOutlined />,
           iconOn: <BarChart />,
+        },
+        {
+          label: "Wrapped",
+          link: "/wrapped",
+          mobile: "more",
+          restrict: "guest",
+          icon: <AutoAwesomeOutlined />,
+          iconOn: <AutoAwesome />,
         },
       ],
     },
