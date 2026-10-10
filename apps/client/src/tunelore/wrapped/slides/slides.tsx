@@ -2,6 +2,7 @@ import type { Ref } from "react";
 
 import type { WrappedData } from "../../types";
 import {
+  changeLabel,
   changeVsPrevious,
   durationText,
   minutes,
@@ -121,8 +122,7 @@ function Minutes({ data, ref }: SlideProps) {
       <div style={{ height: 34 }} />
       {change !== null && (
         <div className={s.body} style={{ fontSize: 14 }}>
-          {Math.abs(change)}% {change >= 0 ? "more" : "less"} than in{" "}
-          {data.year - 1}
+          {changeLabel(change, data.year - 1, data.partial)}
         </div>
       )}
     </Slide>

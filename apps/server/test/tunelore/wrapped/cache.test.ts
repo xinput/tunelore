@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { InfosModel } from "../../../src/database/Models";
 import type { User } from "../../../src/database/schemas/user";
 import { WrappedCacheModel } from "../../../src/tunelore/models";
 import { getWrapped } from "../../../src/tunelore/wrapped/cache";
@@ -70,6 +71,26 @@ describe("getWrapped", () => {
       (await getWrapped(u, 2026, new Date(NOW.getTime() + 7 * HOUR)))
         .totalPlays,
     ).toBe(2);
+  });
+
+  it("relabels a year that ended after it was cached", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    const before = await getWrapped(u, 2025, new Date("2025-12-28T10:00:00Z"));
+    expect(before.partial).toBe(true);
+    const after = await getWrapped(u, 2025, new Date("2026-01-02T10:00:00Z"));
+    expect(after.partial).toBe(false);
+    expect(after.end).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("serves a fresh current year without counting plays", async () => {
+    const u = await user();
+    await play(u, "2026-03-01T10:00:00Z");
+    await getWrapped(u, 2026, NOW);
+    const count = vi.spyOn(InfosModel, "countDocuments");
+    await getWrapped(u, 2026, new Date(NOW.getTime() + HOUR));
+    expect(count).not.toHaveBeenCalled();
+    count.mockRestore();
   });
 
   it("stores nothing for an empty year", async () => {

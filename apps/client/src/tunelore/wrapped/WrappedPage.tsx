@@ -2,7 +2,12 @@ import { ExpandMore, IosShare, PlaylistAdd } from "@mui/icons-material";
 import { Button, Menu, MenuItem } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { selectUser } from "../../services/redux/modules/user/selector";
@@ -14,6 +19,7 @@ import { exportSlide, shareOrDownload } from "./share";
 import { WrappedSlide } from "./slides/slides";
 import StoryPlayer from "./StoryPlayer";
 import {
+  closeTarget,
   parseYearParam,
   shareFileName,
   slideList,
@@ -32,12 +38,17 @@ type Load =
 export default function WrappedPage() {
   const { year: param } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useAppDispatch();
   const user = useSelector(selectUser);
   const [years, setYears] = useState<{ years: number[]; current: number }>();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [index, setIndex] = useState(0);
   const [sharing, setSharing] = useState(false);
+  /** An image the browser refused to share without a fresh tap. */
+  const [ready, setReady] = useState<{ index: number; blob: Blob } | null>(
+    null,
+  );
   const [playlist, setPlaylist] = useState<WrappedPlaylistDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -70,9 +81,10 @@ export default function WrappedPage() {
   }, [year]);
 
   const close = useCallback(() => {
-    if (window.history.length > 1) navigate(-1);
-    else navigate("/");
-  }, [navigate]);
+    const target = closeTarget(location.key);
+    if (target === -1) navigate(-1);
+    else navigate(target);
+  }, [navigate, location.key]);
 
   if (years && year === null) {
     return <Navigate to="/wrapped" replace />;
@@ -85,13 +97,24 @@ export default function WrappedPage() {
     if (!slideRef.current || load.state !== "ready" || !current) return;
     setSharing(true);
     try {
-      const blob = await exportSlide(slideRef.current);
+      const blob =
+        ready?.index === index
+          ? ready.blob
+          : await exportSlide(slideRef.current);
       const result = await shareOrDownload(
         blob,
         shareFileName(load.data.year, index + 1, current),
         `My ${load.data.year} on Tunelore`,
       );
-      if (result === "downloaded") {
+      setReady(result === "blocked" ? { index, blob } : null);
+      if (result === "blocked") {
+        dispatch(
+          alertMessage({
+            level: "info",
+            message: "Image ready. Tap Share again to send it.",
+          }),
+        );
+      } else if (result === "downloaded") {
         dispatch(alertMessage({ level: "success", message: "Image saved" }));
       }
     } catch (e) {
@@ -148,7 +171,7 @@ export default function WrappedPage() {
             selected={y === year}
             onClick={() => {
               setMenu(null);
-              navigate(`/wrapped/${y}`);
+              navigate(`/wrapped/${y}`, { replace: true });
             }}>
             {y}
             {y === years.current ? " (so far)" : ""}

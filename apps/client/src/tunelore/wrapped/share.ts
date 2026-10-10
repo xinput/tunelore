@@ -21,13 +21,15 @@ export async function exportSlide(node: HTMLElement): Promise<Blob> {
 /**
  * Opens the system share sheet with the image where the browser can share
  * files (phones), else downloads it. A share the user cancels is not an
- * error.
+ * error. "blocked" means the browser wants a fresh tap (rendering took
+ * longer than its user-activation window): share the same blob again on
+ * the next tap.
  */
 export async function shareOrDownload(
   blob: Blob,
   fileName: string,
   title: string,
-): Promise<"shared" | "downloaded" | "cancelled"> {
+): Promise<"shared" | "downloaded" | "cancelled" | "blocked"> {
   const file = new File([blob], fileName, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     try {
@@ -36,6 +38,9 @@ export async function shareOrDownload(
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") {
         return "cancelled";
+      }
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        return "blocked";
       }
       throw e;
     }

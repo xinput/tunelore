@@ -20,23 +20,30 @@ export async function getWrapped(
   now = new Date(),
 ): Promise<WrappedData> {
   const { start, end, partial } = yearRange(year, userTimezone(user), now);
+  const cached = await WrappedCacheModel.findOne({
+    userId: user._id,
+    year,
+  }).lean();
+  // An entry from while the year was running is stale once it has ended.
+  const usable =
+    cached &&
+    cached.version === WRAPPED_DATA_VERSION &&
+    cached.data.partial === partial;
+  if (
+    usable &&
+    partial &&
+    now.getTime() - cached.computedAt.getTime() < CURRENT_YEAR_TTL_MS
+  ) {
+    return cached.data;
+  }
   // Same filter as basicMatch in the Wrapped queries.
   const playCount = await InfosModel.countDocuments({
     owner: user._id,
     blacklistedBy: { $exists: false },
     played_at: { $gt: start, $lt: end },
   });
-  const cached = await WrappedCacheModel.findOne({
-    userId: user._id,
-    year,
-  }).lean();
-  if (cached && cached.version === WRAPPED_DATA_VERSION) {
-    const fresh = partial
-      ? now.getTime() - cached.computedAt.getTime() < CURRENT_YEAR_TTL_MS
-      : cached.playCount === playCount;
-    if (fresh) {
-      return cached.data;
-    }
+  if (usable && !partial && cached.playCount === playCount) {
+    return cached.data;
   }
   const data = await buildWrapped(user, year, now);
   await WrappedCacheModel.updateOne(

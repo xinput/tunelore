@@ -1,5 +1,5 @@
 import type { User } from "../../database/schemas/user";
-import { userTimezone, yearOf, yearRange } from "./period";
+import { startOfYearIn, userTimezone, yearOf, yearRange } from "./period";
 import {
   discovery,
   era,
@@ -46,7 +46,17 @@ export async function buildWrapped(
   }
   const firstYear =
     !user.firstListenedAt || yearOf(user.firstListenedAt, tz) === year;
-  const previous = yearRange(year - 1, tz, now);
+  // The current year is compared with the same part of last year.
+  const lastYear = yearRange(year - 1, tz, now);
+  const previous = partial
+    ? {
+        start: lastYear.start,
+        end: new Date(
+          startOfYearIn(year - 1, tz).getTime() +
+            (end.getTime() - startOfYearIn(year, tz).getTime()),
+        ),
+      }
+    : lastYear;
   const [prevTotal, artists, songs, hour, disc, eraData] = await Promise.all([
     totals(user, previous.start, previous.end),
     topArtists(user, start, end, TOP),

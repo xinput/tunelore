@@ -49,7 +49,7 @@ import {
   untrackArtist,
 } from "./untracked";
 import { getWrapped } from "./wrapped/cache";
-import { availableYears, userTimezone, yearOf } from "./wrapped/period";
+import { userTimezone, yearOf, yearsWithPlays } from "./wrapped/period";
 import {
   buildWrappedPlaylist,
   findWrappedPlaylist,
@@ -377,10 +377,7 @@ router.get("/wrapped/years", logged, async (req, res) => {
   const tz = userTimezone(user);
   res
     .status(200)
-    .send({
-      years: availableYears(user.firstListenedAt, tz, now),
-      current: yearOf(now, tz),
-    });
+    .send({ years: await yearsWithPlays(user, now), current: yearOf(now, tz) });
 });
 
 router.get("/wrapped/:year", logged, async (req, res) => {

@@ -85,6 +85,14 @@ describe("buildWrapped", () => {
     expect((await buildWrapped(u, 2026, NOW)).previousYearMs).toBe(360_000);
   });
 
+  it("compares the current year with the same part of last year", async () => {
+    const u = await user(new Date("2025-01-05T00:00:00Z"));
+    await play(u, "t1", "a1", "2026-02-01T10:00:00Z");
+    await play(u, "t1", "a1", "2025-02-01T10:00:00Z", 2); // before 10 Oct 2025: counts
+    await play(u, "t1", "a1", "2025-11-01T10:00:00Z", 5); // after 10 Oct 2025: does not
+    expect((await buildWrapped(u, 2026, NOW)).previousYearMs).toBe(360_000);
+  });
+
   it("first year has null newArtists", async () => {
     const u = await user(new Date("2026-01-05T00:00:00Z"));
     await play(u, "t1", "a1", "2026-02-01T10:00:00Z");

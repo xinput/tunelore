@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { WrappedData } from "../types";
 import {
   changeVsPrevious,
+  changeLabel,
+  closeTarget,
   durationText,
   minutes,
   parseYearParam,
@@ -145,6 +147,22 @@ describe("wrappedErrorMessage", () => {
     ).toBe("Spotify refused the change. Try Settings → Account → Relog.");
     expect(wrappedErrorMessage(new Error("x"))).toBe(
       "Could not update the playlist",
+    );
+  });
+});
+
+describe("closeTarget", () => {
+  it("goes back inside the app, else home", () => {
+    expect(closeTarget("abc123")).toBe(-1);
+    expect(closeTarget("default")).toBe("/");
+  });
+});
+
+describe("changeLabel", () => {
+  it("names the whole last year, or the same point of it while the year runs", () => {
+    expect(changeLabel(18, 2025, false)).toBe("18% more than in 2025");
+    expect(changeLabel(-20, 2025, true)).toBe(
+      "20% less than by this time in 2025",
     );
   });
 });

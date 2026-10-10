@@ -1,3 +1,4 @@
+import { InfosModel } from "../../database/Models";
 import type { User } from "../../database/schemas/user";
 import { getWithDefault } from "../../tools/env";
 
@@ -92,4 +93,22 @@ export function availableYears(
     years.push(y);
   }
   return years;
+}
+
+/** The years from `availableYears` that have at least one counted play. */
+export async function yearsWithPlays(user: User, now: Date): Promise<number[]> {
+  const tz = userTimezone(user);
+  const years = availableYears(user.firstListenedAt, tz, now);
+  const played = await Promise.all(
+    years.map((y) => {
+      const { start, end } = yearRange(y, tz, now);
+      // Same filter as basicMatch in the Wrapped queries.
+      return InfosModel.exists({
+        owner: user._id,
+        blacklistedBy: { $exists: false },
+        played_at: { $gt: start, $lt: end },
+      });
+    }),
+  );
+  return years.filter((_, i) => played[i]);
 }

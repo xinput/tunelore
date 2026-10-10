@@ -121,3 +121,24 @@ export function wrappedErrorMessage(e: unknown): string {
   }
   return "Could not update the playlist";
 }
+
+/**
+ * Where Close goes: back when the story was opened from inside the app
+ * (react-router's first entry has the key "default"), else Home.
+ */
+export function closeTarget(locationKey: string): -1 | "/" {
+  return locationKey === "default" ? "/" : -1;
+}
+
+/** "18% more than in 2025", or "… than by this time in 2025" for the current year. */
+export function changeLabel(
+  change: number,
+  previousYear: number,
+  partial: boolean,
+): string {
+  const word = change >= 0 ? "more" : "less";
+  const when = partial
+    ? `by this time in ${previousYear}`
+    : `in ${previousYear}`;
+  return `${Math.abs(change)}% ${word} than ${when}`;
+}

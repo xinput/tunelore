@@ -8,6 +8,7 @@ import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { runReleaseSync } from "./releases";
 import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
+import { ensureWrappedIndexes } from "./wrapped/indexes";
 
 // Both syncs tick hourly; each user's interval decides who is due.
 const RELEASE_TICK = "0 * * * *";
@@ -104,6 +105,7 @@ export async function startTunelore(): Promise<void> {
   try {
     // The tl_global singleton unique index must exist before getGlobal runs.
     await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
+    await ensureWrappedIndexes();
     await initVapid();
   } catch (e) {
     // Keep scheduling: syncs may recover, and /push/key inits VAPID lazily.

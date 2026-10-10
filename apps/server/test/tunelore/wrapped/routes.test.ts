@@ -60,7 +60,18 @@ describe("wrapped routes", () => {
     const { cookie } = await setup();
     const res = await request(app).get(`${BASE}/years`).set("Cookie", cookie);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ years: [YEAR, YEAR - 1], current: YEAR });
+    expect(res.body).toEqual({ years: [YEAR], current: YEAR });
+  });
+
+  it("lists only years with plays", async () => {
+    const user = await makeUser({
+      settings: { timezone: "UTC", dateFormat: "default" } as User["settings"],
+      firstListenedAt: new Date(Date.UTC(YEAR - 2, 0, 2)),
+    });
+    await playTrack(user._id, "t1", "a1", [new Date(Date.UTC(YEAR - 2, 5, 1))]);
+    const cookie = await authCookie(user._id.toString());
+    const res = await request(app).get(`${BASE}/years`).set("Cookie", cookie);
+    expect(res.body).toEqual({ years: [YEAR - 2], current: YEAR });
   });
 
   it("returns WrappedData for a year with plays", async () => {

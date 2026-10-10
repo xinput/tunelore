@@ -15,6 +15,7 @@ import {
   withLock,
 } from "../../src/tunelore/scheduler";
 import { runWeeklyBuild } from "../../src/tunelore/weekly/run";
+import { ensureWrappedIndexes } from "../../src/tunelore/wrapped/indexes";
 
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -35,6 +36,9 @@ vi.mock("../../src/tunelore/releases", () => ({
 vi.mock("../../src/tunelore/weekly/run", () => ({
   runWeeklyBuild: vi.fn().mockResolvedValue(undefined),
   defaultWeeklyDeps: vi.fn(() => ({ syncReleases: vi.fn() })),
+}));
+vi.mock("../../src/tunelore/wrapped/indexes", () => ({
+  ensureWrappedIndexes: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("../../src/tunelore/events/sync", () => ({
   runEventSync: vi.fn().mockResolvedValue(undefined),
@@ -151,6 +155,7 @@ describe("startTunelore", () => {
     });
     await startTunelore();
     spies.forEach((s) => expect(s).toHaveBeenCalledTimes(1));
+    expect(ensureWrappedIndexes).toHaveBeenCalledTimes(1);
     expect(order.at(-1)).toBe("vapid");
     expect(order.filter((o) => o === "index")).toHaveLength(
       tuneloreModels.length,
