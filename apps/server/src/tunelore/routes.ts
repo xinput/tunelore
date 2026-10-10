@@ -33,6 +33,7 @@ import {
   WatchlistModel,
   type AffinityPlaylist,
   type TlSettings,
+  type WrappedPlaylist,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
 import { triggerSync, triggerWeeklyBuild } from "./scheduler";
@@ -47,6 +48,14 @@ import {
   retrackArtist,
   untrackArtist,
 } from "./untracked";
+import { getWrapped } from "./wrapped/cache";
+import { availableYears, userTimezone, yearOf } from "./wrapped/period";
+import {
+  buildWrappedPlaylist,
+  findWrappedPlaylist,
+  WrappedBuildRunningError,
+} from "./wrapped/playlist";
+import { NoPlaysError } from "./wrapped/types";
 
 export const router = Router();
 
@@ -78,6 +87,9 @@ const affinitySaveSchema = z.object({
   nb: z.number().int().min(10).max(200).default(50),
 });
 const affinityIdSchema = z.object({ id: z.string().min(1).max(64) });
+const wrappedYearSchema = z.object({
+  year: z.coerce.number().int().min(2000).max(9999),
+});
 const playSchema = z.object({
   uri: z.string().regex(/^spotify:album:[A-Za-z0-9]{22}$/),
 });
@@ -345,5 +357,74 @@ router.delete(
     const { user } = req as LoggedRequest;
     const { id } = validate(req.params, affinityIdSchema);
     res.status((await deleteAffinityPlaylist(user._id, id)) ? 204 : 404).end();
+  },
+);
+
+function wrappedPlaylistDto(doc: WrappedPlaylist | null) {
+  return (
+    doc && {
+      year: doc.year,
+      playlistId: doc.playlistId,
+      lastBuiltAt: doc.lastBuiltAt,
+      lastTrackCount: doc.lastTrackCount,
+    }
+  );
+}
+
+router.get("/wrapped/years", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const now = new Date();
+  const tz = userTimezone(user);
+  res
+    .status(200)
+    .send({
+      years: availableYears(user.firstListenedAt, tz, now),
+      current: yearOf(now, tz),
+    });
+});
+
+router.get("/wrapped/:year", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { year } = validate(req.params, wrappedYearSchema);
+  try {
+    res.status(200).send(await getWrapped(user, year));
+  } catch (e) {
+    if (e instanceof NoPlaysError) {
+      res.status(422).send({ reason: "no_plays" });
+      return;
+    }
+    throw e;
+  }
+});
+
+router.get("/wrapped/:year/playlist", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { year } = validate(req.params, wrappedYearSchema);
+  res
+    .status(200)
+    .json(wrappedPlaylistDto(await findWrappedPlaylist(user._id, year)));
+});
+
+router.post(
+  "/wrapped/:year/playlist",
+  logged,
+  withHttpClient,
+  async (req, res) => {
+    const { user, client } = req as LoggedRequest & SpotifyRequest;
+    const { year } = validate(req.params, wrappedYearSchema);
+    try {
+      const doc = await buildWrappedPlaylist(user, year, client);
+      res.status(200).send(wrappedPlaylistDto(doc));
+    } catch (e) {
+      if (e instanceof NoPlaysError) {
+        res.status(422).send({ reason: "no_plays" });
+      } else if (e instanceof WrappedBuildRunningError) {
+        res.status(409).send({ reason: "running" });
+      } else if (e instanceof HttpError) {
+        res.status(400).send({ spotifyStatus: e.status });
+      } else {
+        throw e;
+      }
+    }
   },
 );
