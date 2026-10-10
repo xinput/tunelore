@@ -96,6 +96,14 @@ Settings → Radar holds all Tunelore options for your account:
 - Preset periods ("This month", "This year", …) are recalculated on each update; custom dates stay fixed. Ignored artists are left out.
 - Updates happen only when you press "Update", on the result page or in "Your affinity playlists" on the Affinity page. "Forget" stops Tunelore from updating a playlist; the playlist stays in Spotify.
 
+### Wrapped
+
+- "Wrapped" (in the menu, and a card on Home) shows your year in music as a full-screen story: minutes listened, top artist, top songs, when you listen, new artists, the decades of your music and a summary. Tap, swipe or use the arrow keys to move on.
+- Any year with plays can be opened at any time; the current year shows "so far". Years follow your timezone setting, and rankings count plays.
+- "Share" turns the current slide into a 1080×1920 image (Instagram Story size). On a phone it opens the share sheet; on a computer it downloads the image.
+- "Save playlist" writes the year's top 50 songs, without ignored artists, to a private playlist "Tunelore Top 2026" with a fixed cover. Pressing it again updates the same playlist.
+- Past years are computed once and kept until new plays are imported into that year; the current year is refreshed at most every 6 hours.
+
 ### Combined (new in Tunelore)
 
 - **Listening-aware alerts:** release and concert alerts include artists you listen to a lot, not only artists you follow.

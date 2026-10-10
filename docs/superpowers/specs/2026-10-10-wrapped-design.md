@@ -1,7 +1,7 @@
 # Tunelore Wrapped — Design Spec
 
 Date: 2026-10-10
-Status: approved concept, spec in review
+Status: implemented on branch `feat/wrapped`
 Mockup: (link removed)
 
 ## 1. Goal
