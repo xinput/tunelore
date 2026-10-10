@@ -1,0 +1,80 @@
+import type { Types } from "mongoose";
+import { describe, expect, it } from "vitest";
+
+import type { User } from "../../../src/database/schemas/user";
+import { WrappedCacheModel } from "../../../src/tunelore/models";
+import { getWrapped } from "../../../src/tunelore/wrapped/cache";
+import {
+  NoPlaysError,
+  WRAPPED_DATA_VERSION,
+} from "../../../src/tunelore/wrapped/types";
+import { makeUser, playTrack, useMemoryMongo } from "../helpers";
+
+useMemoryMongo();
+
+const NOW = new Date("2026-10-10T12:00:00Z");
+const HOUR = 3600_000;
+
+function user(): Promise<User> {
+  return makeUser({
+    settings: { timezone: "UTC", dateFormat: "default" } as User["settings"],
+    firstListenedAt: new Date("2024-01-01T00:00:00Z"),
+  });
+}
+
+const play = (u: User, iso: string) =>
+  playTrack(u._id as Types.ObjectId, "t1", "a1", [new Date(iso)]);
+
+describe("getWrapped", () => {
+  it("reuses a past year", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    await getWrapped(u, 2025, NOW);
+    const first = await WrappedCacheModel.findOne({ userId: u._id }).lean();
+    await getWrapped(u, 2025, new Date(NOW.getTime() + 48 * HOUR));
+    const second = await WrappedCacheModel.findOne({ userId: u._id }).lean();
+    expect(second?.computedAt).toEqual(first?.computedAt);
+  });
+
+  it("recomputes a past year after a new play in that year", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    expect((await getWrapped(u, 2025, NOW)).totalPlays).toBe(1);
+    await play(u, "2025-04-01T10:00:00Z");
+    expect((await getWrapped(u, 2025, NOW)).totalPlays).toBe(2);
+  });
+
+  it("recomputes after a version bump", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    await WrappedCacheModel.create({
+      userId: u._id,
+      year: 2025,
+      version: WRAPPED_DATA_VERSION - 1,
+      playCount: 1,
+      data: { totalPlays: 999 },
+      computedAt: NOW,
+    });
+    expect((await getWrapped(u, 2025, NOW)).totalPlays).toBe(1);
+  });
+
+  it("reuses the current year under 6 hours and recomputes after", async () => {
+    const u = await user();
+    await play(u, "2026-03-01T10:00:00Z");
+    expect((await getWrapped(u, 2026, NOW)).totalPlays).toBe(1);
+    await play(u, "2026-10-10T11:00:00Z");
+    expect(
+      (await getWrapped(u, 2026, new Date(NOW.getTime() + HOUR))).totalPlays,
+    ).toBe(1);
+    expect(
+      (await getWrapped(u, 2026, new Date(NOW.getTime() + 7 * HOUR)))
+        .totalPlays,
+    ).toBe(2);
+  });
+
+  it("stores nothing for an empty year", async () => {
+    const u = await user();
+    await expect(getWrapped(u, 2025, NOW)).rejects.toBeInstanceOf(NoPlaysError);
+    expect(await WrappedCacheModel.countDocuments()).toBe(0);
+  });
+});

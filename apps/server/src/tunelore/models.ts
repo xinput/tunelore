@@ -2,6 +2,7 @@ import { model, Schema, Types, type Document } from "mongoose";
 
 import type { CollaborativeMode } from "../database/queries/collaborative";
 import type { AffinityInterval } from "./affinity/interval";
+import type { WrappedData } from "./wrapped/types";
 
 export type ReleaseType = "album" | "single" | "ep";
 export type EventProvider = "eventim" | "ticketmaster" | "jambase";
@@ -126,6 +127,18 @@ export interface UntrackedArtist {
 }
 
 /** A stored Affinity playlist: one per owner and set of users. */
+/** A computed Wrapped year (see wrapped/cache.ts for when it is reused). */
+export interface WrappedCache {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  year: number;
+  version: number;
+  /** Plays of that year when computed. */
+  playCount: number;
+  data: WrappedData;
+  computedAt: Date;
+}
+
 export interface AffinityPlaylist {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
@@ -317,6 +330,16 @@ const affinityPlaylistSchema = new Schema<AffinityPlaylist>({
 });
 affinityPlaylistSchema.index({ ownerId: 1, key: 1 }, { unique: true });
 
+const wrappedCacheSchema = new Schema<WrappedCache>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  year: { type: Number, required: true },
+  version: { type: Number, required: true },
+  playCount: { type: Number, required: true },
+  data: { type: Schema.Types.Mixed, required: true },
+  computedAt: { type: Date, required: true },
+});
+wrappedCacheSchema.index({ userId: 1, year: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -351,6 +374,12 @@ export const AffinityPlaylistModel = model(
   "tl_affinity_playlists",
 );
 
+export const WrappedCacheModel = model(
+  "TlWrappedCache",
+  wrappedCacheSchema,
+  "tl_wrapped",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -362,6 +391,7 @@ export const tuneloreModels = [
   HiddenEventModel,
   UntrackedArtistModel,
   AffinityPlaylistModel,
+  WrappedCacheModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */
