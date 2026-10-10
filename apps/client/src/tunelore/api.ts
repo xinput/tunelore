@@ -12,6 +12,8 @@ import type {
   SettingsResponse,
   UntrackedArtist,
   ArtistHit,
+  WrappedData,
+  WrappedPlaylistDto,
 } from "./types";
 
 const axios = Axios.create({
@@ -86,4 +88,14 @@ export const tuneloreApi = {
     axios.post(`/tunelore/affinity/playlists/${encodeURIComponent(id)}/build`),
   forgetAffinityPlaylist: (id: string): Promise<{ data: void }> =>
     axios.delete(`/tunelore/affinity/playlists/${encodeURIComponent(id)}`),
+  wrappedYears: (): Promise<{ data: { years: number[]; current: number } }> =>
+    axios.get("/tunelore/wrapped/years"),
+  wrapped: (year: number): Promise<{ data: WrappedData }> =>
+    axios.get(`/tunelore/wrapped/${year}`),
+  wrappedPlaylist: (
+    year: number,
+  ): Promise<{ data: WrappedPlaylistDto | null }> =>
+    axios.get(`/tunelore/wrapped/${year}/playlist`),
+  saveWrappedPlaylist: (year: number): Promise<{ data: WrappedPlaylistDto }> =>
+    axios.post(`/tunelore/wrapped/${year}/playlist`),
 };

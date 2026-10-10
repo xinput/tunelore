@@ -158,3 +158,56 @@ export interface AffinitySaveBody {
   mode: "average" | "minima";
   nb?: number;
 }
+
+/** A user's Wrapped year (`/tunelore/wrapped/:year`). Dates are ISO strings. */
+export interface WrappedData {
+  year: number;
+  partial: boolean;
+  start: string;
+  end: string;
+  firstYear: boolean;
+  totalMs: number;
+  totalPlays: number;
+  monthMs: number[];
+  previousYearMs: number | null;
+  topArtists: {
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    plays: number;
+    ms: number;
+  }[];
+  topArtistPeakMonth: number;
+  topSongs: {
+    id: string;
+    name: string;
+    artistName: string;
+    imageUrl: string | null;
+    plays: number;
+  }[];
+  hourMs: number[];
+  peakHour: number;
+  lateShare: number;
+  distinctArtists: number;
+  newArtists: number | null;
+  bestNewFind: {
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    firstPlayedAt: string;
+    plays: number;
+  } | null;
+  era: {
+    decades: { label: string; share: number }[];
+    averageYear: number;
+    shareThisYear: number;
+  } | null;
+}
+
+/** The stored "Tunelore Top <year>" playlist. */
+export interface WrappedPlaylistDto {
+  year: number;
+  playlistId: string | null;
+  lastBuiltAt: string | null;
+  lastTrackCount: number;
+}
