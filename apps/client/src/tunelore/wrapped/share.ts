@@ -1,4 +1,4 @@
-import { domToPng } from "modern-screenshot";
+import { domToBlob } from "modern-screenshot";
 
 /** Slide size on screen; the export is 3x, the Instagram Story size. */
 export const SLIDE_WIDTH = 360;
@@ -8,14 +8,15 @@ const EXPORT_SCALE = 3;
 /** Renders a slide node to a 1080×1920 PNG. */
 export async function exportSlide(node: HTMLElement): Promise<Blob> {
   await document.fonts.ready;
-  const url = await domToPng(node, {
+  // domToBlob, not domToPng + fetch: the CSP blocks fetching data: URLs.
+  return domToBlob(node, {
+    type: "image/png",
     width: SLIDE_WIDTH,
     height: SLIDE_HEIGHT,
     scale: EXPORT_SCALE,
     // The slide is scaled on screen; export it at its own size.
     style: { transform: "none" },
   });
-  return (await fetch(url)).blob();
 }
 
 /**

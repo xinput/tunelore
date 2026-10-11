@@ -35,7 +35,8 @@ then
     CSP_CONNECT_SRC="$CSP_CONNECT_SRC/"
 fi
 
-sed -i "s#connect-src \(.*\);#connect-src 'self' $CSP_CONNECT_SRC;#g" "$VAR_PATH/index.html"
+# Spotify's image CDNs: the Wrapped slide export fetches artwork (Tunelore)
+sed -i "s#connect-src \(.*\);#connect-src 'self' $CSP_CONNECT_SRC https://*.scdn.co https://*.spotifycdn.com;#g" "$VAR_PATH/index.html"
 
 # Handling frame-ancestors preferences
 SERVE_CONFIG_PATH="/app/apps/client/scripts/run/serve.json"

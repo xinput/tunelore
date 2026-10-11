@@ -12,7 +12,7 @@
 
     Restricting connect-src is done at start of the client server.
     -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://*.spotifycdn.com https://*.scdn.co https:; connect-src 'self' http://127.0.0.1:8080/;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.spotifycdn.com https://*.scdn.co https:; connect-src 'self' http://127.0.0.1:8080/ https://*.scdn.co https://*.spotifycdn.com;" />
 
   <link rel="icon" href="<%= assetPrefix %>/favicon.ico?v=2" />
   <link rel="apple-touch-icon" href="<%= assetPrefix %>/apple-touch-icon.png?v=2" />

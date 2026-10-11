@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { shareOrDownload } from "./share";
 
-vi.mock("modern-screenshot", () => ({ domToPng: vi.fn() }));
+vi.mock("modern-screenshot", () => ({ domToBlob: vi.fn() }));
 
 const blob = new Blob(["png"], { type: "image/png" });
 
