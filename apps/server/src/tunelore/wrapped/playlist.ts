@@ -84,7 +84,7 @@ export async function buildWrappedPlaylist(
     const doc = await WrappedPlaylistModel.findOneAndUpdate(
       { userId, year },
       { $setOnInsert: { userId, year } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     ).lean();
     await writeStoredPlaylist(
       { playlistId: doc.playlistId, coverVersion: doc.coverVersion },
@@ -104,7 +104,7 @@ export async function buildWrappedPlaylist(
     const saved = await WrappedPlaylistModel.findOneAndUpdate(
       { _id: doc._id },
       { $set: { lastBuiltAt: now, lastTrackCount: uris.length } },
-      { new: true },
+      { returnDocument: "after" },
     ).lean();
     return saved!;
   } finally {

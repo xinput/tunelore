@@ -39,7 +39,7 @@ export async function upsertAffinitySettings(
   const doc = await AffinityPlaylistModel.findOneAndUpdate(
     { ownerId, key: settings.key },
     { $set: settings, $setOnInsert: { ownerId } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: "after" },
   ).lean();
   return doc!;
 }
