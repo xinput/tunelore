@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { inflateSync } from "node:zlib";
 
 import { describe, expect, it } from "vitest";
 
@@ -27,5 +28,45 @@ describe("PWA manifest", () => {
       const file = icon.src.split("?")[0] ?? "";
       expect(existsSync(join(publicDir, file)), file).toBe(true);
     }
+  });
+});
+
+/** RGBA of the top-left pixel of a PNG (the first pixel is never filtered). */
+function topLeft(file: string): number[] {
+  const png = readFileSync(join(publicDir, file));
+  let pos = 8;
+  let colorType = 0;
+  const idat: Buffer[] = [];
+  while (pos < png.length) {
+    const len = png.readUInt32BE(pos);
+    const type = png.toString("ascii", pos + 4, pos + 8);
+    const data = png.subarray(pos + 8, pos + 8 + len);
+    if (type === "IHDR") colorType = data[9]!;
+    if (type === "IDAT") idat.push(data);
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const [r, g, b] = [raw[1]!, raw[2]!, raw[3]!];
+  return [r, g, b, colorType === 6 ? raw[4]! : 255];
+}
+
+describe("app icons", () => {
+  // iOS fills transparent icon pixels with white: the home-screen icon
+  // looked light and showed the emblem's cut-out artifacts.
+  it.each([
+    "apple-touch-icon.png",
+    "logo192.png",
+    "logo512.png",
+    "brand/icon-maskable-512.png",
+  ])("%s has an opaque dark background", (file) => {
+    const [r, g, b, a] = topLeft(file);
+    expect(a).toBe(255);
+    expect(Math.max(r!, g!, b!)).toBeLessThan(40);
+  });
+
+  it("index.html and the manifest bust the icon cache together", () => {
+    const html = readFileSync(join(publicDir, "index.html"), "utf8");
+    expect(html).toContain("apple-touch-icon.png?v=3");
+    for (const icon of manifest.icons) expect(icon.src).toContain("?v=3");
   });
 });
