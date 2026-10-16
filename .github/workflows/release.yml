@@ -32,7 +32,7 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_commit.author.email != '41898282+github-actions[bot]@users.noreply.github.com'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, docker]
     steps:
       - name: Checkout
         uses: actions/checkout@v6
