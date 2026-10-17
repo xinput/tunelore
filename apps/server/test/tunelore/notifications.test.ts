@@ -21,6 +21,7 @@ import {
   sendTest,
   summaryPayload,
 } from "../../src/tunelore/notifications";
+import { ntfyUrlError } from "../../src/tunelore/publicUrl";
 import { setBaseline, updateSettings } from "../../src/tunelore/settings";
 import {
   eventFixture,
@@ -36,6 +37,10 @@ vi.mock("web-push", () => ({
     setVapidDetails: vi.fn(),
     sendNotification: vi.fn(),
   },
+}));
+// The ntfy hosts below do not resolve here; publicUrl.test.ts covers the check.
+vi.mock("../../src/tunelore/publicUrl", () => ({
+  ntfyUrlError: vi.fn(async () => null),
 }));
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -375,6 +380,27 @@ describe("sendNtfy", () => {
     const [url, init] = f.mock.calls[0]!;
     expect(String(url)).toBe("https://ntfy.sh/mytopic");
     expect(init!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("refuses redirects", async () => {
+    const f = stubFetch(() => new Response(""));
+    await sendNtfy(
+      ntfySettings("https://ntfy.sh", "t"),
+      summaryPayload("release", 6),
+    );
+    expect(f.mock.calls[0]![1]!.redirect).toBe("error");
+  });
+
+  it("does not post to a url the user may not use", async () => {
+    vi.mocked(ntfyUrlError).mockResolvedValueOnce("NTFY_URL_NOT_PUBLIC");
+    const f = stubFetch(() => new Response(""));
+    await expect(
+      sendNtfy(
+        ntfySettings("http://192.168.1.5", "t"),
+        summaryPayload("release", 6),
+      ),
+    ).rejects.toThrow("NTFY_URL_NOT_PUBLIC");
+    expect(f).not.toHaveBeenCalled();
   });
 
   it("uses the microphone tag for events and omits absent headers", async () => {

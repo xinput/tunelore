@@ -3,6 +3,7 @@ import type { TlEvent } from "../models";
 import { isAddonProduct, isSeatingProduct } from "./addons";
 import type { WatchedArtist } from "./geo";
 import { parseCoord } from "./thumb";
+import { PROVIDER_TIMEOUT_MS } from "./timeout";
 
 /** Compare names ignoring case, accents, stray whitespace and "&" vs "and". */
 export function normName(s: string): string {
@@ -23,6 +24,16 @@ type EventimProduct = any;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/**
+ * Stored ids keep the ASCII artist name, so existing alerts and hidden events
+ * still match. A name without ASCII letters or digits (Japanese, Cyrillic)
+ * would give the same id for every such artist: use the Spotify id instead.
+ */
+export function eventimId(productId: string, artist: WatchedArtist): string {
+  const ascii = artist.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return `ev_${productId}_${ascii || artist.id}`;
+}
+
 export function normalizeEventimEvent(
   product: EventimProduct,
   artist: WatchedArtist,
@@ -38,7 +49,7 @@ export function normalizeEventimEvent(
       ? `https://www.eventim.de${link}`
       : "";
   return {
-    id: `ev_${product.productId}_${artist.name.toLowerCase().replace(/[^a-z0-9]/g, "")}`,
+    id: eventimId(product.productId, artist),
     provider: "eventim",
     artistName: artist.name,
     artistId: artist.id,
@@ -106,6 +117,7 @@ export async function fetchEventimEvents(
         url.searchParams.set("retail_partner", "EVE");
         const res = await fetch(url.toString(), {
           headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         });
         if (res.status === 429) {
           logger.warn("[tunelore] Eventim rate limited, stopping");
@@ -157,7 +169,8 @@ export async function fetchEventimEvents(
         page++;
         await sleep(100);
       }
-      // Dedup multiple Eventim products for the same show (e.g. "Parkticket - X" vs "X")
+      // Dedup multiple Eventim products for the same show (e.g. "Parkticket - X" vs "X").
+      // Keyed by start time, so a matinee and an evening show on one day both stay.
       const rank = (e: TlEvent) => {
         const names = [artist.name, ...e.performers];
         if (e.eventName === artist.name) return 3;
@@ -167,7 +180,7 @@ export async function fetchEventimEvents(
       };
       const byDate = new Map<string, TlEvent>();
       for (const ev of artistEvents) {
-        const dateKey = ev.datetime.slice(0, 10);
+        const dateKey = ev.datetime.slice(0, 16);
         const existing = byDate.get(dateKey);
         if (!existing || rank(ev) > rank(existing)) {
           byDate.set(dateKey, ev);

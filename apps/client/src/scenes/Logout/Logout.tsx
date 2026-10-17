@@ -6,6 +6,7 @@ import { logout } from "../../services/redux/modules/user/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { LocalStorage, REMEMBER_ME_KEY } from "../../services/storage";
 import { useNavigate } from "../../services/hooks/useNavigate";
+import { disablePush } from "../../tunelore/push";
 
 export default function Logout() {
   const navigate = useNavigate();
@@ -13,6 +14,13 @@ export default function Logout() {
 
   useEffect(() => {
     async function dologout() {
+      // Tunelore: drop this device's push subscription while still logged
+      // in, or it keeps getting the old account's notifications.
+      try {
+        await disablePush();
+      } catch (e) {
+        console.error(e);
+      }
       dispatch(logout());
       try {
         await api.logout();

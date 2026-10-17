@@ -301,6 +301,7 @@ describe("affinity playlist routes", () => {
         interval: MONTH,
         mode: "average",
       });
-    expect(res.status).toBe(401);
+    // 403, not 401: a 401 makes the client log the user out.
+    expect(res.status).toBe(403);
   });
 });

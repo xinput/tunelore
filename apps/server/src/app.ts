@@ -41,13 +41,19 @@ if (corsValue?.[0] === ALLOW_ALL_CORS) {
 const maskedSearchParams: Record<string, Set<string>> = {
   "/oauth/spotify/callback": new Set(["code"]),
 };
+// Tunelore: share links carry the public token on every path.
+const maskedEverywhere = new Set(["token"]);
 
-morgan.token<IncomingMessage & { originalUrl?: string }>("url", (req) => {
+/** The request URL as logged, with secret query params masked. */
+export function maskLoggedUrl(raw: string): string {
   try {
-    const url = new URL(req.originalUrl ?? req.url!, "http://localhost");
+    const url = new URL(raw, "http://localhost");
 
-    for (const param of url.searchParams.keys()) {
-      if (maskedSearchParams[url.pathname]?.has(param)) {
+    for (const param of [...url.searchParams.keys()]) {
+      if (
+        maskedEverywhere.has(param) ||
+        maskedSearchParams[url.pathname]?.has(param)
+      ) {
         url.searchParams.set(param, "MASKED");
       }
     }
@@ -56,9 +62,13 @@ morgan.token<IncomingMessage & { originalUrl?: string }>("url", (req) => {
       (url.searchParams.size > 0 ? "?" + url.searchParams.toString() : "")
     );
   } catch {
-    return req.originalUrl ?? req.url;
+    return raw;
   }
-});
+}
+
+morgan.token<IncomingMessage & { originalUrl?: string }>("url", (req) =>
+  maskLoggedUrl(req.originalUrl ?? req.url!),
+);
 
 app.use(measureRequestDuration);
 

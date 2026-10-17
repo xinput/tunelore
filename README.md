@@ -65,6 +65,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 ### Notifications
 
 - Web Push to every device where you enable it, and/or [ntfy](https://ntfy.sh) with your own server URL and topic.
+  Only an admin can use an ntfy server on a private network (LAN, Docker, localhost); other users need a public one.
 - One notification per new release (title only, for example "New single: Artist – Title") and per new concert (artist, city, date and venue). A tap opens the release in Spotify or the concert's ticket page.
 - When more than 5 items arrive at once, Tunelore sends one summary notification instead.
 - The first sync is silent: it records what already exists without sending alerts.

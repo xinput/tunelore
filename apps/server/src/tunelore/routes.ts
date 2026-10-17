@@ -36,6 +36,7 @@ import {
   type WrappedPlaylist,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
+import { ntfyUrlError } from "./publicUrl";
 import { triggerSync, triggerWeeklyBuild } from "./scheduler";
 import {
   getSettings,
@@ -136,6 +137,13 @@ router.get("/settings", logged, async (req, res) => {
 router.put("/settings", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   const patch = validate(req.body, settingsPatchSchema);
+  if (patch.ntfy?.url) {
+    const code = await ntfyUrlError(user._id, patch.ntfy.url);
+    if (code) {
+      res.status(400).send({ code });
+      return;
+    }
+  }
   if (patch.weekly) {
     const current = await getSettings(user._id);
     const code = weeklyCapsError({ ...current.weekly, ...patch.weekly });

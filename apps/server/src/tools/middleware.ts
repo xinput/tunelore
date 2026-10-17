@@ -257,7 +257,8 @@ export const measureRequestDuration = (
 };
 
 class AffinityNotAllowedError extends YourSpotifyError {
-  type = "UNAUTHORIZED" as const;
+  // Tunelore: a 401 makes the client log the user out.
+  type = "FORBIDDEN" as const;
   code = "AFFINITY_NOT_ALLOWED";
 
   constructor() {

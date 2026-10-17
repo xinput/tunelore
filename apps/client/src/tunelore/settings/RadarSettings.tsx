@@ -122,10 +122,16 @@ export default function RadarSettings() {
       return true;
     } catch (e) {
       const invalid = axios.isAxiosError(e) && e.response?.status === 400;
+      const code = axios.isAxiosError(e) ? e.response?.data?.code : undefined;
       dispatch(
         alertMessage({
           level: "error",
-          message: invalid ? "Invalid value" : "Could not save settings",
+          message:
+            code === "NTFY_URL_NOT_PUBLIC"
+              ? "Only an admin can use an ntfy server on a private network"
+              : invalid
+                ? "Invalid value"
+                : "Could not save settings",
         }),
       );
       return false;
