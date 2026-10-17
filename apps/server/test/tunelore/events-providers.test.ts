@@ -751,6 +751,22 @@ describe("normalizeEventimEvent", () => {
     expect([r.venueLat, r.venueLon]).toEqual([50, 7]);
   });
 
+  it("keeps the ASCII name in ids, so stored alerts still match", () => {
+    expect(normalizeEventimEvent(product(), beartooth)!.id).toBe(
+      "ev_ev123_beartooth",
+    );
+  });
+
+  it("uses the Spotify id when the name has no ASCII letters", () => {
+    const a = normalizeEventimEvent(product(), {
+      id: "sp1",
+      name: "ヨルシカ",
+    })!;
+    const b = normalizeEventimEvent(product(), { id: "sp2", name: "кино" })!;
+    expect(a.id).toBe("ev_ev123_sp1");
+    expect(b.id).toBe("ev_ev123_sp2");
+  });
+
   it("returns null without a valid startDate", () => {
     const p = product();
     p.typeAttributes.liveEntertainment.startDate = "nope";
@@ -759,6 +775,34 @@ describe("normalizeEventimEvent", () => {
 });
 
 describe("fetchEventimEvents", () => {
+  it("keeps a matinee and an evening show on the same day", async () => {
+    const show = (id: string, start: string) => {
+      const p = eventimProduct(id, "Korn", ["Korn"]) as Record<string, any>;
+      p.typeAttributes.liveEntertainment.startDate = start;
+      return p;
+    };
+    stubFetch(() =>
+      jsonResponse({
+        totalPages: 1,
+        products: [
+          show("1", "2026-11-01T15:00:00"),
+          show("2", "2026-11-01T20:00:00"),
+        ],
+      }),
+    );
+    const { events } = await fetchEventimEvents([{ id: "k", name: "Korn" }]);
+    expect(events.map((e) => e.datetime).sort()).toEqual([
+      "2026-11-01T15:00:00",
+      "2026-11-01T20:00:00",
+    ]);
+  });
+
+  it("sends each request with a timeout signal", async () => {
+    const f = stubFetch(() => jsonResponse({ totalPages: 1, products: [] }));
+    await fetchEventimEvents([{ id: "k", name: "Korn" }]);
+    expect(f.mock.calls[0]![1]!.signal).toBeInstanceOf(AbortSignal);
+  });
+
   it("keeps relevance ordering so fuzzy matches do not bury the artist", async () => {
     const p = eventimProduct("123", "Allt - European Tour 2026", [
       "Allt",

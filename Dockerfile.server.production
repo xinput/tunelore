@@ -1,4 +1,4 @@
-FROM node:25-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -36,7 +36,7 @@ ENV NODE_ENV=${NODE_ENV:-production}
 RUN rm -r node_modules
 RUN CI=true pnpm install --production --frozen-lockfile
 
-FROM node:25-alpine
+FROM node:24-alpine
 
 ARG NODE_ENV
 ENV NODE_ENV=${NODE_ENV:-production}
@@ -46,5 +46,8 @@ WORKDIR /app
 COPY --from=builder /app/apps/server/scripts/ apps/server/scripts/
 COPY --from=builder /app/apps/server/build/ apps/server/build/
 COPY --from=builder /app/apps/server/src/public/ apps/server/build/public/
+
+# Run as the image's unprivileged user, not root.
+USER node
 
 ENTRYPOINT [ "sh", "/app/apps/server/scripts/run/run.sh" ]

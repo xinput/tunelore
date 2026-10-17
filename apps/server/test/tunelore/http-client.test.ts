@@ -56,3 +56,42 @@ describe("QueuedHttpClient raw bodies", () => {
     });
   });
 });
+
+describe("QueuedHttpClient 429 handling", () => {
+  it("retries after a 429 and resolves with the next answer", async () => {
+    let calls = 0;
+    stubFetch(() =>
+      ++calls === 1
+        ? new Response("slow down", {
+            status: 429,
+            headers: { "retry-after": "0" },
+          })
+        : jsonResponse({ ok: 1 }),
+    );
+    const client = new QueuedHttpClient("https://api.test", {});
+    const res = await client.get("/x");
+    expect(res.data).toEqual({ ok: 1 });
+    expect(calls).toBe(2);
+  });
+
+  it("gives up with the 429 after the last attempt", async () => {
+    stubFetch(
+      () =>
+        new Response("slow down", {
+          status: 429,
+          headers: { "retry-after": "0" },
+        }),
+    );
+    const client = new QueuedHttpClient("https://api.test", {});
+    await expect(
+      client.get("/x", { retry429MaxAttempts: 1 }),
+    ).rejects.toMatchObject({ status: 429 });
+  });
+
+  it("sends every request with a timeout signal", async () => {
+    const fetch = stubFetch(() => jsonResponse({}));
+    await new QueuedHttpClient("https://api.test", {}).get("/x");
+    const init = fetch.mock.calls[0]![1] as RequestInit;
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+});

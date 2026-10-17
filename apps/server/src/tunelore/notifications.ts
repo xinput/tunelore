@@ -13,6 +13,7 @@ import {
   type TlEvent,
   type TlSettings,
 } from "./models";
+import { ntfyUrlError } from "./publicUrl";
 import { getSettings } from "./settings";
 
 // Consumed by the client service worker (sw.js); keep the shape stable.
@@ -153,6 +154,11 @@ export async function sendNtfy(
   if (!url || !topic) {
     return;
   }
+  // Checked again at send time: the host may resolve elsewhere by now.
+  const urlError = await ntfyUrlError(settings.userId, url);
+  if (urlError) {
+    throw new Error(`ntfy url refused: ${urlError}`);
+  }
   const click = payload.uri ?? payload.url;
   const headers: Record<string, string> = {
     Tags: kind === "event" ? "microphone" : "musical_note",
@@ -175,6 +181,8 @@ export async function sendNtfy(
     body: payload.body || payload.title,
     // A hung ntfy server must not hold the sync lock forever.
     signal: AbortSignal.timeout(10_000),
+    // A redirect could point to an internal host.
+    redirect: "error",
   });
   if (!res.ok) {
     throw new Error(`ntfy responded ${res.status}`);

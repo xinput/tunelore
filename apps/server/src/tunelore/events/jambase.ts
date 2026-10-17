@@ -3,6 +3,7 @@ import { getTuneloreEnv } from "../env";
 import { GlobalModel, getGlobal, type TlEvent } from "../models";
 import type { WatchedArtist } from "./geo";
 import { parseCoord, pickThumbUrl } from "./thumb";
+import { PROVIDER_TIMEOUT_MS } from "./timeout";
 
 const JAMBASE_API = "https://api.data.jambase.com/v3/events";
 export const JAMBASE_MONTHLY_LIMIT = 990;
@@ -115,6 +116,7 @@ export async function fetchJambaseEvents(
             Accept: "application/json",
             Authorization: `Bearer ${apiKey}`,
           },
+          signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         });
 
         if (res.status === 401) {

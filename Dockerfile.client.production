@@ -1,4 +1,4 @@
-FROM node:25-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -34,7 +34,7 @@ RUN pnpm build
 ARG NODE_ENV
 ENV NODE_ENV=${NODE_ENV:-production}
 
-FROM node:25-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 
@@ -42,5 +42,10 @@ RUN npm install -g serve
 
 COPY --from=builder /app/apps/client/scripts/ apps/client/scripts/
 COPY --from=builder /app/apps/client/build/ apps/client/build/
+
+# run.sh writes variables.js, index.html and serve.json at start, so the
+# unprivileged user must own the app files.
+RUN chown -R node:node /app
+USER node
 
 ENTRYPOINT [ "sh", "/app/apps/client/scripts/run/run.sh" ]

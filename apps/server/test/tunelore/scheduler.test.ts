@@ -120,6 +120,28 @@ describe("triggerSync", () => {
     release();
     await first;
   });
+
+  it("skips a repeated Sync now for the same user instead of queueing it", async () => {
+    let release!: () => void;
+    vi.mocked(runReleaseSync).mockImplementationOnce(
+      () =>
+        new Promise<void>((r) => {
+          release = r;
+        }),
+    );
+    const id = new Types.ObjectId();
+    const first = triggerSync(id);
+    await vi.waitFor(() => expect(runReleaseSync).toHaveBeenCalledTimes(1));
+    await triggerSync(id);
+    await triggerSync(new Types.ObjectId(id.toString()));
+    release();
+    await first;
+    expect(runReleaseSync).toHaveBeenCalledTimes(1);
+
+    // Once it finished, the user can sync again.
+    await triggerSync(id);
+    expect(runReleaseSync).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("startTunelore", () => {

@@ -48,6 +48,9 @@ export class HttpError extends Error {
 
 const DEFAULT_RETRY_429_MAX_ATTEMPTS = 5;
 const DEFAULT_RETRY_AFTER_MS = 1000;
+// Tunelore: the queue is shared by every user, so one hung request would
+// stall all Spotify calls.
+const REQUEST_TIMEOUT_MS = 30_000;
 
 function createQueueState(): QueueState {
   return {
@@ -175,6 +178,7 @@ export class QueuedHttpClient {
           ? JSON.stringify(queueItem.config.data)
           : undefined),
       credentials: "include",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     };
 
     const response = await fetch(url, payload);
@@ -206,6 +210,9 @@ export class QueuedHttpClient {
 
       const retryAfterMs = this.parseRetryAfterHeader(response);
       await this.sleep(retryAfterMs);
+      // Tunelore: the requeued item is resolved by its next attempt. Going on
+      // would read the consumed body again and reject the caller.
+      return;
     }
 
     // Tunelore: some writes (e.g. PUT /playlists/{id}) answer with an empty body.

@@ -3,6 +3,7 @@ import { getTuneloreEnv } from "../env";
 import type { TlEvent } from "../models";
 import type { WatchedArtist } from "./geo";
 import { parseCoord, pickThumbUrl } from "./thumb";
+import { PROVIDER_TIMEOUT_MS } from "./timeout";
 
 const TICKETMASTER_API =
   "https://app.ticketmaster.com/discovery/v2/events.json";
@@ -32,6 +33,7 @@ async function fetchRawEvents(
 
     const res = await fetch(url.toString(), {
       headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`Ticketmaster request failed: ${res.status}`);
 

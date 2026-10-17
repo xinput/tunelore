@@ -20,7 +20,10 @@ const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");
 const weeklyLock = new Lock("Tunelore_WeeklyBuild");
 
-/** Skips (instead of queueing) a run while the previous one is in flight. */
+/**
+ * Skips (instead of queueing) a run while the previous run of the same
+ * wrapper is in flight. A wrapper made per call only waits for the lock.
+ */
 export function withLock(
   lock: Lock,
   job: () => Promise<void>,
@@ -89,12 +92,25 @@ export async function triggerWeeklyBuild(
  * With a user id (manual "Sync now"), that user's concerts are synced even if
  * their sync interval has not passed yet.
  */
+/** Users with a "Sync now" in flight; a repeated tap is skipped, not queued. */
+const manualSyncs = new Set<string>();
+
 export async function triggerSync(userId?: Types.ObjectId): Promise<void> {
   if (userId) {
-    await withLock(releaseLock, () =>
-      runReleaseSync({}, { userIds: [userId] }),
-    )();
-    await withLock(eventLock, () => syncUserEvents(userId))();
+    const key = userId.toString();
+    if (manualSyncs.has(key)) {
+      logger.debug(`Tunelore: sync for ${key} already running, skipping`);
+      return;
+    }
+    manualSyncs.add(key);
+    try {
+      await withLock(releaseLock, () =>
+        runReleaseSync({}, { userIds: [userId] }),
+      )();
+      await withLock(eventLock, () => syncUserEvents(userId))();
+    } finally {
+      manualSyncs.delete(key);
+    }
   } else {
     await releaseJob();
     await eventJob();

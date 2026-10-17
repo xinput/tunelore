@@ -1,11 +1,59 @@
 import { getEventTitle } from "./eventTitle";
 import type { EventFeedItem } from "./types";
 
+const SHOW_MS = 3 * 60 * 60 * 1000;
+
 function fmtIcs(date: Date): string {
   return date
     .toISOString()
     .replace(/[-:]/g, "")
     .replace(/\.\d{3}/, "");
+}
+
+const HAS_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/;
+
+/**
+ * DTSTART and DTEND. Provider times without a zone ("2026-11-01T20:00:00")
+ * are the venue's wall clock: write them as floating local time, so the
+ * calendar shows 20:00 whatever timezone the phone is in. A time with "Z" or
+ * an offset is an instant and stays in UTC.
+ */
+export function icsTimes(datetime: string): { start: string; end: string } {
+  if (HAS_ZONE.test(datetime)) {
+    const start = new Date(datetime);
+    return {
+      start: fmtIcs(start),
+      end: fmtIcs(new Date(start.getTime() + SHOW_MS)),
+    };
+  }
+  const [date = "", time = "20:00:00"] = datetime.split("T");
+  const [y = 0, mo = 1, d = 1] = date.split("-").map(Number);
+  const [h = 0, mi = 0, s = 0] = time.split(":").map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, mi, s);
+  const floating = (ms: number) => fmtIcs(new Date(ms)).replace(/Z$/, "");
+  return { start: floating(wall), end: floating(wall + SHOW_MS) };
+}
+
+const encoder = new TextEncoder();
+
+/** RFC 5545 line folding: at most 75 octets per line, continuation starts with a space. */
+export function foldLine(line: string): string {
+  const parts: string[] = [];
+  let current = "";
+  let octets = 0;
+  for (const ch of line) {
+    const size = encoder.encode(ch).length;
+    const limit = parts.length === 0 ? 75 : 74;
+    if (octets + size > limit) {
+      parts.push(current);
+      current = "";
+      octets = 0;
+    }
+    current += ch;
+    octets += size;
+  }
+  parts.push(current);
+  return parts.join("\r\n ");
 }
 
 // RFC 5545 TEXT escaping.
@@ -18,8 +66,7 @@ function esc(text: string): string {
 }
 
 export function buildIcs(e: EventFeedItem): string {
-  const start = new Date(e.datetime);
-  const end = new Date(start.getTime() + 3 * 60 * 60 * 1000);
+  const { start, end } = icsTimes(e.datetime);
   const performers = e.isFestival ? e.artistName : e.performers.join(", ");
   const description = [
     performers ? `Artists: ${performers}` : null,
@@ -41,8 +88,8 @@ export function buildIcs(e: EventFeedItem): string {
     "BEGIN:VEVENT",
     `UID:${e.id}@tunelore`,
     `DTSTAMP:${fmtIcs(new Date())}`,
-    `DTSTART:${fmtIcs(start)}`,
-    `DTEND:${fmtIcs(end)}`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
     `SUMMARY:${esc(getEventTitle(e))}`,
     location ? `LOCATION:${esc(location)}` : null,
     description ? `DESCRIPTION:${description}` : null,
@@ -50,7 +97,8 @@ export function buildIcs(e: EventFeedItem): string {
     "END:VEVENT",
     "END:VCALENDAR",
   ]
-    .filter(Boolean)
+    .filter((l): l is string => Boolean(l))
+    .map(foldLine)
     .join("\r\n");
 }
 
