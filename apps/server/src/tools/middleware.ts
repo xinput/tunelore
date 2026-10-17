@@ -1,13 +1,18 @@
 import { hrtime } from "process";
 
 import { NextFunction, Request, Response } from "express";
-import { verify } from "jsonwebtoken";
+import { JsonWebTokenError, verify } from "jsonwebtoken";
 import { Types } from "mongoose";
 import { z } from "zod";
 
 import { getUserFromField, getGlobalPreferences } from "../database";
 import { getUserImporterState } from "../database/queries/importer";
 import { getPrivateData } from "../database/queries/privateData";
+import {
+  issueSession,
+  SESSION_COOKIE,
+  shouldRenewSession,
+} from "../tunelore/session";
 import { SpotifyAPI } from "./apis/spotifyApi";
 import { YourSpotifyError } from "./errors/error";
 import { logger } from "./logger";
@@ -59,7 +64,11 @@ export const validate = <
   }
 };
 
-const baselogged = async (req: Request, useQueryToken = false) => {
+const baselogged = async (
+  req: Request,
+  res: Response,
+  useQueryToken = false,
+) => {
   const { token: queryToken } = req.query;
 
   if (useQueryToken && queryToken && typeof queryToken === "string") {
@@ -69,37 +78,48 @@ const baselogged = async (req: Request, useQueryToken = false) => {
     }
   }
 
-  const auth = req.cookies.token;
+  const auth = req.cookies[SESSION_COOKIE];
   if (!auth) {
     return null;
   }
 
+  // Only a bad or expired token means "not logged in". A database error
+  // must not turn into a 401, which sends the client to the login page.
+  const privateData = await getPrivateData();
+  if (!privateData?.jwtPrivateKey) {
+    throw new Error("No private data found, cannot sign JWT");
+  }
+  let jwtUser: { userId: unknown; iat?: number; exp?: number };
   try {
-    const privateData = await getPrivateData();
-    if (!privateData?.jwtPrivateKey) {
-      throw new Error("No private data found, cannot sign JWT");
-    }
-    const jwtUser = verify(auth, privateData.jwtPrivateKey) as {
-      userId: string;
-    };
-
-    if (typeof jwtUser.userId !== "string") {
+    jwtUser = verify(auth, privateData.jwtPrivateKey) as typeof jwtUser;
+  } catch (e) {
+    if (e instanceof JsonWebTokenError) {
       return null;
     }
+    throw e;
+  }
 
-    const user = await getUserFromField(
-      "_id",
-      new Types.ObjectId(jwtUser.userId),
-      false,
-    );
-
-    if (!user) {
-      return null;
-    }
-    return user;
-  } catch {
+  if (
+    typeof jwtUser.userId !== "string" ||
+    !Types.ObjectId.isValid(jwtUser.userId)
+  ) {
     return null;
   }
+
+  const user = await getUserFromField(
+    "_id",
+    new Types.ObjectId(jwtUser.userId),
+    false,
+  );
+
+  if (!user) {
+    return null;
+  }
+  // Sliding login: an active user gets a fresh token before this one expires.
+  if (shouldRenewSession(jwtUser)) {
+    await issueSession(req, res, jwtUser.userId);
+  }
+  return user;
 };
 
 export const logged = async (
@@ -107,7 +127,7 @@ export const logged = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const user = await baselogged(req, false);
+  const user = await baselogged(req, res, false);
   if (!user) {
     throw new NotLoggedError();
   }
@@ -120,7 +140,7 @@ export const isLoggedOrGuest = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const user = await baselogged(req, true);
+  const user = await baselogged(req, res, true);
   if (!user) {
     throw new NotLoggedError();
   }
@@ -133,7 +153,7 @@ export const optionalLoggedOrGuest = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const user = await baselogged(req, true);
+  const user = await baselogged(req, res, true);
   (req as OptionalLoggedRequest).user = user;
   next();
 };
@@ -143,7 +163,7 @@ export const optionalLogged = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const user = await baselogged(req, false);
+  const user = await baselogged(req, res, false);
   (req as OptionalLoggedRequest).user = user;
   next();
 };
@@ -184,6 +204,7 @@ export const withGlobalPreferences = async (
       logger.error(
         "No global preferences, this is critical, try restarting the app",
       );
+      res.status(500).end();
       return;
     }
     (req as GlobalPreferencesRequest).globalPreferences = pref;

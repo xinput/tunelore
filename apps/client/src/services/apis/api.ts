@@ -1,4 +1,5 @@
 import Axios from "axios";
+import { markLeavingPage } from "../../tunelore/session";
 import { AdminAccount } from "../redux/modules/admin/reducer";
 import { ImporterState } from "../redux/modules/import/types";
 import { Playlist, PlaylistContext } from "../redux/modules/playlist/types";
@@ -30,6 +31,7 @@ axios.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      markLeavingPage();
       window.location.pathname = "/login";
     }
     return Promise.reject(error);

@@ -1,6 +1,7 @@
 import Axios from "axios";
 
 import { api } from "../services/apis/api";
+import { markLeavingPage } from "./session";
 import type {
   AffinityPlaylist,
   AffinitySaveBody,
@@ -34,6 +35,7 @@ axios.interceptors.response.use(
       !isRadar &&
       !isGuestOnTunelore
     ) {
+      markLeavingPage();
       window.location.pathname = "/login";
     }
     return Promise.reject(error);

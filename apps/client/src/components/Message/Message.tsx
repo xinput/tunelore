@@ -6,6 +6,7 @@ import { useSelector } from "react-redux";
 import { AlertMessage } from "../../services/redux/modules/message/reducer";
 import { selectMessage } from "../../services/redux/modules/message/selector";
 import Text from "../Text";
+import { isLeavingPage } from "../../tunelore/session";
 import s from "./index.module.css";
 
 interface AlertProps {
@@ -47,7 +48,7 @@ export default function Message() {
     setOpen(true);
   }, [message]);
 
-  if (!message) {
+  if (!message || isLeavingPage()) {
     return null;
   }
 
