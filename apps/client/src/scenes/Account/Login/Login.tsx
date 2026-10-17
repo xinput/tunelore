@@ -6,6 +6,7 @@ import { getSpotifyLogUrl } from "../../../services/tools";
 import s from "./Login.module.css";
 import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
 import { useNavigate } from "../../../services/hooks/useNavigate";
+import { leaveTo } from "../../../tunelore/session";
 
 // Served from public/, so set inline: the CSS bundler would try to resolve it.
 const BACKGROUND =
@@ -22,7 +23,7 @@ export default function Login() {
     if (user) {
       navigate("/");
     } else if (LocalStorage.get(REMEMBER_ME_KEY) === "true") {
-      window.location.href = getSpotifyLogUrl();
+      leaveTo(getSpotifyLogUrl());
     }
   }, [navigate, user]);
 

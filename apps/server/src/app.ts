@@ -21,8 +21,12 @@ import { ErrorTypeToHTTPCode, YourSpotifyError } from "./tools/errors/error";
 import { logger, LogLevelAccepts } from "./tools/logger";
 import { measureRequestDuration } from "./tools/middleware";
 import { router as tuneloreRouter } from "./tunelore/routes";
+import { trustProxySetting } from "./tunelore/session";
 
 const app = express();
+// Behind a reverse proxy req.secure is false unless the proxy is trusted,
+// and the login cookie would never get the Secure flag.
+app.set("trust proxy", trustProxySetting());
 const ALLOW_ALL_CORS =
   "i-want-a-security-vulnerability-and-want-to-allow-all-origins";
 

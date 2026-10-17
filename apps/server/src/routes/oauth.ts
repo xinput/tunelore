@@ -1,5 +1,4 @@
-import { Request, Response, Router } from "express";
-import { sign } from "jsonwebtoken";
+import { Router } from "express";
 import { z } from "zod";
 
 import {
@@ -8,9 +7,8 @@ import {
   getUserFromField,
   storeInUser,
 } from "../database";
-import { getPrivateData } from "../database/queries/privateData";
 import { SpotifyMe } from "../tools/apis/spotifyApi";
-import { get, getWithDefault } from "../tools/env";
+import { get } from "../tools/env";
 import { logger } from "../tools/logger";
 import {
   logged,
@@ -20,20 +18,9 @@ import {
 } from "../tools/middleware";
 import { spotifyProvider } from "../tools/oauth/Provider";
 import { GlobalPreferencesRequest, SpotifyRequest } from "../tools/types";
+import { issueSession } from "../tunelore/session";
 
 export const router = Router();
-
-function storeTokenInCookie(
-  request: Request,
-  response: Response,
-  token: string,
-) {
-  response.cookie("token", token, {
-    sameSite: "strict",
-    httpOnly: true,
-    secure: request.secure,
-  });
-}
 
 const OAUTH_COOKIE_NAME = "oauth";
 const spotifyCallbackOAuthCookie = z.object({ state: z.string() });
@@ -42,14 +29,7 @@ type OAuthCookie = z.infer<typeof spotifyCallbackOAuthCookie>;
 router.get("/spotify", async (req, res) => {
   const isOffline = get("OFFLINE_DEV_ID");
   if (isOffline) {
-    const privateData = await getPrivateData();
-    if (!privateData?.jwtPrivateKey) {
-      throw new Error("No private data found, cannot sign JWT");
-    }
-    const token = sign({ userId: isOffline }, privateData.jwtPrivateKey, {
-      expiresIn: getWithDefault("COOKIE_VALIDITY_MS", "1h") as `${number}`,
-    });
-    storeTokenInCookie(req, res, token);
+    await issueSession(req, res, isOffline);
     res.status(204).end();
     return;
   }
@@ -99,16 +79,7 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
       );
     }
     await storeInUser("_id", user._id, infos);
-    const privateData = await getPrivateData();
-    if (!privateData?.jwtPrivateKey) {
-      throw new Error("No private data found, cannot sign JWT");
-    }
-    const token = sign(
-      { userId: user._id.toString() },
-      privateData.jwtPrivateKey,
-      { expiresIn: getWithDefault("COOKIE_VALIDITY_MS", "1h") as `${number}` },
-    );
-    storeTokenInCookie(req, res, token);
+    await issueSession(req, res, user._id.toString());
   } catch (e) {
     logger.error(e);
   } finally {

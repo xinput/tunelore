@@ -1,4 +1,5 @@
 import { api } from "../../../apis/api";
+import { retryWhileUnreachable } from "../../../../tunelore/session";
 import { DateFormatter } from "../../../date";
 import { myAsyncThunk } from "../../tools";
 import { alertMessage } from "../message/reducer";
@@ -7,9 +8,20 @@ import { DarkModeType, User } from "./types";
 
 export const checkLogged = myAsyncThunk<User | null, void>(
   "@user/checklogged",
-  async () => {
+  async (_, tapi) => {
     try {
-      const { data } = await api.me();
+      // An unreachable server is not a logout: retry until it answers, or
+      // the login page would send the user through Spotify again.
+      const { data } = await retryWhileUnreachable(
+        () => api.me(),
+        () =>
+          tapi.dispatch(
+            alertMessage({
+              level: "error",
+              message: "Can't reach the server, retrying...",
+            }),
+          ),
+      );
       if (data.status) {
         if (data.user.isGuest) {
           DateFormatter.setCurrentUsedDateFormat("default");

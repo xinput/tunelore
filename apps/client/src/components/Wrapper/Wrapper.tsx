@@ -48,8 +48,10 @@ export default function Wrapper() {
   useEffect(() => {
     async function init() {
       await dispatch(setPublicToken(urlToken));
-      await dispatch(checkLogged());
+      // Settings first: once checkLogged finds no user, the login page may
+      // leave for Spotify and abort a settings request still in flight.
       await dispatch(getSettings());
+      await dispatch(checkLogged());
     }
     if (!publicToken) {
       init().catch(console.error);
