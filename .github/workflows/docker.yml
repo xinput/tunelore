@@ -43,7 +43,7 @@ jobs:
 
       - name: Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/xinput/tunelore-${{ matrix.name }}
           # value is passed explicitly so the version is right for both the tag
