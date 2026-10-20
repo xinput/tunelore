@@ -16,16 +16,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 12
-
+      # Node comes first: pnpm/action-setup v6 installs pnpm with npm, which
+      # fails on the runner image's Node 18. pnpm then owns the store cache.
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: pnpm
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+          cache: true
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
