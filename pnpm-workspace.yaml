@@ -6,7 +6,7 @@ allowBuilds:
   mongodb-memory-server: false
 
 catalog:
-  '@eslint/json': 1.2.0
+  '@eslint/json': 2.1.1
   '@rsbuild/core': 2.2.13
   globals: 17.13.0
   typescript: 7.0.2
