@@ -106,3 +106,6 @@ client/public/index.html
 client/public/variables.js
 db_data
 tunelore_db/
+
+# Claude Code: personal settings stay local.
+.claude/settings.local.json
