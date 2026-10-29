@@ -51,9 +51,22 @@
 }
 
 .cover {
+  position: relative;
   flex: none;
   width: 256px;
   height: 256px;
+}
+
+/* The baked cover (artwork.ts) with its shadow room around the 256px box. */
+.coverArt {
+  position: absolute;
+  inset: -80px;
+  width: 416px;
+  height: 416px;
+}
+
+/* Fallback while the artwork loads or when it could not be read. */
+.coverCss {
   overflow: hidden;
   border-radius: 18px;
   background: rgba(var(--sc-glow), 0.4);
@@ -63,7 +76,7 @@
     0 0 80px -10px rgba(var(--sc-glow), 0.45);
 }
 
-.cover img {
+.coverCss img {
   display: block;
   width: 100%;
   height: 100%;

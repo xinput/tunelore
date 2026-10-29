@@ -80,6 +80,9 @@ function ShareSong({ song }: { song: SongToShare }) {
     };
   }, [coverUrl]);
 
+  // The <img> unmounts once the baked cover is in, maybe before it loaded.
+  const canShare = artworkDone && (artwork !== null || coverDone);
+
   const share = async () => {
     if (!cardRef.current) return;
     setSharing(true);
@@ -134,7 +137,7 @@ function ShareSong({ song }: { song: SongToShare }) {
         <Button
           variant="contained"
           startIcon={<IosShare />}
-          disabled={!artworkDone || !coverDone || sharing}
+          disabled={!canShare || sharing}
           onClick={() => void share()}>
           {sharing ? "Creating…" : "Share"}
         </Button>
