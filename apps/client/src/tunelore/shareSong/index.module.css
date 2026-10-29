@@ -1,0 +1,180 @@
+/* Share-a-song card: 360×640, exported 3x = 1080×1920 (Instagram Story). */
+
+.card {
+  position: relative;
+  width: 360px;
+  height: 640px;
+  overflow: hidden;
+  background: rgb(var(--sc-base));
+  color: var(--sc-title);
+  font-family: var(--tl-font-body);
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Calms the background so the colours stay soft, darker behind the text. */
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      70% 40% at 50% 40%,
+      rgba(var(--sc-glow), 0.28) 0%,
+      rgba(var(--sc-glow), 0) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--sc-base), 0.38) 0%,
+      rgba(var(--sc-base), 0.5) 45%,
+      rgba(var(--sc-base), 0.86) 78%,
+      rgba(var(--sc-base), 0.94) 100%
+    );
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 32px 30px 26px;
+  box-sizing: border-box;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.cover {
+  flex: none;
+  width: 256px;
+  height: 256px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: rgba(var(--sc-glow), 0.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 28px 56px -14px rgba(0, 0, 0, 0.65),
+    0 0 80px -10px rgba(var(--sc-glow), 0.45);
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.coverEmpty {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--sc-glow), 0.9),
+    rgb(var(--sc-base))
+  );
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 30px;
+  text-align: center;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--sc-title);
+  font-family: var(--tl-font-display);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.artist {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 10px;
+  color: var(--sc-accent);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.album {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 6px;
+  color: var(--sc-title);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.6;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sc-title);
+  font: 800 13px var(--tl-font-display);
+  letter-spacing: 0.01em;
+  opacity: 0.72;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.bars i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--sc-accent);
+}
+
+.bars i:nth-child(1) {
+  height: 6px;
+}
+
+.bars i:nth-child(2) {
+  height: 12px;
+}
+
+.bars i:nth-child(3) {
+  height: 8px;
+}
+
+/* ---------- dialog ---------- */
+
+.frame {
+  overflow: hidden;
+  margin: 0 auto;
+  border-radius: 14px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

@@ -127,11 +127,16 @@ export default function Track(props: TrackProps) {
         </Text>
       ),
     },
-    { ...trackGrid.options, node: !isMobile && <TrackOptions track={track} /> },
+    {
+      ...trackGrid.options,
+      node: !isMobile && (
+        <TrackOptions track={track} album={album} artists={artists} />
+      ),
+    },
   ];
 
   return (
-    <LongClickableTrack track={track}>
+    <LongClickableTrack track={track} album={album} artists={artists}>
       <GridRowWrapper
         columns={columns}
         className={clsx("play-button-holder", s.row)}

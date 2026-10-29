@@ -32,6 +32,7 @@ import ConcertsPage from "./tunelore/concerts/ConcertsPage";
 import ReleasesPage from "./tunelore/releases/ReleasesPage";
 import SpotifyHandoff from "./tunelore/SpotifyHandoff";
 import WrappedPage from "./tunelore/wrapped/WrappedPage";
+import ShareSongDialog from "./tunelore/shareSong/ShareSongDialog";
 import "./App.css";
 
 function App() {
@@ -52,6 +53,7 @@ function App() {
             <Message />
             <PlaylistDialog />
             <SpotifyHandoff />
+            <ShareSongDialog />
             <Layout>
               <Routes>
                 <Route
