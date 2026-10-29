@@ -141,7 +141,11 @@ export default function Songs() {
                   </Text>
                 </Text>
               </div>
-              <TrackOptions track={res.track} />
+              <TrackOptions
+                track={res.track}
+                album={res.album}
+                artists={[res.artist]}
+              />
             </div>
           );
         })}

@@ -1,17 +1,21 @@
 import { cloneElement, ReactElement } from "react";
 import { useBooleanState, useLongPress } from "../../services/hooks/hooks";
-import { Track } from "../../services/types";
+import { Album, Artist, Track } from "../../services/types";
 import Dialog from "../Dialog";
 import TrackOptionsContent from "../TrackOptionsContent";
 
 interface LongClickableTrackProps {
   children: ReactElement;
   track: Track;
+  album?: Album;
+  artists?: Artist[];
 }
 
 export default function LongClickableTrack({
   children,
   track,
+  album,
+  artists,
 }: LongClickableTrackProps) {
   const [isOpen, open, close] = useBooleanState();
   const divProps = useLongPress(open);
@@ -20,7 +24,12 @@ export default function LongClickableTrack({
     <>
       {cloneElement(children, divProps)}
       <Dialog title={track.name} onClose={close} open={isOpen} fullWidth>
-        <TrackOptionsContent track={track} onClose={close} />
+        <TrackOptionsContent
+          track={track}
+          album={album}
+          artists={artists}
+          onClose={close}
+        />
       </Dialog>
     </>
   );
