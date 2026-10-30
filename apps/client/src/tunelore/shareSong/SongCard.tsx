@@ -2,7 +2,7 @@ import type { CSSProperties, Ref } from "react";
 import { useEffect, useRef } from "react";
 
 import type { Artwork } from "./artwork";
-import { BG_HEIGHT, BG_WIDTH } from "./artwork";
+import { BG_HEIGHT, BG_WIDTH, COVER_PIXELS } from "./artwork";
 import { FALLBACK_PALETTE } from "./palette";
 import { artistLine, splitTitle, titleSize } from "./song";
 
@@ -34,12 +34,14 @@ export default function SongCard({
   style,
 }: SongCardProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const coverCanvas = useRef<HTMLCanvasElement>(null);
   const { title, featured } = splitTitle(name);
   const palette = artwork?.palette ?? FALLBACK_PALETTE;
 
   useEffect(() => {
-    if (artwork)
-      canvas.current?.getContext("2d")?.putImageData(artwork.background, 0, 0);
+    if (!artwork) return;
+    canvas.current?.getContext("2d")?.putImageData(artwork.background, 0, 0);
+    coverCanvas.current?.getContext("2d")?.putImageData(artwork.cover, 0, 0);
   }, [artwork]);
 
   return (
@@ -66,8 +68,15 @@ export default function SongCard({
       <div className={s.shade} />
       <div className={s.content}>
         <div className={s.spacer} />
-        <div className={s.cover}>
-          {coverUrl ? (
+        <div className={artwork ? s.cover : `${s.cover} ${s.coverCss}`}>
+          {artwork ? (
+            <canvas
+              ref={coverCanvas}
+              className={s.coverArt}
+              width={COVER_PIXELS}
+              height={COVER_PIXELS}
+            />
+          ) : coverUrl ? (
             <img
               src={coverUrl}
               alt=""
