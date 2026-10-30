@@ -34,6 +34,29 @@ describe("dominantColor", () => {
     expect(b).toBeLessThan(80);
   });
 
+  // An averaged sample (iOS) of a painted cover: wide dark grey, muted blue.
+  it("keeps a muted colour over a wide dark grey field", () => {
+    const [r, g, b] = dominantColor(
+      pixels([
+        [[45, 46, 48], 1400],
+        [[50, 56, 78], 300],
+      ]),
+    );
+    expect(b - r).toBeGreaterThan(20);
+    expect(g).toBeLessThan(b);
+  });
+
+  it("keeps a grey cover grey", () => {
+    const [r, g, b] = dominantColor(
+      pixels([
+        [[40, 40, 40], 900],
+        [[200, 200, 200], 300],
+      ]),
+    );
+    expect(r).toBe(g);
+    expect(g).toBe(b);
+  });
+
   it("ignores transparent pixels", () => {
     const data = pixels([[[20, 80, 200], 10]]);
     const clear = new Uint8ClampedArray([255, 0, 0, 0, 255, 0, 0, 0]);
