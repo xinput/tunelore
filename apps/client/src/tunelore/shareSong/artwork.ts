@@ -47,6 +47,8 @@ export async function loadArtwork(url: string): Promise<Artwork> {
   const bitmap = await createImageBitmap(await res.blob());
   try {
     const sample = context(SAMPLE, SAMPLE);
+    // Average the cover like iOS does, so every browser picks the same hue.
+    sample.imageSmoothingQuality = "high";
     sample.drawImage(bitmap, 0, 0, SAMPLE, SAMPLE);
     const palette = paletteFrom(
       dominantColor(sample.getImageData(0, 0, SAMPLE, SAMPLE).data),

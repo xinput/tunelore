@@ -80,7 +80,10 @@ export function dominantColor(pixels: Uint8ClampedArray): Rgb {
     bucket.g += g;
     bucket.b += b;
     bucket.n += 1;
-    bucket.score += (0.15 + s) * edge;
+    // Squared, so a few colourful pixels outweigh a wide grey field even
+    // after the browser averages the sample (iOS does, Chromium only at
+    // imageSmoothingQuality "high"); a grey cover still comes out grey.
+    bucket.score += (0.02 + s) ** 2 * edge;
     buckets.set(key, bucket);
   }
   let best: { r: number; g: number; b: number; n: number; score: number } = {
