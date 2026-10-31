@@ -36,6 +36,12 @@ ENV NODE_ENV=${NODE_ENV:-production}
 RUN rm -r node_modules
 RUN CI=true pnpm install --production --frozen-lockfile
 
+# The bundle keeps sharp external (native binary per platform). Install the
+# locked version flat, so Alpine's linuxmusl binary comes with it.
+RUN mkdir /app/runtime && cd /app/runtime \
+  && npm install --omit=dev --no-package-lock --no-save \
+    "sharp@$(node -p "require('/app/apps/server/node_modules/sharp/package.json').version")"
+
 FROM node:24-alpine
 
 ARG NODE_ENV
@@ -46,6 +52,10 @@ WORKDIR /app
 COPY --from=builder /app/apps/server/scripts/ apps/server/scripts/
 COPY --from=builder /app/apps/server/build/ apps/server/build/
 COPY --from=builder /app/apps/server/src/public/ apps/server/build/public/
+COPY --from=builder /app/runtime/node_modules/ apps/server/node_modules/
+
+# Fail the image build, not the container start, when sharp cannot load.
+RUN cd apps/server && node -e "require('sharp')"
 
 # Run as the image's unprivileged user, not root.
 USER node
