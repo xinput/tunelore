@@ -28,6 +28,7 @@ import Benchmarks from "./scenes/Benchmarks";
 import ApiEndpointSetToFronted from "./scenes/Error/ApiEndpointSetToFronted";
 import { useDetectPointerType } from "./services/pointer";
 import { ShortcutsContextProvider } from "./services/shortcuts";
+import ConcertDetailPage from "./tunelore/concerts/ConcertDetailPage";
 import ConcertsPage from "./tunelore/concerts/ConcertsPage";
 import ReleasesPage from "./tunelore/releases/ReleasesPage";
 import SpotifyHandoff from "./tunelore/SpotifyHandoff";
@@ -191,6 +192,14 @@ function App() {
                   element={
                     <PrivateRoute>
                       <ConcertsPage />
+                    </PrivateRoute>
+                  }
+                />
+                <Route
+                  path="/concerts/:key"
+                  element={
+                    <PrivateRoute>
+                      <ConcertDetailPage />
                     </PrivateRoute>
                   }
                 />

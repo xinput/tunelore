@@ -154,3 +154,130 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.8;
 }
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 16px 24px;
+}
+
+.detailTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.posterBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  max-width: 100%;
+}
+
+.posterEmpty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  background: #1a1f26;
+  opacity: 0.7;
+}
+
+.detailInfo {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lineup {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+}
+
+.setlists {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stage {
+  margin-bottom: 12px;
+}
+
+.stageHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stageHead h4,
+.actName {
+  margin: 8px 0 4px;
+}
+
+.setName {
+  margin: 8px 0 2px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.songs {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.tape {
+  opacity: 0.6;
+}
+
+.songNote {
+  opacity: 0.7;
+  font-size: 0.9em;
+}
+
+.posterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.posterChoice {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.posterChoice:hover,
+.posterChoice:focus-visible {
+  border-color: #00e5ab;
+}
+
+.posterChoice img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+}
