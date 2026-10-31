@@ -37,8 +37,10 @@ RUN rm -r node_modules
 RUN CI=true pnpm install --production --frozen-lockfile
 
 # The bundle keeps sharp external (native binary per platform). Install the
-# locked version flat, so Alpine's linuxmusl binary comes with it.
+# locked version flat, so Alpine's linuxmusl binary comes with it. The own
+# package.json stops npm from using the workspace root /app as the project.
 RUN mkdir /app/runtime && cd /app/runtime \
+  && echo '{"private":true}' > package.json \
   && npm install --omit=dev --no-package-lock --no-save \
     "sharp@$(node -p "require('/app/apps/server/node_modules/sharp/package.json').version")"
 
