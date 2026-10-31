@@ -24,6 +24,7 @@ export default function EventRow({
   onHidden?: (eventIds: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [going, setGoing] = useState(Boolean(event.going));
   const external = useExternalLink();
   // Phones: icon-only actions so the title keeps its room; calendar lives in the details sheet
   const compact = useMediaQuery("(max-width: 600px)");
@@ -47,7 +48,7 @@ export default function EventRow({
           <CoverPlay
             src={event.thumbUrl}
             alt=""
-            badge={event.isFestival ? "Festival" : undefined}
+            badge={going ? "Going" : event.isFestival ? "Festival" : undefined}
           />
         }
         title={title}
@@ -99,6 +100,7 @@ export default function EventRow({
         open={open}
         onClose={() => setOpen(false)}
         onHidden={onHidden}
+        onGoing={() => setGoing(true)}
       />
     </>
   );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { EventFeedItem } from "../types";
-import { eventDate, selectUpcoming } from "./upcoming";
+import type { ConcertListItemDto, EventFeedItem } from "../types";
+import { eventDate, mergeUpcoming, selectUpcoming } from "./upcoming";
 
 const now = new Date("2026-10-02T12:00:00Z");
 const ev = (id: string, datetime: string) =>
@@ -52,5 +52,74 @@ describe("eventDate", () => {
     expect(eventDate("2026-10-05T18:30:00Z")?.toISOString()).toBe(
       "2026-10-05T18:30:00.000Z",
     );
+  });
+});
+
+describe("mergeUpcoming", () => {
+  const tracked = (key: string, date: string, time: string | null = null) =>
+    ({
+      entry: { _id: key, status: "planning" },
+      event: {
+        key,
+        title: key,
+        date,
+        endDate: null,
+        time,
+        venueName: "V",
+        city: "C",
+      },
+      posterUrl: null,
+    }) as unknown as ConcertListItemDto;
+  const found = (id: string, datetime: string) =>
+    ({
+      id,
+      datetime,
+      artistName: id,
+      venueName: "V",
+      venueCity: "C",
+      isFestival: false,
+      festivalName: null,
+      eventName: id,
+    }) as unknown as EventFeedItem;
+
+  it("puts tracked concerts first, then fills with discovered ones", () => {
+    const out = mergeUpcoming(
+      [tracked("eventim:2", "2026-12-01")],
+      [
+        found("ev_1_a", "2026-10-05T20:00:00"),
+        found("ev_3_b", "2026-10-06T20:00:00"),
+      ],
+      now,
+      3,
+    );
+    expect(out.map((i) => [i.key, i.going])).toEqual([
+      ["eventim:2", true],
+      ["ev_1_a", false],
+      ["ev_3_b", false],
+    ]);
+    expect(out[0]!.href).toBe("/concerts/eventim%3A2");
+  });
+
+  it("does not repeat a discovered event the user tracks", () => {
+    const out = mergeUpcoming(
+      [tracked("eventim:1", "2026-10-05", "20:00")],
+      [found("ev_1_a", "2026-10-05T20:00:00")],
+      now,
+      3,
+    );
+    expect(out.map((i) => i.key)).toEqual(["eventim:1"]);
+  });
+
+  it("respects max and drops past tracked concerts", () => {
+    const out = mergeUpcoming(
+      [tracked("eventim:9", "2026-09-01"), tracked("eventim:2", "2026-12-01")],
+      [
+        found("ev_1_a", "2026-10-05T20:00:00"),
+        found("ev_3_b", "2026-10-06T20:00:00"),
+      ],
+      now,
+      2,
+    );
+    expect(out.map((i) => i.key)).toEqual(["eventim:2", "ev_1_a"]);
   });
 });

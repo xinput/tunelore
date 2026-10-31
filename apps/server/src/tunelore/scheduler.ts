@@ -3,6 +3,9 @@ import cron from "node-cron";
 
 import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
+import { runScheduledSetlistfmImports } from "./concerts/importSetlistfm";
+import { runPosterJob } from "./concerts/posters/search";
+import { runSetlistSync } from "./concerts/setlists";
 import { runEventSync, syncUserEvents } from "./events/sync";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
@@ -15,10 +18,17 @@ const RELEASE_TICK = "0 * * * *";
 const EVENT_TICK = "30 * * * *";
 // Weekly playlists: each user's day and hour decide who is due.
 const WEEKLY_TICK = "15 * * * *";
+// Concerts: setlists, then posters, then scheduled setlist.fm imports.
+const SETLIST_TICK = "0 4 * * *";
+const POSTER_TICK = "30 4 * * *";
+const SETLISTFM_IMPORT_TICK = "45 4 * * *";
 
 const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");
 const weeklyLock = new Lock("Tunelore_WeeklyBuild");
+const setlistLock = new Lock("Tunelore_SetlistSync");
+const posterLock = new Lock("Tunelore_PosterSearch");
+const setlistfmImportLock = new Lock("Tunelore_SetlistfmImport");
 
 /**
  * Skips (instead of queueing) a run while the previous run of the same
@@ -51,6 +61,20 @@ const releaseJob = withLock(releaseLock, () =>
   runReleaseSync({}, { onlyDue: true }),
 );
 const eventJob = withLock(eventLock, () => runEventSync());
+const setlistJob = withLock(setlistLock, async () => {
+  await runSetlistSync();
+});
+const posterJob = withLock(posterLock, async () => {
+  await runPosterJob();
+});
+
+/** Poster search after an import; skipped while the nightly run (or another import's) is busy. */
+export function triggerPosterJob(): Promise<void> {
+  return posterJob();
+}
+const setlistfmImportJob = withLock(setlistfmImportLock, () =>
+  runScheduledSetlistfmImports(),
+);
 
 /** The weekly build's release sync shares the release lock with the hourly sync. */
 function weeklyDeps() {
@@ -136,6 +160,9 @@ export async function startTunelore(): Promise<void> {
   cron.schedule(RELEASE_TICK, releaseJob);
   cron.schedule(EVENT_TICK, eventJob);
   cron.schedule(WEEKLY_TICK, () => triggerWeeklyBuild());
+  cron.schedule(SETLIST_TICK, setlistJob);
+  cron.schedule(POSTER_TICK, posterJob);
+  cron.schedule(SETLISTFM_IMPORT_TICK, setlistfmImportJob);
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {

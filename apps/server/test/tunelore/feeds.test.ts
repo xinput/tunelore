@@ -1,8 +1,10 @@
+import { Types } from "mongoose";
 import { describe, expect, it } from "vitest";
 
 import { haversineKm } from "../../src/tunelore/events/geo";
 import { artistRadar, eventFeed, releaseFeed } from "../../src/tunelore/feeds";
 import {
+  ConcertModel,
   EventModel,
   ReleaseModel,
   WatchlistModel,
@@ -117,6 +119,37 @@ describe("eventFeed", () => {
     const expected = haversineKm(HOME.lat, HOME.lon, 51.4556, 7.0116);
     expect(feed[0]!.id).toBe("future");
     expect(feed[0]!.distanceKm).toBe(Math.round(expected * 10) / 10);
+  });
+
+  it("marks events the user is going to", async () => {
+    const u = await makeUser();
+    await updateSettings(u._id, { events: { ...HOME, radiusKm: 100 } });
+    await watch(u._id, { followed: ["a"] });
+    await EventModel.create([
+      eventFixture("ev_77_a", {
+        provider: "eventim",
+        datetime: "2026-11-01T20:00:00",
+      }),
+      eventFixture("ev_88_a", {
+        provider: "eventim",
+        datetime: "2026-11-02T20:00:00",
+      }),
+    ]);
+    await ConcertModel.create({
+      userId: u._id,
+      eventKey: "eventim:77",
+      status: "planning",
+    });
+    await ConcertModel.create({
+      userId: new Types.ObjectId(),
+      eventKey: "eventim:88",
+      status: "planning",
+    });
+    const feed = await eventFeed(u._id, now);
+    expect(feed.map((e) => [e.id, e.going])).toEqual([
+      ["ev_77_a", true],
+      ["ev_88_a", false],
+    ]);
   });
 
   it("returns [] when the user has no location", async () => {

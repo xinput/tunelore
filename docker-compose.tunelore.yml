@@ -16,6 +16,9 @@ services:
       # TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY}
       # JAMBASE_API_KEY: ${JAMBASE_API_KEY}
       # EVENTS_DEFAULT_RADIUS_KM: "65"
+      # Concert tracking (optional):
+      # SETLISTFM_API_KEY: ${SETLISTFM_API_KEY}
+      # DEGOOG_URL: https://search.example.com
 
   client:
     image: ghcr.io/xinput/tunelore-client:latest

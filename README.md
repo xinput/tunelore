@@ -62,6 +62,17 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - "Not this artist" in the details sheet hides a wrong match. Hidden concerts can be restored in Settings → Radar.
 - The artist page shows that artist's latest releases and upcoming concerts.
 
+### Concert tracking (moved from Medialore)
+
+- **My concerts:** track a concert with "I'm going" on a discovered show, or search Eventim (upcoming) and setlist.fm (past) under Concerts → My concerts. The search is limited to your Radar area; the "Near you" chip turns that off.
+- **Detail page:** poster, lineup, status (Planning, Went, Dropped), rating and notes, calendar export, and setlists. Festivals show setlists by day and stage; "Not part of this event" hides a stage that does not belong.
+- **Setlists:** fetched from [setlist.fm](https://www.setlist.fm) 1, 3, 7, 14 and 30 days after the show (nightly at 04:00), or with "Refresh setlist".
+- **Posters:** the Eventim image is stored when you track a show. Shows without one get a poster from the image search of your degoog instance, or the headliner's Deezer picture (nightly at 04:30). "Find poster" lets you pick one or upload your own. Posters are stored in MongoDB, so no extra volume is needed.
+- **Updates:** the concert sync keeps date, time and venue of upcoming Eventim shows current and marks shows Eventim drops as "Not on Eventim anymore".
+- **Stats:** concerts per year, top artists, venues and cities, and the songs you heard most.
+- **Imports (Settings → Concerts):** your setlist.fm "I was there" list (once or every night), and the concert export of Medialore.
+- The home page shows your next concerts first and asks "Did you go?" after a planned show.
+
 ### Notifications
 
 - Web Push to every device where you enable it, and/or [ntfy](https://ntfy.sh) with your own server URL and topic.
@@ -149,6 +160,8 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your Spotify app's client ID and secret. Register `<API_ENDPOINT>/oauth/spotify/callback` as a redirect URI in the Spotify dashboard. |
 | `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file). |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
+| `SETLISTFM_API_KEY` (or `SETLISTFM_API_KEY_FILE`) | no | [setlist.fm API key](https://www.setlist.fm/settings/api) (non-commercial use). Past concerts, setlists and the setlist.fm import. Without it, concert tracking uses Eventim only. |
+| `DEGOOG_URL` | no | Base URL of a degoog instance, for example `https://search.example.com`. Enables the poster search. Without it, posters come from Eventim, Deezer or your uploads. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
 | `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations. Without it, Deezer (no key needed) is the only recommendation source. |
 | `TZ` | no | Server timezone, for example `Europe/Berlin`. The weekly playlist is rebuilt at the day and hour set in Settings → Radar in this timezone. Default `UTC`. |

@@ -24,6 +24,51 @@ type EventimProduct = any;
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** One page of the Eventim concert search for a term. */
+function eventimSearchUrl(term: string, page: number): string {
+  const url = new URL(EVENTIM_API);
+  url.searchParams.set("webId", "web__eventim-de");
+  url.searchParams.set("language", "de");
+  url.searchParams.set("search_term", term);
+  url.searchParams.set("categories", "Konzerte");
+  // Keep the default relevance sort: the search is fuzzy ("Allt" also hits
+  // "All", "Allie", "Alles", ...), and sorting by date pushes the artist's
+  // own shows past the pages we read.
+  url.searchParams.set("top", "50");
+  url.searchParams.set("page", String(page));
+  url.searchParams.set("retail_partner", "EVE");
+  return url.toString();
+}
+
+export class EventimError extends Error {
+  override name = "EventimError";
+  constructor(
+    message: string,
+    public status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Raw products of one page of the Eventim concert search. */
+export async function fetchEventimProducts(
+  term: string,
+  page: number,
+): Promise<{ products: EventimProduct[]; totalPages: number }> {
+  let res: Response;
+  try {
+    res = await fetch(eventimSearchUrl(term, page), {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new EventimError(`Eventim request failed: ${(e as Error).message}`);
+  }
+  if (!res.ok) throw new EventimError(`Eventim HTTP ${res.status}`, res.status);
+  const data: any = await res.json();
+  return { products: data.products ?? [], totalPages: data.totalPages || 1 };
+}
+
 /**
  * Stored ids keep the ASCII artist name, so existing alerts and hidden events
  * still match. A name without ASCII letters or digits (Japanese, Cyrillic)
@@ -104,18 +149,7 @@ export async function fetchEventimEvents(
       );
       let sawProducts = false;
       while (page <= totalPages && page <= 5) {
-        const url = new URL(EVENTIM_API);
-        url.searchParams.set("webId", "web__eventim-de");
-        url.searchParams.set("language", "de");
-        url.searchParams.set("search_term", artist.name);
-        url.searchParams.set("categories", "Konzerte");
-        // Keep the default relevance sort: the search is fuzzy ("Allt" also hits
-        // "All", "Allie", "Alles", ...), and sorting by date pushes the artist's
-        // own shows past the pages we read.
-        url.searchParams.set("top", "50");
-        url.searchParams.set("page", String(page));
-        url.searchParams.set("retail_partner", "EVE");
-        const res = await fetch(url.toString(), {
+        const res = await fetch(eventimSearchUrl(artist.name, page), {
           headers: { Accept: "application/json" },
           signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
         });

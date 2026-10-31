@@ -98,3 +98,14 @@
     gap: 24px;
   }
 }
+
+.going {
+  color: #00e5ab;
+  font-weight: 600;
+}
+
+.link {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}

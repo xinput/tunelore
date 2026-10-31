@@ -1,0 +1,355 @@
+import { strToU8, zipSync } from "fflate";
+import sharp from "sharp";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { app } from "../../../src/app";
+import {
+  ConcertEventModel,
+  ConcertModel,
+  ConcertPosterModel,
+  EventModel,
+} from "../../../src/tunelore/models";
+import {
+  authCookie,
+  eventFixture,
+  jsonResponse,
+  makeUser,
+  stubFetch,
+  useMemoryMongo,
+} from "../helpers";
+import { eventDoc, fixture } from "./fixtures";
+
+vi.mock("../../../src/tools/logger", () => ({
+  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  LogLevelAccepts: vi.fn(() => false),
+}));
+
+useMemoryMongo();
+
+async function login() {
+  const user = await makeUser();
+  return { user, cookie: await authCookie(user._id.toString()) };
+}
+
+async function discovered(pid = "77") {
+  await EventModel.create(
+    eventFixture(`ev_${pid}_korn`, {
+      provider: "eventim",
+      eventName: "KoRn",
+      datetime: "2027-06-01T20:00:00",
+    }),
+  );
+}
+
+async function png(width: number, height: number) {
+  return sharp({ create: { width, height, channels: 3, background: "#fff" } })
+    .png()
+    .toBuffer();
+}
+
+beforeEach(() => {
+  vi.stubEnv("SETLISTFM_API_KEY", "k");
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("concert routes", () => {
+  it("routes require login", async () => {
+    expect((await request(app).get("/tunelore/concerts")).status).toBe(401);
+    expect((await request(app).get("/tunelore/concerts/stats")).status).toBe(
+      401,
+    );
+  });
+
+  it("POST /track twice returns the same entry", async () => {
+    const { cookie } = await login();
+    await discovered();
+    const a = await request(app)
+      .post("/tunelore/concerts/track")
+      .set("Cookie", cookie)
+      .send({ key: "eventim:77" });
+    const b = await request(app)
+      .post("/tunelore/concerts/track")
+      .set("Cookie", cookie)
+      .send({ key: "eventim:77" });
+    expect(a.status).toBe(200);
+    expect(b.body._id).toBe(a.body._id);
+    expect(a.body.status).toBe("planning");
+  });
+
+  it("POST /track accepts a discovered event id", async () => {
+    const { cookie } = await login();
+    await discovered();
+    const r = await request(app)
+      .post("/tunelore/concerts/track")
+      .set("Cookie", cookie)
+      .send({ eventId: "ev_77_korn" });
+    expect(r.status).toBe(200);
+    expect(r.body.eventKey).toBe("eventim:77");
+  });
+
+  it("POST /track returns 404 for an unknown event", async () => {
+    const { cookie } = await login();
+    stubFetch(() => jsonResponse({}, 404));
+    const r = await request(app)
+      .post("/tunelore/concerts/track")
+      .set("Cookie", cookie)
+      .send({ key: "eventim:404" });
+    expect(r.status).toBe(404);
+  });
+
+  it("lists, patches and deletes the user's own entries", async () => {
+    const { cookie } = await login();
+    await discovered();
+    const t = await request(app)
+      .post("/tunelore/concerts/track")
+      .set("Cookie", cookie)
+      .send({ key: "eventim:77" });
+    const list = await request(app)
+      .get("/tunelore/concerts")
+      .set("Cookie", cookie);
+    expect(list.body.upcoming).toHaveLength(1);
+    const patched = await request(app)
+      .patch(`/tunelore/concerts/entries/${t.body._id}`)
+      .set("Cookie", cookie)
+      .send({ status: "dropped", score: 7, notes: "x" });
+    expect(patched.body).toMatchObject({
+      status: "dropped",
+      score: 7,
+      notes: "x",
+    });
+    expect(
+      (
+        await request(app)
+          .patch(`/tunelore/concerts/entries/${t.body._id}`)
+          .set("Cookie", cookie)
+          .send({ score: 11 })
+      ).status,
+    ).toBe(400);
+    const other = await login();
+    expect(
+      (
+        await request(app)
+          .delete(`/tunelore/concerts/entries/${t.body._id}`)
+          .set("Cookie", other.cookie)
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .delete(`/tunelore/concerts/entries/${t.body._id}`)
+          .set("Cookie", cookie)
+      ).status,
+    ).toBe(204);
+  });
+
+  it("GET /events/:key returns the detail or 404", async () => {
+    const { cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    const ok = await request(app)
+      .get("/tunelore/concerts/events/eventim:1")
+      .set("Cookie", cookie);
+    expect(ok.body.event.key).toBe("eventim:1");
+    expect(ok.body.entries).toEqual([]);
+    expect(
+      (
+        await request(app)
+          .get("/tunelore/concerts/events/eventim:2")
+          .set("Cookie", cookie)
+      ).status,
+    ).toBe(404);
+  });
+
+  it("refresh returns 429 within 5 minutes", async () => {
+    const { cookie } = await login();
+    await ConcertEventModel.create(
+      eventDoc("eventim:1", { setlistsCheckedAt: new Date() }),
+    );
+    const r = await request(app)
+      .post("/tunelore/concerts/events/eventim:1/refresh")
+      .set("Cookie", cookie);
+    expect(r.status).toBe(429);
+  });
+
+  it("hide-stage needs a tracked event", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    const url = "/tunelore/concerts/events/eventim:1/hide-stage";
+    expect(
+      (
+        await request(app)
+          .post(url)
+          .set("Cookie", cookie)
+          .send({ venueId: "v" })
+      ).status,
+    ).toBe(404);
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    expect(
+      (
+        await request(app)
+          .post(url)
+          .set("Cookie", cookie)
+          .send({ venueId: "v" })
+      ).status,
+    ).toBe(204);
+  });
+
+  it("poster upload stores a webp and serves it", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    const up = await request(app)
+      .post("/tunelore/concerts/events/eventim:1/poster")
+      .set("Cookie", cookie)
+      .attach("file", await png(300, 400), "p.png");
+    expect(up.status).toBe(200);
+    const img = await request(app).get(up.body.posterUrl);
+    expect(img.status).toBe(200);
+    expect(img.headers["content-type"]).toBe("image/webp");
+    expect(img.headers["cache-control"]).toContain("immutable");
+  });
+
+  it("poster upload over 10 MB is rejected with 413", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    const r = await request(app)
+      .post("/tunelore/concerts/events/eventim:1/poster")
+      .set("Cookie", cookie)
+      .attach("file", Buffer.alloc(10 * 1024 * 1024 + 1), "big.png");
+    expect(r.status).toBe(413);
+    expect(await ConcertPosterModel.countDocuments()).toBe(0);
+  });
+
+  it("poster pick rejects a foreign url", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    const r = await request(app)
+      .post("/tunelore/concerts/events/eventim:1/poster")
+      .set("Cookie", cookie)
+      .send({ imageUrl: "https://evil.example/x.jpg" });
+    expect(r.status).toBe(400);
+  });
+
+  it("poster candidates are 503 without degoog", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    const r = await request(app)
+      .get("/tunelore/concerts/events/eventim:1/posters")
+      .set("Cookie", cookie);
+    expect(r.status).toBe(503);
+  });
+
+  it("unknown poster is 404", async () => {
+    expect(
+      (
+        await request(app).get(
+          "/tunelore/concerts/posters/000000000000000000000000.webp",
+        )
+      ).status,
+    ).toBe(404);
+  });
+
+  it("medialore import with wrong format returns 400", async () => {
+    const { cookie } = await login();
+    const bad = zipSync({
+      "manifest.json": strToU8(
+        JSON.stringify({ format: "x", version: 1, concerts: [] }),
+      ),
+    });
+    const r = await request(app)
+      .post("/tunelore/concerts/import/medialore")
+      .set("Cookie", cookie)
+      .attach("file", Buffer.from(bad), "x.zip");
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/Medialore/);
+  });
+
+  it("medialore import returns the summary", async () => {
+    const { cookie } = await login();
+    const ok = zipSync({
+      "manifest.json": strToU8(
+        JSON.stringify({
+          format: "medialore-concerts",
+          version: 1,
+          concerts: [],
+        }),
+      ),
+    });
+    const r = await request(app)
+      .post("/tunelore/concerts/import/medialore")
+      .set("Cookie", cookie)
+      .attach("file", Buffer.from(ok), "x.zip");
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ imported: 0, skipped: 0 });
+  });
+
+  it("setlist.fm import is 503 without a key and imports with one", async () => {
+    const { cookie } = await login();
+    vi.stubEnv("SETLISTFM_API_KEY", "");
+    const off = await request(app)
+      .post("/tunelore/concerts/import/setlistfm")
+      .set("Cookie", cookie)
+      .send({ username: "example-user" });
+    expect(off.status).toBe(503);
+    vi.stubEnv("SETLISTFM_API_KEY", "k");
+    const pages = fixture("setlistfm_attended.json");
+    stubFetch((url) => {
+      if (url.hostname !== "api.setlist.fm") return jsonResponse({}, 404);
+      const body = pages[`page${url.searchParams.get("p") ?? "1"}`];
+      return body ? jsonResponse(body) : jsonResponse({}, 404);
+    });
+    const on = await request(app)
+      .post("/tunelore/concerts/import/setlistfm")
+      .set("Cookie", cookie)
+      .send({ username: "example-user" });
+    expect(on.status).toBe(200);
+    expect(on.body.imported).toBe(18);
+  });
+
+  it("GET /status reports the configured features", async () => {
+    const { cookie } = await login();
+    vi.stubEnv("DEGOOG_URL", "");
+    const r = await request(app)
+      .get("/tunelore/concerts/status")
+      .set("Cookie", cookie);
+    expect(r.body).toEqual({ setlistfm: true, degoog: false });
+  });
+
+  it("GET /search validates the query", async () => {
+    const { cookie } = await login();
+    expect(
+      (
+        await request(app)
+          .get("/tunelore/concerts/search")
+          .set("Cookie", cookie)
+      ).status,
+    ).toBe(400);
+  });
+});

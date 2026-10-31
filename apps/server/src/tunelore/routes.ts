@@ -25,6 +25,7 @@ import {
   findAffinityById,
   listAffinityPlaylists,
 } from "./affinity/store";
+import { router as concertsRouter } from "./concerts/routes";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
 import { hideEvents, listHiddenEvents, unhideEvents } from "./hidden";
 import {
@@ -59,6 +60,9 @@ import {
 import { NoPlaysError } from "./wrapped/types";
 
 export const router = Router();
+
+// Concert tracking: /tunelore/concerts/*
+router.use("/concerts", concertsRouter);
 
 const subscribeSchema = z.object({
   endpoint: z.url(),

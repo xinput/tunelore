@@ -81,3 +81,9 @@
   gap: 4px;
   margin-bottom: 8px;
 }
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
