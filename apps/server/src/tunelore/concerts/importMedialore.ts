@@ -16,6 +16,8 @@ const FORMAT = "medialore-concerts";
 const VERSION = 1;
 /** Posters and the manifest are small; anything bigger is not a Medialore export. */
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** All posters of one import together. */
+const MAX_TOTAL_BYTES = 250 * 1024 * 1024;
 
 export class MedialoreImportError extends Error {
   override name = "MedialoreImportError";
@@ -44,22 +46,30 @@ const instant = z
   .transform((v) => (v ? new Date(v) : null))
   .refine((d) => d === null || !Number.isNaN(d.getTime()), "invalid date");
 
+/** Links shown on the page or fetched by the server: https only, anything else is dropped. */
+const httpsUrl = z
+  .string()
+  .optional()
+  .transform((v) => (v && /^https:\/\/[^\s]+$/i.test(v) ? v : ""));
+
 const concertSchema = z.object({
   item: z.object({
     media_id: z.string().min(1),
     source: z.enum(["eventim", "setlistfm"]),
     title: z.string().min(1),
   }),
-  entries: z.array(
-    z.object({
-      status: z.string(),
-      score: z.number().min(0).max(10).nullable().optional(),
-      notes: z.string().nullable().optional(),
-      start_date: instant,
-      end_date: instant,
-      created_at: instant,
-    }),
-  ),
+  entries: z
+    .array(
+      z.object({
+        status: z.string(),
+        score: z.number().min(0).max(10).nullable().optional(),
+        notes: z.string().nullable().optional(),
+        start_date: instant,
+        end_date: instant,
+        created_at: instant,
+      }),
+    )
+    .min(1, "no entries"),
   event: z.object({
     date: isoDate,
     time: z
@@ -86,8 +96,8 @@ const concertSchema = z.object({
       )
       .optional(),
     tour_name: z.string().optional(),
-    ticket_url: z.string().optional(),
-    poster_source_url: z.string().optional(),
+    ticket_url: httpsUrl,
+    poster_source_url: httpsUrl,
     poster_searched_at: instant,
     eventim_listed: z.boolean().optional(),
     info: z.string().optional(),
@@ -100,16 +110,44 @@ const concertSchema = z.object({
 
 type Concert = z.infer<typeof concertSchema>;
 
-function readZip(zip: Uint8Array): Record<string, Uint8Array> {
+const POSTER_PATH = /^posters\/[^/]+\.webp$/;
+
+function unzip(zip: Uint8Array, keep: (name: string, size: number) => boolean) {
   try {
-    return unzipSync(zip, {
-      filter: (f) =>
-        f.originalSize <= MAX_FILE_BYTES &&
-        (f.name === "manifest.json" || /^posters\/[^/]+\.webp$/.test(f.name)),
-    });
-  } catch {
+    return unzipSync(zip, { filter: (f) => keep(f.name, f.originalSize) });
+  } catch (e) {
+    if (e instanceof MedialoreImportError) throw e;
     throw new MedialoreImportError("The file is not a zip.");
   }
+}
+
+/**
+ * The manifest first, then only the posters it references, so a zip full of
+ * other or huge entries is never inflated.
+ */
+function readZip(
+  zip: Uint8Array,
+  maxTotalBytes: number,
+): { files: Record<string, Uint8Array>; concerts: unknown[] } {
+  const manifest = unzip(
+    zip,
+    (name, size) => name === "manifest.json" && size <= MAX_FILE_BYTES,
+  );
+  const concerts = readManifest(manifest);
+  const wanted = new Set(
+    concerts
+      .map((c) => (c as { poster?: unknown })?.poster)
+      .filter((p): p is string => typeof p === "string" && POSTER_PATH.test(p)),
+  );
+  let total = 0;
+  const posters = unzip(zip, (name, size) => {
+    if (!wanted.has(name) || size > MAX_FILE_BYTES) return false;
+    total += size;
+    if (total > maxTotalBytes)
+      throw new MedialoreImportError("The posters in the file are too large.");
+    return true;
+  });
+  return { files: posters, concerts };
 }
 
 function readManifest(files: Record<string, Uint8Array>): unknown[] {
@@ -180,6 +218,12 @@ async function importConcert(
     { setlistsLastUpdated: 1, posterId: 1 },
   ).lean();
   const set: Record<string, unknown> = eventFields(c);
+  // Shared event data belongs to its users: an event someone else tracks is not changed.
+  const othersTrack =
+    stored !== null &&
+    Boolean(
+      await ConcertModel.exists({ eventKey: key, userId: { $ne: userId } }),
+    );
   const importedUpdate = c.event.setlists_last_updated;
   const storedNewer =
     stored?.setlistsLastUpdated &&
@@ -188,20 +232,23 @@ async function importConcert(
     set.setlists = (c.event.setlists ?? {}) as Setlists;
     set.setlistsLastUpdated = importedUpdate;
   }
-  const ev = await ConcertEventModel.updateOne(
-    { key },
-    { $set: set },
-    { upsert: true },
-  );
+  // Without a stored or imported poster, the nightly poster search takes it up again.
+  const bytes =
+    c.poster && POSTER_PATH.test(c.poster) ? files[c.poster] : undefined;
+  const size = bytes && !stored?.posterId ? await imageSize(bytes) : null;
+  if (!stored?.posterId && !size) set.posterSearchedAt = null;
+  const ev = othersTrack
+    ? { upsertedCount: 0, modifiedCount: 0 }
+    : await ConcertEventModel.updateOne(
+        { key },
+        { $set: set },
+        { upsert: true },
+      );
   let inserted = ev.upsertedCount > 0;
   let changed = ev.modifiedCount > 0;
 
   // An existing stored poster is kept, so a second run changes nothing.
   if (c.poster && !stored?.posterId) {
-    const bytes = /^posters\/[^/]+\.webp$/.test(c.poster)
-      ? files[c.poster]
-      : undefined;
-    const size = bytes ? await imageSize(bytes) : null;
     if (bytes && size) {
       const poster = await ConcertPosterModel.create({
         data: Buffer.from(bytes),
@@ -262,9 +309,12 @@ async function imageSize(
 export async function importMedialoreZip(
   userId: Types.ObjectId,
   zip: Uint8Array,
+  opts: { maxTotalBytes?: number } = {},
 ): Promise<ImportSummary> {
-  const files = readZip(zip);
-  const concerts = readManifest(files);
+  const { files, concerts } = readZip(
+    zip,
+    opts.maxTotalBytes ?? MAX_TOTAL_BYTES,
+  );
   const summary: ImportSummary = {
     imported: 0,
     updated: 0,

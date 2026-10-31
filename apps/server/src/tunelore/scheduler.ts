@@ -67,6 +67,11 @@ const setlistJob = withLock(setlistLock, async () => {
 const posterJob = withLock(posterLock, async () => {
   await runPosterJob();
 });
+
+/** Poster search after an import; skipped while the nightly run (or another import's) is busy. */
+export function triggerPosterJob(): Promise<void> {
+  return posterJob();
+}
 const setlistfmImportJob = withLock(setlistfmImportLock, () =>
   runScheduledSetlistfmImports(),
 );

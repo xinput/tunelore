@@ -277,4 +277,93 @@ describe("importMedialoreZip", () => {
     );
     expect(s.posters).toBe(0);
   });
+
+  it("does not read posters the manifest does not reference", async () => {
+    const s = await importMedialoreZip(
+      new Types.ObjectId(),
+      await zip([concert("eventim", "1", ["Completed"])], {
+        posters: ["posters/a.webp", "posters/b.webp"],
+      }),
+    );
+    expect(s.posters).toBe(0);
+    expect(await ConcertPosterModel.countDocuments()).toBe(0);
+  });
+
+  it("rejects referenced posters over the total size limit", async () => {
+    const file = await zip(
+      [
+        concert("eventim", "1", ["Completed"], { poster: "posters/a.webp" }),
+        concert("eventim", "2", ["Completed"], { poster: "posters/b.webp" }),
+      ],
+      { posters: ["posters/a.webp", "posters/b.webp"] },
+    );
+    const one = (await poster()).length;
+    await expect(
+      importMedialoreZip(new Types.ObjectId(), file, {
+        maxTotalBytes: one + 1,
+      }),
+    ).rejects.toThrow(/too large/);
+  });
+
+  it("rejects a concert without entries", async () => {
+    const s = await importMedialoreZip(
+      new Types.ObjectId(),
+      await zip([concert("eventim", "1", [])]),
+    );
+    expect(s).toMatchObject({ imported: 0, skipped: 1 });
+    expect(await ConcertEventModel.countDocuments()).toBe(0);
+  });
+
+  it("does not change an event another user tracks", async () => {
+    const other = new Types.ObjectId();
+    await ConcertEventModel.create({
+      key: "eventim:1",
+      source: "eventim",
+      sourceId: "1",
+      title: "Original",
+      date: "2024-07-31",
+      hiddenVenues: ["keep"],
+      ticketUrl: "https://www.eventim.de/a",
+    });
+    await ConcertModel.create({
+      userId: other,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    const s = await importMedialoreZip(
+      new Types.ObjectId(),
+      await zip([concert("eventim", "1", ["Completed"])]),
+    );
+    expect(s.imported).toBe(1);
+    const e = (await ConcertEventModel.findOne({ key: "eventim:1" }).lean())!;
+    expect(e.title).toBe("Original");
+    expect(e.hiddenVenues).toEqual(["keep"]);
+  });
+
+  it("drops ticket and poster urls that are not https", async () => {
+    await importMedialoreZip(
+      new Types.ObjectId(),
+      await zip([
+        concert("eventim", "1", ["Completed"], {
+          event: {
+            ticket_url: "javascript:alert(1)",
+            poster_source_url: "http://x/y.jpg",
+          },
+        }),
+      ]),
+    );
+    const e = (await ConcertEventModel.findOne({ key: "eventim:1" }).lean())!;
+    expect(e.ticketUrl).toBe("");
+    expect(e.posterSourceUrl).toBe("");
+  });
+
+  it("sends an event without a poster back to the poster search", async () => {
+    await importMedialoreZip(
+      new Types.ObjectId(),
+      await zip([concert("eventim", "1", ["Completed"])]),
+    );
+    const e = (await ConcertEventModel.findOne({ key: "eventim:1" }).lean())!;
+    expect(e.posterId).toBeNull();
+    expect(e.posterSearchedAt).toBeNull();
+  });
 });

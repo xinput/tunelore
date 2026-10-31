@@ -17,11 +17,13 @@ import {
   EventModel,
   type TlEvent,
 } from "../models";
+import { triggerPosterJob } from "../scheduler";
 import { userTimezone } from "../wrapped/period";
+import { inBackground } from "./background";
 import { concertsEnv } from "./env";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
-import { pickerCandidates, runPosterJob } from "./posters/search";
+import { pickerCandidates } from "./posters/search";
 import {
   isAllowedPosterUrl,
   MAX_UPLOAD_BYTES,
@@ -171,9 +173,9 @@ router.post("/track", logged, async (req, res) => {
   const now = new Date();
   const entry = await trackConcert(user._id, snapshot, now, tzOf(req));
   // Posters and festival stages are fetched in the background.
-  if (snapshot.posterUrl)
-    void storePosterIfMissing(snapshot.key, snapshot.posterUrl);
-  void promoteFestival(snapshot.key, now);
+  const { key: snapKey, posterUrl: image } = snapshot;
+  if (image) inBackground("poster", () => storePosterIfMissing(snapKey, image));
+  inBackground("festival", () => promoteFestival(snapKey, now));
   res.send(entry);
 });
 
@@ -316,7 +318,7 @@ router.post("/import/setlistfm", logged, async (req, res) => {
     new Date(),
     tzOf(req),
   );
-  void runPosterJob();
+  inBackground("poster search", triggerPosterJob);
   res.send(result);
 });
 
@@ -336,7 +338,7 @@ router.post(
         user._id,
         new Uint8Array(file.buffer),
       );
-      void runPosterJob();
+      inBackground("poster search", triggerPosterJob);
       res.send(summary);
     } catch (e) {
       if (!(e instanceof MedialoreImportError)) throw e;
