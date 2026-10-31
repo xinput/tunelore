@@ -15,8 +15,8 @@ export default function ConcertRow({ item }: { item: ConcertListItemDto }) {
   const meta = [date, event.city, event.venueName].filter(Boolean).join(" · ");
   const acts = event.artists.map((a) => a.name).join(", ");
   // A text line, not a chip: a wide chip squeezed the title link to nothing on phones.
-  const lines = [meta, acts, listingNote(event)].filter(
-    (l): l is string => Boolean(l),
+  const lines = [meta, acts, listingNote(event)].filter((l): l is string =>
+    Boolean(l),
   );
   return (
     <RadarRow
