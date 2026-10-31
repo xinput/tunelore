@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { getAllUsers } from "../../database/queries/user";
 import { logger } from "../../tools/logger";
 import { deliverNew, type Notifier } from "../alerts";
+import { applyDiscovery } from "../concerts/discovery";
 import { hiddenEventIds } from "../hidden";
 import { EventModel, WatchlistModel, type TlEvent } from "../models";
 import type { TlSettings } from "../models";
@@ -85,6 +86,7 @@ export async function syncUserEvents(
   }
 
   // Drop upcoming Eventim rows that a clean search no longer returns (matching rules changed, show cancelled)
+  let dropped: string[] = [];
   if (eventim.searched.length > 0) {
     const kept = new Set(eventim.events.map((e) => e.id));
     const stored = await EventModel.find({
@@ -98,6 +100,14 @@ export async function syncUserEvents(
     if (stale.length > 0) {
       await EventModel.deleteMany({ id: { $in: stale } });
     }
+    dropped = stale;
+  }
+
+  // Tracked concerts follow date and venue changes and get delisted.
+  try {
+    await applyDiscovery(eventim.events, dropped, now);
+  } catch (e) {
+    logger.error("Tunelore: updating tracked concerts failed", e);
   }
 
   // A first run that fetched nothing would baseline nothing and alert all later.

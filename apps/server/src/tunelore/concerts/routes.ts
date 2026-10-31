@@ -1,0 +1,346 @@
+/** REST API of concert tracking, mounted at /tunelore/concerts. */
+import {
+  Router,
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+import { isValidObjectId } from "mongoose";
+import multer from "multer";
+import { z } from "zod";
+
+import { logged, validate } from "../../tools/middleware";
+import type { LoggedRequest } from "../../tools/types";
+import {
+  ConcertEventModel,
+  ConcertModel,
+  EventModel,
+  type TlEvent,
+} from "../models";
+import { userTimezone } from "../wrapped/period";
+import { concertsEnv } from "./env";
+import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
+import { importAttended } from "./importSetlistfm";
+import { pickerCandidates, runPosterJob } from "./posters/search";
+import {
+  isAllowedPosterUrl,
+  MAX_UPLOAD_BYTES,
+  PosterError,
+  readPoster,
+  savePoster,
+  storePosterFromUrl,
+  toWebp,
+} from "./posters/store";
+import { resolveSnapshot, searchConcerts } from "./search";
+import { getSetlistfmClient } from "./setlistfm";
+import { promoteFestival, refreshSetlists } from "./setlists";
+import { fromTlEvent } from "./snapshot";
+import { concertStats } from "./stats";
+import {
+  deleteEntry,
+  getDetail,
+  hideStage,
+  listMine,
+  posterUrl,
+  trackConcert,
+  updateEntry,
+} from "./store";
+
+export const router = Router();
+
+const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+const posterUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: MAX_UPLOAD_BYTES },
+});
+const importUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: MAX_IMPORT_BYTES },
+});
+
+/** Multer as a route step that answers 413 for a file over the limit. */
+function single(upload: multer.Multer) {
+  const handler = upload.single("file");
+  return (req: Request, res: Response, next: NextFunction) =>
+    handler(req, res, (err: unknown) => {
+      if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).send({ error: "File too large" });
+        return;
+      }
+      next(err);
+    });
+}
+
+const keyParam = z.string().regex(/^(eventim|setlistfm):[^\s/]{1,100}$/);
+const searchSchema = z.object({
+  query: z.string().trim().min(1).max(100),
+  city: z.string().trim().max(100).optional(),
+  year: z.coerce.number().int().min(1950).max(2100).optional(),
+  nearby: z.enum(["0", "1"]).default("1"),
+  page: z.coerce.number().int().min(1).max(50).default(1),
+});
+/** A search hit by key, or a discovered event ("I'm going") by its id. */
+const trackSchema = z.object({
+  key: keyParam.optional(),
+  eventId: z.string().min(1).max(200).optional(),
+});
+const entryPatchSchema = z.object({
+  status: z.enum(["planning", "completed", "dropped"]).optional(),
+  score: z.number().min(0).max(10).nullable().optional(),
+  notes: z.string().max(5000).optional(),
+  startDate: z.coerce.date().nullable().optional(),
+  endDate: z.coerce.date().nullable().optional(),
+});
+const hideStageSchema = z.object({ venueId: z.string().min(1).max(64) });
+const posterPickSchema = z.object({ imageUrl: z.url().max(2000) });
+const setlistfmImportSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_.-]{1,64}$/),
+});
+
+function tzOf(req: Request): string {
+  return userTimezone((req as LoggedRequest).user);
+}
+
+/** The event key from the URL, or a 404 answer. */
+function eventKey(req: Request, res: Response): string | null {
+  const parsed = keyParam.safeParse(req.params.key);
+  if (!parsed.success) {
+    res.status(404).end();
+    return null;
+  }
+  return parsed.data;
+}
+
+/** True when the user tracks the event; shared event data is only changed by its users. */
+async function tracks(req: Request, key: string): Promise<boolean> {
+  const { user } = req as LoggedRequest;
+  return Boolean(
+    await ConcertModel.exists({ userId: user._id, eventKey: key }),
+  );
+}
+
+router.get("/", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res.send(await listMine(user._id, new Date(), tzOf(req)));
+});
+
+router.get("/status", logged, (_req, res) => {
+  const env = concertsEnv();
+  res.send({
+    setlistfm: Boolean(env.setlistfmKey),
+    degoog: Boolean(env.degoogUrl),
+  });
+});
+
+router.get("/search", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const q = validate(req.query, searchSchema);
+  res.send(
+    await searchConcerts(
+      user._id,
+      {
+        query: q.query,
+        city: q.city || undefined,
+        year: q.year,
+        nearby: q.nearby === "1",
+        page: q.page,
+      },
+      new Date(),
+      tzOf(req),
+    ),
+  );
+});
+
+router.post("/track", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const body = validate(req.body, trackSchema);
+  let snapshot = null;
+  if (body.eventId) {
+    const e = await EventModel.findOne({ id: body.eventId }).lean<TlEvent>();
+    snapshot = e ? fromTlEvent(e) : null;
+  } else if (body.key) {
+    snapshot = await resolveSnapshot(body.key);
+  }
+  if (!snapshot) {
+    res.status(404).send({ error: "Event not found; search for it again." });
+    return;
+  }
+  const now = new Date();
+  const entry = await trackConcert(user._id, snapshot, now, tzOf(req));
+  // Posters and festival stages are fetched in the background.
+  if (snapshot.posterUrl)
+    void storePosterIfMissing(snapshot.key, snapshot.posterUrl);
+  void promoteFestival(snapshot.key, now);
+  res.send(entry);
+});
+
+async function storePosterIfMissing(key: string, url: string): Promise<void> {
+  const e = await ConcertEventModel.findOne({ key }, { posterId: 1 }).lean();
+  if (e && !e.posterId) await storePosterFromUrl(key, url);
+}
+
+router.patch("/entries/:id", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  if (!isValidObjectId(req.params.id)) {
+    res.status(404).end();
+    return;
+  }
+  const patch = validate(req.body, entryPatchSchema);
+  const entry = await updateEntry(user._id, String(req.params.id), patch);
+  if (!entry) res.status(404).end();
+  else res.send(entry);
+});
+
+router.delete("/entries/:id", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const ok =
+    isValidObjectId(req.params.id) &&
+    (await deleteEntry(user._id, String(req.params.id)));
+  res.status(ok ? 204 : 404).end();
+});
+
+router.get("/events/:key", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const key = eventKey(req, res);
+  if (!key) return;
+  const detail = await getDetail(user._id, key);
+  if (!detail) res.status(404).end();
+  else res.send(detail);
+});
+
+router.post("/events/:key/refresh", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  const result = await refreshSetlists(key, new Date());
+  if (result === "too-soon") res.status(429).send({ result });
+  else if (result === "disabled") res.status(503).send({ result });
+  else res.send({ result });
+});
+
+router.post("/events/:key/hide-stage", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  const { venueId } = validate(req.body, hideStageSchema);
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return;
+  }
+  await hideStage(key, venueId);
+  res.status(204).end();
+});
+
+router.get("/events/:key/posters", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  const { user } = req as LoggedRequest;
+  if (!concertsEnv().degoogUrl) {
+    res.status(503).send({ error: "Poster search is not configured" });
+    return;
+  }
+  const detail = await getDetail(user._id, key);
+  if (!detail || detail.entries.length === 0) {
+    res.status(404).end();
+    return;
+  }
+  res.send(await pickerCandidates(detail.event));
+});
+
+router.post(
+  "/events/:key/poster",
+  logged,
+  single(posterUpload),
+  async (req, res) => {
+    const key = eventKey(req, res);
+    if (!key) return;
+    if (!(await tracks(req, key))) {
+      res.status(404).end();
+      return;
+    }
+    const file = (req as Request & { file?: Express.Multer.File }).file;
+    if (file) {
+      try {
+        await savePoster(key, await toWebp(file.buffer), "");
+      } catch (e) {
+        if (!(e instanceof PosterError)) throw e;
+        res.status(400).send({ error: "That file is not an image" });
+        return;
+      }
+    } else {
+      const { imageUrl } = validate(req.body, posterPickSchema);
+      if (
+        !isAllowedPosterUrl(imageUrl) ||
+        !(await storePosterFromUrl(key, imageUrl))
+      ) {
+        res.status(400).send({ error: "That image could not be loaded" });
+        return;
+      }
+    }
+    const { user } = req as LoggedRequest;
+    const detail = await getDetail(user._id, key);
+    res.send({ posterUrl: detail ? posterUrl(detail.event) : null });
+  },
+);
+
+// No login: <img> tags load these, and a poster is no secret.
+router.get("/posters/:file", async (req, res) => {
+  const m = /^([0-9a-f]{24})\.webp$/.exec(req.params.file ?? "");
+  const poster = m ? await readPoster(m[1]!) : null;
+  if (!poster) {
+    res.status(404).end();
+    return;
+  }
+  res
+    .set("Content-Type", "image/webp")
+    .set("Cache-Control", "public, max-age=31536000, immutable")
+    .send(Buffer.from(poster.data.buffer ?? poster.data));
+});
+
+router.get("/stats", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res.send(await concertStats(user._id));
+});
+
+router.post("/import/setlistfm", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { username } = validate(req.body, setlistfmImportSchema);
+  if (!getSetlistfmClient()) {
+    res.status(503).send({ error: "setlist.fm is not configured" });
+    return;
+  }
+  const result = await importAttended(
+    user._id,
+    username,
+    new Date(),
+    tzOf(req),
+  );
+  void runPosterJob();
+  res.send(result);
+});
+
+router.post(
+  "/import/medialore",
+  logged,
+  single(importUpload),
+  async (req, res) => {
+    const { user } = req as LoggedRequest;
+    const file = (req as Request & { file?: Express.Multer.File }).file;
+    if (!file) {
+      res.status(400).send({ error: "No file uploaded" });
+      return;
+    }
+    try {
+      const summary = await importMedialoreZip(
+        user._id,
+        new Uint8Array(file.buffer),
+      );
+      void runPosterJob();
+      res.send(summary);
+    } catch (e) {
+      if (!(e instanceof MedialoreImportError)) throw e;
+      res.status(400).send({ error: e.message });
+    }
+  },
+);

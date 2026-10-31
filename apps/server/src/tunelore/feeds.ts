@@ -1,10 +1,12 @@
 import type { Types } from "mongoose";
 
+import { eventimProductId } from "./concerts/snapshot";
 import { haversineKm, withinRadius } from "./events/geo";
 import { groupEventsForDisplay, type DisplayEvent } from "./events/group";
 import { feedEvents } from "./events/sync";
 import { hiddenEventIds } from "./hidden";
 import {
+  ConcertModel,
   EventModel,
   ReleaseModel,
   WatchlistModel,
@@ -19,6 +21,8 @@ export type ReleaseFeedItem = Release & { reasons: Reasons };
 export type EventFeedItem = DisplayEvent & {
   plays: number;
   distanceKm: number;
+  /** The user tracks this concert ("I'm going"). */
+  going: boolean;
 };
 
 const RELEASE_LIMIT = 200;
@@ -61,9 +65,12 @@ function toEventItem(
   e: DisplayEvent,
   lat: number,
   lon: number,
+  going: Set<string> = new Set(),
 ): EventFeedItem {
+  const ids = [e.id, ...e.artists.flatMap((a) => a.eventIds)];
   return {
     ...e,
+    going: ids.some((id) => going.has(eventimProductId(id) ?? "")),
     plays: Math.max(0, ...e.artists.map((a) => playsFor(scope, a.artistId))),
     distanceKm:
       Math.round(haversineKm(lat, lon, e.venueLat!, e.venueLon!) * 10) / 10,
@@ -90,6 +97,15 @@ export async function releaseFeed(
   return releases.map((r) => toReleaseItem(scope, r));
 }
 
+/** Eventim product ids of the concerts the user tracks. */
+async function goingProducts(userId: Types.ObjectId): Promise<Set<string>> {
+  const keys: string[] = await ConcertModel.distinct("eventKey", {
+    userId,
+    eventKey: /^eventim:/,
+  });
+  return new Set(keys.map((k) => k.slice("eventim:".length)));
+}
+
 export async function eventFeed(
   userId: Types.ObjectId,
   now = new Date(),
@@ -100,8 +116,9 @@ export async function eventFeed(
   }
   const { lat, lon } = events;
   const scope = await loadScope(userId, now);
+  const going = await goingProducts(userId);
   return groupEventsForDisplay(await feedEvents(userId, now)).map((e) =>
-    toEventItem(scope, e, lat, lon),
+    toEventItem(scope, e, lat, lon, going),
   );
 }
 
