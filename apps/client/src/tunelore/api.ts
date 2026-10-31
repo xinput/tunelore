@@ -4,6 +4,13 @@ import { api } from "../services/apis/api";
 import { markLeavingPage } from "./session";
 import type {
   AffinityPlaylist,
+  ConcertDetailDto,
+  ConcertEntryDto,
+  ConcertListItemDto,
+  ConcertSearchDto,
+  ConcertStatsDto,
+  ImportSummaryDto,
+  PosterCandidateDto,
   AffinitySaveBody,
   ArtistRadar,
   EventFeedItem,
@@ -101,3 +108,77 @@ export const tuneloreApi = {
   saveWrappedPlaylist: (year: number): Promise<{ data: WrappedPlaylistDto }> =>
     axios.post(`/tunelore/wrapped/${year}/playlist`),
 };
+
+const concertEvent = (key: string) =>
+  `/tunelore/concerts/events/${encodeURIComponent(key)}`;
+
+export const concertsApi = {
+  mine: (): Promise<{
+    data: { upcoming: ConcertListItemDto[]; past: ConcertListItemDto[] };
+  }> => axios.get("/tunelore/concerts"),
+  status: (): Promise<{ data: { setlistfm: boolean; degoog: boolean } }> =>
+    axios.get("/tunelore/concerts/status"),
+  search: (params: {
+    query: string;
+    city?: string;
+    nearby: boolean;
+    page?: number;
+  }): Promise<{ data: ConcertSearchDto }> =>
+    axios.get("/tunelore/concerts/search", {
+      params: { ...params, nearby: params.nearby ? "1" : "0" },
+    }),
+  track: (
+    body: { key: string } | { eventId: string },
+  ): Promise<{ data: ConcertEntryDto }> =>
+    axios.post("/tunelore/concerts/track", body),
+  updateEntry: (
+    id: string,
+    patch: Partial<Pick<ConcertEntryDto, "status" | "score" | "notes">>,
+  ): Promise<{ data: ConcertEntryDto }> =>
+    axios.patch(`/tunelore/concerts/entries/${id}`, patch),
+  deleteEntry: (id: string): Promise<{ data: void }> =>
+    axios.delete(`/tunelore/concerts/entries/${id}`),
+  detail: (key: string): Promise<{ data: ConcertDetailDto }> =>
+    axios.get(concertEvent(key)),
+  refresh: (key: string): Promise<{ data: { result: string } }> =>
+    axios.post(`${concertEvent(key)}/refresh`),
+  hideStage: (key: string, venueId: string): Promise<{ data: void }> =>
+    axios.post(`${concertEvent(key)}/hide-stage`, { venueId }),
+  posterCandidates: (key: string): Promise<{ data: PosterCandidateDto[] }> =>
+    axios.get(`${concertEvent(key)}/posters`),
+  pickPoster: (
+    key: string,
+    imageUrl: string,
+  ): Promise<{ data: { posterUrl: string | null } }> =>
+    axios.post(`${concertEvent(key)}/poster`, { imageUrl }),
+  uploadPoster: (
+    key: string,
+    file: File,
+  ): Promise<{ data: { posterUrl: string | null } }> => {
+    const form = new FormData();
+    form.append("file", file);
+    return axios.post(`${concertEvent(key)}/poster`, form);
+  },
+  /** false when the user went to no concerts yet (the API answers null). */
+  stats: async (): Promise<{ data: ConcertStatsDto | false }> => {
+    const r = await axios.get<ConcertStatsDto | null>(
+      "/tunelore/concerts/stats",
+    );
+    return { data: r.data ?? false };
+  },
+  importSetlistfm: (
+    username: string,
+  ): Promise<{
+    data: { imported: number; skipped: number; warnings: string[] };
+  }> => axios.post("/tunelore/concerts/import/setlistfm", { username }),
+  importMedialore: (file: File): Promise<{ data: ImportSummaryDto }> => {
+    const form = new FormData();
+    form.append("file", file);
+    return axios.post("/tunelore/concerts/import/medialore", form);
+  },
+};
+
+/** Absolute URL of a stored poster (the API runs on its own origin). */
+export function apiAsset(path: string | null): string | null {
+  return path ? `${axios.defaults.baseURL ?? ""}${path}` : null;
+}

@@ -57,3 +57,100 @@
   border-radius: var(--tl-radius-pill);
   background: #3a4350;
 }
+
+.tabs {
+  margin-bottom: 8px;
+}
+
+.section {
+  margin-top: 16px;
+}
+
+.sectionTitle,
+.yearHeader {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.note {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+.searchForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.areaChip {
+  margin-top: 12px;
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.statsSummary {
+  margin: 0;
+  font-weight: 600;
+}
+
+.bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 3.5em 1fr 2.5em;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar {
+  height: 10px;
+  min-width: 2px;
+  border-radius: var(--tl-radius-pill);
+  background: linear-gradient(90deg, #00e5ab, #3b82f6);
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.statList ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.statList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.statLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statCount,
+.barYear {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}

@@ -12,7 +12,7 @@ import { useState } from "react";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
-import { tuneloreApi } from "../api";
+import { concertsApi, tuneloreApi } from "../api";
 import ArtistLink from "../common/ArtistLink";
 import { formatEventDateTime } from "../dates";
 import { getEventTitle } from "../eventTitle";
@@ -28,6 +28,8 @@ interface EventDetailSheetProps {
   onClose: () => void;
   /** Called with the hidden event ids after "not this artist", so the list can drop them. */
   onHidden?: (eventIds: string[]) => void;
+  /** Called after "I'm going", so the list can show the badge. */
+  onGoing?: (eventId: string) => void;
 }
 
 export default function EventDetailSheet({
@@ -35,6 +37,7 @@ export default function EventDetailSheet({
   open,
   onClose,
   onHidden,
+  onGoing,
 }: EventDetailSheetProps) {
   const dispatch = useAppDispatch();
   const external = useExternalLink();
@@ -42,7 +45,30 @@ export default function EventDetailSheet({
   const [confirming, setConfirming] = useState<
     EventFeedItem["artists"][number] | null
   >(null);
+  const [tracking, setTracking] = useState(false);
+  const [going, setGoing] = useState(Boolean(event.going));
   const title = getEventTitle(event);
+
+  const imGoing = async () => {
+    setTracking(true);
+    try {
+      await concertsApi.track({ eventId: event.id });
+      setGoing(true);
+      onGoing?.(event.id);
+      dispatch(
+        alertMessage({ level: "success", message: "Added to My concerts." }),
+      );
+    } catch {
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not track the concert.",
+        }),
+      );
+    } finally {
+      setTracking(false);
+    }
+  };
   const link = event.ticketUrl || event.eventUrl;
   const venue = [event.venueName, event.venueCity].filter(Boolean).join(", ");
 
@@ -143,6 +169,14 @@ export default function EventDetailSheet({
         <Button variant="outlined" onClick={() => downloadIcs(event)}>
           Add to calendar
         </Button>
+        {event.provider === "eventim" && (
+          <Button
+            variant="outlined"
+            disabled={going || tracking}
+            onClick={() => void imGoing()}>
+            {going ? "Going" : "I'm going"}
+          </Button>
+        )}
       </div>
       <Dialog
         open={confirming !== null}

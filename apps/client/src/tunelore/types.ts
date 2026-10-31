@@ -66,6 +66,8 @@ export type ReleaseFeedItem = Release & { reasons: Reasons };
 export type EventFeedItem = DisplayEvent & {
   plays: number;
   distanceKm: number;
+  /** The user tracks this concert ("I'm going"). */
+  going?: boolean;
 };
 
 export type IntervalHours = 6 | 12 | 24 | 48 | 72 | 168;
@@ -210,4 +212,117 @@ export interface WrappedPlaylistDto {
   playlistId: string | null;
   lastBuiltAt: string | null;
   lastTrackCount: number;
+}
+
+// Concert tracking
+
+export type ConcertStatus = "planning" | "completed" | "dropped";
+
+export interface SetlistSongDto {
+  name: string;
+  cover: string | null;
+  with: string | null;
+  tape: boolean;
+  info: string;
+}
+
+export interface ParsedSetlistDto {
+  setlist_id: string;
+  url: string;
+  tour: string;
+  date: string;
+  venue_id: string;
+  venue_name: string;
+  last_updated: string;
+  sets: { name: string; encore: number; songs: SetlistSongDto[] }[];
+}
+
+export interface ConcertEventDto {
+  key: string;
+  source: "eventim" | "setlistfm";
+  sourceId: string;
+  title: string;
+  date: string;
+  endDate: string | null;
+  time: string | null;
+  isFestival: boolean;
+  hiddenVenues: string[];
+  venueName: string;
+  city: string;
+  country: string;
+  lat: number | null;
+  lon: number | null;
+  artists: { name: string; mbid: string; headliner: boolean }[];
+  tourName: string;
+  ticketUrl: string;
+  info: string;
+  eventimListed: boolean;
+  setlists: Record<string, ParsedSetlistDto>;
+}
+
+export interface ConcertEntryDto {
+  _id: string;
+  eventKey: string;
+  status: ConcertStatus;
+  score: number | null;
+  notes: string;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+export interface ConcertListItemDto {
+  entry: ConcertEntryDto;
+  event: ConcertEventDto;
+  posterUrl: string | null;
+}
+
+export interface ConcertDetailDto {
+  event: ConcertEventDto;
+  entries: ConcertEntryDto[];
+  posterUrl: string | null;
+}
+
+export type ConcertSnapshotDto = Omit<ConcertEventDto, "eventimListed"> & {
+  posterUrl: string | null;
+};
+
+export interface ConcertSearchSection {
+  hits: { snapshot: ConcertSnapshotDto; tracked: boolean }[];
+  total: number;
+  page: number;
+  hidden: number;
+  error: string | null;
+}
+
+export interface ConcertSearchDto {
+  upcoming: ConcertSearchSection;
+  past: ConcertSearchSection;
+  pastEnabled: boolean;
+  area: { lat: number; lon: number; radiusKm: number } | null;
+}
+
+export interface PosterCandidateDto {
+  imageUrl: string;
+  thumbnail: string;
+  title: string;
+  pageUrl: string;
+}
+
+export interface ConcertStatsDto {
+  count: number;
+  perYear: { year: number; count: number }[];
+  topArtists: { name: string; count: number }[];
+  topVenues: { name: string; count: number }[];
+  topCities: { name: string; count: number }[];
+  topSongs: { song: string; artist: string; count: number }[];
+  songsHeard: number;
+}
+
+export interface ImportSummaryDto {
+  imported: number;
+  updated: number;
+  skipped: number;
+  entriesByStatus: Record<ConcertStatus, number>;
+  posters: number;
+  warnings: string[];
 }
