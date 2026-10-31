@@ -23,9 +23,9 @@ import type { ConcertEvent, ParsedSetlist } from "./types";
 export const CHECK_OFFSETS = [1, 3, 7, 14, 30];
 const REFRESH_GAP_MS = 5 * 60 * 1000;
 
-function addDays(isoDate: string, days: number): string {
+function addDays(isoDate: string, count: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
+  d.setUTCDate(d.getUTCDate() + count);
   return d.toISOString().slice(0, 10);
 }
 
