@@ -20,6 +20,15 @@ function localIsoDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** A text line for an Eventim show that Eventim no longer lists, else null. */
+export function listingNote(
+  e: Pick<ConcertEventDto, "source" | "eventimListed">,
+): string | null {
+  return e.source === "eventim" && !e.eventimListed
+    ? "Not on Eventim anymore"
+    : null;
+}
+
 /** Local start "YYYY-MM-DDTHH:MM:SS"; 20:00 when the provider gave no time. */
 export function concertStart(
   e: Pick<ConcertEventDto, "date" | "time">,
