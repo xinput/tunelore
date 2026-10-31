@@ -6,6 +6,7 @@ import {
   DialogContent,
   DialogTitle,
   TextField,
+  useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
 import { FormEvent, useState } from "react";
@@ -37,6 +38,7 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const [result, setResult] = useState<ConcertSearchDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const phone = useMediaQuery("(max-width: 600px)");
 
   const run = async (nextNearby = nearby) => {
     if (!query.trim()) return;
@@ -133,7 +135,12 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   );
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="md"
+      fullScreen={phone}>
       <DialogTitle>Add a concert</DialogTitle>
       <DialogContent>
         <form onSubmit={submit} className={s.searchForm}>

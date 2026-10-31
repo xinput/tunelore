@@ -26,45 +26,55 @@ function Upcoming() {
   if (upcoming.length === 0 && toConfirm.length === 0) return null;
 
   return (
-    <Grid size={12}>
+    <>
       {toConfirm.length > 0 && (
-        <DidYouGoCard items={toConfirm} onAnswered={reload} />
+        <Grid size={12}>
+          <DidYouGoCard items={toConfirm} onAnswered={reload} />
+        </Grid>
       )}
       {upcoming.length > 0 && (
-        <section className={s.root} aria-labelledby="tl-upcoming-title">
-          <div className={s.head}>
-            <h2 id="tl-upcoming-title" className={s.title}>
-              Upcoming concerts
-            </h2>
-            <Link to="/concerts" className={s.all}>
-              See all
-            </Link>
-          </div>
-          <ul className={s.list}>
-            {upcoming.map((e) => {
-              const texts = (
-                <div className={s.texts}>
-                  <div className={s.artist}>
-                    {e.title}
-                    {e.going && <span className={s.going}> · Going</span>}
+        <Grid size={12}>
+          <section className={s.root} aria-labelledby="tl-upcoming-title">
+            <div className={s.head}>
+              <h2 id="tl-upcoming-title" className={s.title}>
+                Upcoming concerts
+              </h2>
+              <Link to="/concerts" className={s.all}>
+                See all
+              </Link>
+            </div>
+            <ul className={s.list}>
+              {upcoming.map((e) => {
+                const texts = (
+                  <div className={s.texts}>
+                    <div className={s.artist}>
+                      {e.title}
+                      {e.going && <span className={s.going}> · Going</span>}
+                    </div>
+                    <div className={s.venue}>{e.venue}</div>
                   </div>
-                  <div className={s.venue}>{e.venue}</div>
-                </div>
-              );
-              return (
-                <li key={e.key} className={s.row}>
-                  <div className={s.date}>
-                    <span className={s.month}>{month.format(e.date)}</span>
-                    <span className={s.day}>{day.format(e.date)}</span>
-                  </div>
-                  {e.href ? <Link to={e.href}>{texts}</Link> : texts}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+                );
+                return (
+                  <li key={e.key} className={s.row}>
+                    <div className={s.date}>
+                      <span className={s.month}>{month.format(e.date)}</span>
+                      <span className={s.day}>{day.format(e.date)}</span>
+                    </div>
+                    {e.href ? (
+                      <Link to={e.href} className={s.link}>
+                        {texts}
+                      </Link>
+                    ) : (
+                      texts
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </Grid>
       )}
-    </Grid>
+    </>
   );
 }
 
