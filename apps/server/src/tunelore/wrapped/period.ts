@@ -32,7 +32,7 @@ function localParts(date: Date, timeZone: string) {
 }
 
 /** Offset of the timezone from UTC at an instant, in ms. */
-function offsetAt(date: Date, timeZone: string): number {
+export function offsetAt(date: Date, timeZone: string): number {
   const p = localParts(date, timeZone);
   const asUtc = Date.UTC(
     p.year,
