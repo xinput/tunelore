@@ -1,11 +1,26 @@
-import { Button, Chip, MenuItem, Rating, TextField } from "@mui/material";
+import {
+  CalendarMonthOutlined,
+  ChevronLeft,
+  ConfirmationNumberOutlined,
+  EventOutlined,
+  ImageOutlined,
+  PlaceOutlined,
+  Refresh,
+} from "@mui/icons-material";
+import {
+  Button,
+  Chip,
+  IconButton,
+  Rating,
+  TextField,
+  ToggleButton,
+  ToggleButtonGroup,
+} from "@mui/material";
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import Header from "../../components/Header";
 import Loader from "../../components/Loader";
-import TitleCard from "../../components/TitleCard";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { apiAsset, concertsApi } from "../api";
@@ -16,7 +31,18 @@ import { downloadIcs } from "../ics";
 import type { ConcertEntryDto, ConcertStatus } from "../types";
 import PosterPicker from "./PosterPicker";
 import SetlistBlock from "./SetlistBlock";
-import { concertStart, statusLabel, toIcsEvent } from "./status";
+import {
+  concertStart,
+  hasStarted,
+  initials,
+  isPast,
+  listingNote,
+  scoreFromStars,
+  starsFromScore,
+  statusLabel,
+  toIcsEvent,
+  whenLabel,
+} from "./status";
 
 import s from "./index.module.css";
 
@@ -42,9 +68,14 @@ export default function ConcertDetailPage() {
   const { event, entries } = data;
   const entry = entries[0];
   const tracked = entries.length > 0;
+  const now = new Date();
+  const past = isPast(event, now);
+  const started = hasStarted(event, now);
   const days = event.endDate
     ? `${event.date} – ${event.endDate}`
     : formatEventDateTime(concertStart(event));
+  const place = [event.venueName, event.city].filter(Boolean).join(" · ");
+  const note = past ? null : listingNote(event);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -79,99 +110,149 @@ export default function ConcertDetailPage() {
   };
 
   return (
-    <div>
-      <Header
-        title={event.title}
-        subtitle={[days, event.venueName, event.city]
-          .filter(Boolean)
-          .join(" · ")}
-        hideInterval
-      />
-      <div className={s.detail}>
-        <TitleCard noBorder title="Concert">
-          <div className={s.detailTop}>
-            <div className={s.posterBox}>
-              {data.posterUrl ? (
-                <img
-                  className={s.poster}
-                  src={apiAsset(data.posterUrl)!}
-                  alt={`Poster of ${event.title}`}
-                />
-              ) : (
-                <div className={s.posterEmpty}>No poster</div>
-              )}
-              {tracked && (
-                <Button size="small" onClick={() => setPicker(true)}>
-                  Find poster
-                </Button>
+    <div className={s.detailPage}>
+      <Link
+        to="/concerts?tab=mine"
+        className={s.back}
+        aria-label="Back to My concerts">
+        <ChevronLeft fontSize="small" />
+        <span className={s.backText}>My concerts</span>
+      </Link>
+      <div className={s.detailGrid}>
+        <div className={s.detailSide}>
+          <div className={s.posterHero}>
+            {data.posterUrl ? (
+              <img
+                className={s.posterImage}
+                src={apiAsset(data.posterUrl)!}
+                alt={`Poster of ${event.title}`}
+              />
+            ) : (
+              <div className={s.posterPlaceholder}>No poster</div>
+            )}
+            {tracked && (
+              <button
+                type="button"
+                className={s.posterButton}
+                onClick={() => setPicker(true)}>
+                <ImageOutlined fontSize="small" />
+                {data.posterUrl ? "Change poster" : "Find poster"}
+              </button>
+            )}
+          </div>
+          <section className={`${s.card} ${s.entryCard}`}>
+            <h2 className={s.cardTitle}>Your concert</h2>
+            {entry ? (
+              <EntryEditor key={entry._id} entry={entry} onSaved={reload} />
+            ) : (
+              <TrackButton eventKey={key} onTracked={reload} />
+            )}
+          </section>
+          {entry && (
+            <button
+              type="button"
+              className={s.removeButton}
+              onClick={() => void remove(entry)}>
+              Remove from My concerts
+            </button>
+          )}
+        </div>
+        <div className={s.detailMain}>
+          <section className={s.detailHead}>
+            <div className={s.chips}>
+              <span className={past ? s.whenPast : s.whenUpcoming}>
+                {whenLabel(event, now)}
+              </span>
+              {event.isFestival && <Chip size="small" label="Festival" />}
+              {note && <Chip size="small" label={note} />}
+            </div>
+            <h1 className={s.detailTitle}>{event.title}</h1>
+            <div className={s.detailMeta}>
+              <span>
+                <CalendarMonthOutlined fontSize="small" />
+                {days}
+              </span>
+              {place && (
+                <span>
+                  <PlaceOutlined fontSize="small" />
+                  {place}
+                </span>
               )}
             </div>
-            <div className={s.detailInfo}>
-              <div className={s.chips}>
-                {event.isFestival && <Chip size="small" label="Festival" />}
-                {!event.eventimListed && (
-                  <Chip size="small" label="Not on Eventim anymore" />
-                )}
-              </div>
-              <ul className={s.lineup}>
+          </section>
+          {!past && (
+            <div className={s.detailActions}>
+              {event.ticketUrl && (
+                <Button
+                  variant="contained"
+                  href={event.ticketUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  startIcon={<ConfirmationNumberOutlined />}>
+                  Tickets
+                </Button>
+              )}
+              <Button
+                variant="outlined"
+                onClick={() => downloadIcs(toIcsEvent(event))}
+                startIcon={<EventOutlined />}>
+                Calendar
+              </Button>
+            </div>
+          )}
+          <div className={s.detailCards}>
+            <section className={s.card}>
+              <h2 className={s.cardTitle}>Lineup</h2>
+              <ul className={s.lineupList}>
                 {event.artists.map((a) => (
-                  <li key={a.name}>
-                    {a.name}
-                    {a.headliner && !event.isFestival && (
-                      <span className={s.songNote}> · headliner</span>
-                    )}
+                  <li key={a.name} className={s.lineupRow}>
+                    <span className={s.avatar} aria-hidden>
+                      {initials(a.name)}
+                    </span>
+                    <span className={s.lineupName}>{a.name}</span>
+                    {!event.isFestival &&
+                      (a.headliner ? (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label="Headliner"
+                        />
+                      ) : (
+                        <span className={s.lineupRole}>Support</span>
+                      ))}
                   </li>
                 ))}
               </ul>
               {event.info && <p className={s.note}>{event.info}</p>}
-              <div className={s.chips}>
-                {event.ticketUrl && (
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    href={event.ticketUrl}
-                    target="_blank"
-                    rel="noreferrer">
-                    Tickets
-                  </Button>
-                )}
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => downloadIcs(toIcsEvent(event))}>
-                  Add to calendar
-                </Button>
-                {status?.setlistfm && (
-                  <Button
-                    size="small"
-                    variant="outlined"
+            </section>
+            <section className={s.card}>
+              <div className={s.cardHead}>
+                <h2 className={s.cardTitle}>
+                  {event.isFestival ? "Setlists" : "Setlist"}
+                </h2>
+                {status?.setlistfm && started && (
+                  <IconButton
+                    className={s.iconButton}
+                    aria-label="Refresh setlist"
                     disabled={refreshing}
                     onClick={() => void refresh()}>
-                    Refresh setlist
-                  </Button>
+                    <Refresh fontSize="small" />
+                  </IconButton>
                 )}
               </div>
-              {entry ? (
-                <EntryEditor
-                  key={entry._id}
-                  entry={entry}
-                  onSaved={reload}
-                  onDelete={() => void remove(entry)}
-                />
-              ) : (
-                <TrackButton eventKey={key} onTracked={reload} />
-              )}
-            </div>
+              <SetlistBlock
+                event={event}
+                canEdit={tracked}
+                emptyText={
+                  started
+                    ? undefined
+                    : "The setlist shows up here after the show, once someone adds it on setlist.fm."
+                }
+                onHideStage={(v) => void hideStage(v)}
+              />
+            </section>
           </div>
-        </TitleCard>
-        <TitleCard noBorder title="Setlists">
-          <SetlistBlock
-            event={event}
-            canEdit={tracked}
-            onHideStage={(v) => void hideStage(v)}
-          />
-        </TitleCard>
-        <Link to="/concerts?tab=mine">Back to My concerts</Link>
+        </div>
       </div>
       <PosterPicker
         eventKey={key}
@@ -212,11 +293,9 @@ function TrackButton({
 function EntryEditor({
   entry,
   onSaved,
-  onDelete,
 }: {
   entry: ConcertEntryDto;
   onSaved: () => void;
-  onDelete: () => void;
 }) {
   const [notes, setNotes] = useState(entry.notes);
   useEffect(() => setNotes(entry.notes), [entry.notes]);
@@ -225,39 +304,54 @@ function EntryEditor({
 
   return (
     <div className={s.entry}>
-      <TextField
-        select
-        size="small"
-        label="Status"
+      <ToggleButtonGroup
+        exclusive
+        fullWidth
+        aria-label="Status"
+        className={s.statusToggle}
         value={entry.status}
-        onChange={(e) =>
-          void save({ status: e.target.value as ConcertStatus })
+        onChange={(_, v: ConcertStatus | null) =>
+          v && v !== entry.status && void save({ status: v })
         }>
         {STATUSES.map((st) => (
-          <MenuItem key={st} value={st}>
+          <ToggleButton key={st} value={st}>
             {statusLabel(st)}
-          </MenuItem>
+          </ToggleButton>
         ))}
-      </TextField>
-      <Rating
-        max={10}
-        precision={0.5}
-        value={entry.score}
-        onChange={(_, v) => void save({ score: v })}
-        aria-label="Rating"
-      />
+      </ToggleButtonGroup>
+      {entry.status === "completed" ? (
+        <div className={s.ratingRow}>
+          <Rating
+            max={5}
+            precision={0.5}
+            size="large"
+            value={starsFromScore(entry.score)}
+            onChange={(_, v) => void save({ score: scoreFromStars(v) })}
+            aria-label="Rating"
+          />
+          {entry.score !== null && (
+            <span className={s.score}>
+              {entry.score}
+              <span className={s.scoreOf}>/10</span>
+            </span>
+          )}
+        </div>
+      ) : entry.status === "planning" ? (
+        <p className={s.note}>Rating opens once you mark it as Went.</p>
+      ) : null}
       <TextField
-        size="small"
         label="Notes"
         multiline
-        minRows={2}
+        minRows={3}
         value={notes}
+        placeholder={
+          entry.status === "planning"
+            ? "Who are you going with? Where do you meet?"
+            : undefined
+        }
         onChange={(e) => setNotes(e.target.value)}
         onBlur={() => notes !== entry.notes && void save({ notes })}
       />
-      <Button size="small" color="inherit" onClick={onDelete}>
-        Remove from My concerts
-      </Button>
     </div>
   );
 }

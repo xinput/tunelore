@@ -36,6 +36,68 @@ export function concertStart(
   return `${e.date}T${e.time ?? "20:00"}:00`;
 }
 
+/** Whole days from `from` to `to`, both "YYYY-MM-DD". */
+function daysBetween(from: string, to: string): number {
+  const utc = (d: string) =>
+    Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
+type EventDays = Pick<ConcertEventDto, "date" | "endDate">;
+
+/** The last day of the event is before today: no tickets or calendar any more. */
+export function isPast(e: EventDays, now: Date): boolean {
+  return (e.endDate ?? e.date) < localIsoDate(now);
+}
+
+/** The first day has come: setlists can exist. */
+export function hasStarted(e: EventDays, now: Date): boolean {
+  return e.date <= localIsoDate(now);
+}
+
+function plural(n: number, unit: string): string {
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+}
+
+/** "In 3 weeks", "Today", "4 weeks ago": how far the event is from today. */
+export function whenLabel(e: EventDays, now: Date): string {
+  const today = localIsoDate(now);
+  const until = daysBetween(today, e.date);
+  const since = daysBetween(e.endDate ?? e.date, today);
+  if (until === 0) return "Today";
+  if (until < 0 && since <= 0) return "Now on";
+  if (until > 0) {
+    if (until === 1) return "Tomorrow";
+    if (until < 14) return `In ${until} days`;
+    if (until < 60) return `In ${plural(Math.round(until / 7), "week")}`;
+    if (until < 365) return `In ${plural(Math.round(until / 30), "month")}`;
+    return `In ${plural(Math.floor(until / 365), "year")}`;
+  }
+  if (since === 1) return "Yesterday";
+  if (since < 14) return `${since} days ago`;
+  if (since < 60) return `${plural(Math.round(since / 7), "week")} ago`;
+  if (since < 365) return `${plural(Math.round(since / 30), "month")} ago`;
+  return `${plural(Math.floor(since / 365), "year")} ago`;
+}
+
+/** Scores are stored out of 10 and shown as 5 stars in half steps. */
+export function starsFromScore(score: number | null): number | null {
+  return score === null ? null : score / 2;
+}
+
+export function scoreFromStars(stars: number | null): number | null {
+  return stars === null ? null : stars * 2;
+}
+
+/** Two letters for an artist avatar: first letters of two words, else the first two. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  const two =
+    words.length > 1 ? words[0]![0]! + words[1]![0]! : words[0]!.slice(0, 2);
+  return two.toUpperCase();
+}
+
 /** A planned concert whose last day has passed: ask "Did you go?". */
 export function isAwaitingAnswer(item: ConcertListItemDto, now: Date): boolean {
   const last = item.event.endDate ?? item.event.date;

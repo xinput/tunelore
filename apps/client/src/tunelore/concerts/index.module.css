@@ -155,62 +155,10 @@
   opacity: 0.8;
 }
 
-.detail {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 0 16px 24px;
-}
-
-.detailTop {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-
-.posterBox {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 220px;
-  max-width: 100%;
-}
-
-.posterEmpty {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  border-radius: 6px;
-  background: #1a1f26;
-  opacity: 0.7;
-}
-
-.detailInfo {
-  flex: 1 1 280px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.lineup {
-  margin: 0;
-  padding-left: 1.2em;
-}
-
-.entry {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 420px;
 }
 
 .setlists {
@@ -304,4 +252,362 @@
   min-width: 0;
   color: inherit;
   text-decoration: none;
+}
+
+/* Concert detail page. Phone: one column in reading order. From 1100px:
+   poster and "Your concert" on the left, everything else on the right. */
+.detailPage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1200px;
+  padding: 8px 16px 32px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--tl-radius-control);
+  background: var(--tl-surface);
+  color: var(--tl-text);
+  text-decoration: none;
+}
+
+.backText {
+  display: none;
+}
+
+.detailGrid,
+.detailSide,
+.detailMain {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.detailSide,
+.detailMain {
+  display: contents;
+}
+
+.posterHero {
+  order: 1;
+}
+
+.detailHead {
+  order: 2;
+}
+
+.detailActions {
+  order: 3;
+}
+
+.entryCard {
+  order: 4;
+}
+
+.detailCards {
+  order: 5;
+}
+
+.removeButton {
+  order: 6;
+}
+
+.posterHero {
+  position: relative;
+  border-radius: var(--tl-radius-card);
+  overflow: hidden;
+  background: var(--tl-surface);
+}
+
+.posterImage {
+  display: block;
+  width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+}
+
+.posterPlaceholder {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  max-height: 320px;
+  margin: 0 auto;
+  color: var(--tl-text-muted);
+}
+
+.posterButton {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-pill);
+  background: rgba(11, 15, 20, 0.72);
+  color: var(--tl-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.posterButton:hover {
+  background: rgba(11, 15, 20, 0.88);
+}
+
+.detailHead {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.whenUpcoming,
+.whenPast {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--tl-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.whenUpcoming {
+  background: var(--tl-teal-tint);
+  color: var(--tl-teal);
+}
+
+.whenPast {
+  background: var(--tl-surface-hover);
+  color: var(--tl-text-muted);
+}
+
+.detailTitle {
+  margin: 0;
+  font-family: var(--tl-font-display);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.detailMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--tl-text-muted);
+}
+
+.detailMeta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detailActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.detailActions > * {
+  min-height: 48px;
+}
+
+.detailCards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: var(--tl-radius-card);
+  background: var(--tl-surface);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--tl-font-display);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.iconButton {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--tl-radius-control) !important;
+  background: var(--tl-surface-hover) !important;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.statusToggle {
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--tl-bg-raised);
+  gap: 4px;
+}
+
+.statusToggle :global(.MuiToggleButton-root) {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px !important;
+  color: var(--tl-text-muted);
+  font-weight: 500;
+}
+
+.statusToggle :global(.MuiToggleButton-root.Mui-selected) {
+  background: var(--tl-surface-hover);
+  color: var(--tl-teal);
+  font-weight: 600;
+}
+
+.ratingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.score {
+  font-family: var(--tl-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreOf {
+  font-size: 14px;
+  color: var(--tl-text-faint);
+}
+
+.lineupList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lineupRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+
+.lineupRow + .lineupRow {
+  border-top: 1px solid var(--tl-border);
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-surface-hover);
+  color: var(--tl-teal);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lineupName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lineupRole {
+  font-size: 13px;
+  color: var(--tl-text-faint);
+}
+
+.removeButton {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--tl-danger);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (min-width: 1100px) {
+  .back {
+    padding: 0 12px 0 6px;
+    background: none;
+    color: var(--tl-text-muted);
+  }
+
+  .backText {
+    display: inline;
+  }
+
+  .detailGrid {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+    gap: 32px;
+  }
+
+  .detailSide,
+  .detailMain {
+    display: flex;
+  }
+
+  .removeButton {
+    align-self: flex-start;
+    padding: 0;
+  }
+
+  .detailTitle {
+    font-size: 36px;
+  }
+
+  .detailMeta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+
+  .detailActions {
+    grid-template-columns: repeat(2, minmax(0, 200px));
+  }
+}
+
+@media (min-width: 1400px) {
+  .detailCards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
 }
