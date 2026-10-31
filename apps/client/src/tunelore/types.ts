@@ -87,6 +87,11 @@ export interface TlSettings {
   releases: { intervalHours: IntervalHours; lastSyncAt: string | null };
   baselineAt: { releases: string | null; events: string | null };
   weekly: WeeklySettings;
+  concerts?: {
+    setlistfmUsername: string | null;
+    setlistfmAuto: boolean;
+    setlistfmLastImportAt: string | null;
+  };
 }
 
 export interface WeeklySettings {
@@ -127,6 +132,7 @@ export type SettingsPatch = {
       "enabled" | "total" | "releasesCap" | "topCap" | "day" | "hour"
     >
   >;
+  concerts?: { setlistfmUsername?: string | null; setlistfmAuto?: boolean };
 };
 
 export interface ArtistRadar {

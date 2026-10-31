@@ -3,9 +3,11 @@ import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 
 import { selectUser } from "../../services/redux/modules/user/selector";
-import { tuneloreApi } from "../api";
+import { concertsApi, tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
-import { eventDate, selectUpcoming } from "./upcoming";
+import DidYouGoCard from "../concerts/DidYouGoCard";
+import { isAwaitingAnswer } from "../concerts/status";
+import { mergeUpcoming } from "./upcoming";
 
 import s from "./UpcomingConcertsCard.module.css";
 
@@ -14,44 +16,54 @@ const day = new Intl.DateTimeFormat(undefined, { day: "2-digit" });
 
 function Upcoming() {
   const { data } = useTuneloreFeed(tuneloreApi.events);
-  const upcoming = data ? selectUpcoming(data, new Date()) : [];
-  if (upcoming.length === 0) return null;
+  const { data: mine, reload } = useTuneloreFeed(concertsApi.mine);
+  const now = new Date();
+  const upcoming =
+    data || mine ? mergeUpcoming(mine?.upcoming ?? [], data ?? [], now) : [];
+  const toConfirm = (mine?.upcoming ?? [])
+    .concat(mine?.past ?? [])
+    .filter((i) => isAwaitingAnswer(i, now));
+  if (upcoming.length === 0 && toConfirm.length === 0) return null;
 
   return (
     <Grid size={12}>
-      <section className={s.root} aria-labelledby="tl-upcoming-title">
-        <div className={s.head}>
-          <h2 id="tl-upcoming-title" className={s.title}>
-            Upcoming concerts
-          </h2>
-          <Link to="/concerts" className={s.all}>
-            See all
-          </Link>
-        </div>
-        <ul className={s.list}>
-          {upcoming.map((e) => {
-            const date = eventDate(e.datetime) ?? new Date(e.datetime);
-            return (
-              <li key={e.id} className={s.row}>
-                <div className={s.date}>
-                  <span className={s.month}>{month.format(date)}</span>
-                  <span className={s.day}>{day.format(date)}</span>
-                </div>
+      {toConfirm.length > 0 && (
+        <DidYouGoCard items={toConfirm} onAnswered={reload} />
+      )}
+      {upcoming.length > 0 && (
+        <section className={s.root} aria-labelledby="tl-upcoming-title">
+          <div className={s.head}>
+            <h2 id="tl-upcoming-title" className={s.title}>
+              Upcoming concerts
+            </h2>
+            <Link to="/concerts" className={s.all}>
+              See all
+            </Link>
+          </div>
+          <ul className={s.list}>
+            {upcoming.map((e) => {
+              const texts = (
                 <div className={s.texts}>
                   <div className={s.artist}>
-                    {e.isFestival && e.festivalName
-                      ? e.festivalName
-                      : e.artistName}
+                    {e.title}
+                    {e.going && <span className={s.going}> · Going</span>}
                   </div>
-                  <div className={s.venue}>
-                    {[e.venueName, e.venueCity].filter(Boolean).join(" · ")}
-                  </div>
+                  <div className={s.venue}>{e.venue}</div>
                 </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+              );
+              return (
+                <li key={e.key} className={s.row}>
+                  <div className={s.date}>
+                    <span className={s.month}>{month.format(e.date)}</span>
+                    <span className={s.day}>{day.format(e.date)}</span>
+                  </div>
+                  {e.href ? <Link to={e.href}>{texts}</Link> : texts}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </Grid>
   );
 }

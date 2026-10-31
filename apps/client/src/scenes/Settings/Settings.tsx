@@ -28,6 +28,7 @@ import Timezone from "./Timezone";
 import DateFormat from "./DateFormat";
 import { StatMeasurement } from "./StatMeasurement";
 import EnableAffinity from "./EnableAffinity";
+import ConcertsSettings from "../../tunelore/settings/ConcertsSettings";
 import RadarSettings from "../../tunelore/settings/RadarSettings";
 
 export default function Settings() {
@@ -58,6 +59,10 @@ export default function Settings() {
       !isPublic,
     ),
     conditionalEntry({ url: "/settings/radar", label: "Radar" }, !isPublic),
+    conditionalEntry(
+      { url: "/settings/concerts", label: "Concerts" },
+      !isPublic,
+    ),
     conditionalEntry(
       { url: "/settings/admin", label: "Admin" },
       user.admin && !isPublic,
@@ -110,6 +115,9 @@ export default function Settings() {
             }
           />
           {!isPublic && <Route path="/radar" element={<RadarSettings />} />}
+          {!isPublic && (
+            <Route path="/concerts" element={<ConcertsSettings />} />
+          )}
           <Route
             path="/statistics"
             element={
