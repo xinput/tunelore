@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { getWithDefault } from "../../tools/env";
+
 export interface ConcertsEnv {
   setlistfmKey?: string;
   degoogUrl?: string;
@@ -22,4 +24,9 @@ export function concertsEnv(): ConcertsEnv {
       readKeyFile(process.env.SETLISTFM_API_KEY_FILE),
     degoogUrl: process.env.DEGOOG_URL?.trim().replace(/\/+$/, "") || undefined,
   };
+}
+
+/** Timezone for jobs that run for every user, same default as upstream stats. */
+export function serverTimezone(): string {
+  return getWithDefault("TIMEZONE", "Europe/Paris");
 }
