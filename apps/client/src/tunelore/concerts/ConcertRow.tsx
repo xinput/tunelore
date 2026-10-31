@@ -6,7 +6,7 @@ import CoverPlay from "../common/CoverPlay";
 import RadarRow from "../common/RadarRow";
 import { formatEventDateTime } from "../dates";
 import type { ConcertListItemDto } from "../types";
-import { concertStart, statusLabel } from "./status";
+import { concertStart, listingNote, statusLabel } from "./status";
 
 /** One tracked concert in "My concerts"; opens its detail page. */
 export default function ConcertRow({ item }: { item: ConcertListItemDto }) {
@@ -14,6 +14,10 @@ export default function ConcertRow({ item }: { item: ConcertListItemDto }) {
   const date = formatEventDateTime(concertStart(event));
   const meta = [date, event.city, event.venueName].filter(Boolean).join(" · ");
   const acts = event.artists.map((a) => a.name).join(", ");
+  // A text line, not a chip: a wide chip squeezed the title link to nothing on phones.
+  const lines = [meta, acts, listingNote(event)].filter(
+    (l): l is string => Boolean(l),
+  );
   return (
     <RadarRow
       media={
@@ -29,23 +33,18 @@ export default function ConcertRow({ item }: { item: ConcertListItemDto }) {
         </Link>
       }
       titleAttr={event.title}
-      lines={[meta, acts].filter(Boolean)}
-      lineTitles={[meta, acts]}
+      lines={lines}
+      lineTitles={lines}
       actions={
-        <>
-          {!event.eventimListed && (
-            <Chip size="small" label="Not on Eventim anymore" />
-          )}
-          <Chip
-            size="small"
-            variant="outlined"
-            label={
-              entry.score !== null
-                ? `${statusLabel(entry.status)} · ${entry.score}`
-                : statusLabel(entry.status)
-            }
-          />
-        </>
+        <Chip
+          size="small"
+          variant="outlined"
+          label={
+            entry.score !== null
+              ? `${statusLabel(entry.status)} · ${entry.score}`
+              : statusLabel(entry.status)
+          }
+        />
       }
     />
   );

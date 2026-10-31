@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConcertListItemDto } from "../types";
-import { concertStart, isAwaitingAnswer, statusLabel } from "./status";
+import {
+  concertStart,
+  isAwaitingAnswer,
+  listingNote,
+  statusLabel,
+} from "./status";
 
 function item(
   status: ConcertListItemDto["entry"]["status"],
@@ -48,5 +53,20 @@ describe("concert status helpers", () => {
     expect(concertStart({ date: "2026-11-14", time: "19:30" })).toBe(
       "2026-11-14T19:30:00",
     );
+  });
+});
+
+describe("listingNote", () => {
+  it("names an Eventim event that is no longer listed", () => {
+    expect(listingNote({ source: "eventim", eventimListed: false })).toBe(
+      "Not on Eventim anymore",
+    );
+  });
+
+  it("is null for a listed event or a setlist.fm event", () => {
+    expect(listingNote({ source: "eventim", eventimListed: true })).toBeNull();
+    expect(
+      listingNote({ source: "setlistfm", eventimListed: false }),
+    ).toBeNull();
   });
 });
