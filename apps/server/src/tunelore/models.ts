@@ -2,6 +2,11 @@ import { model, Schema, Types, type Document } from "mongoose";
 
 import type { CollaborativeMode } from "../database/queries/collaborative";
 import type { AffinityInterval } from "./affinity/interval";
+import type {
+  ConcertEntry,
+  ConcertEvent,
+  ConcertPoster,
+} from "./concerts/types";
 import type { WrappedData } from "./wrapped/types";
 
 export type ReleaseType = "album" | "single" | "ep";
@@ -81,6 +86,12 @@ export interface TlSettings {
     lastRecommended: { artistId: string; artistName: string }[];
     /** Version of the Tunelore cover on the playlist; null = not uploaded. */
     coverVersion: number | null;
+  };
+  concerts: {
+    setlistfmUsername: string | null;
+    /** Import the setlist.fm attended list every night. */
+    setlistfmAuto: boolean;
+    setlistfmLastImportAt: Date | null;
   };
 }
 
@@ -272,6 +283,11 @@ const settingsSchema = new Schema<TlSettings>(
       },
       coverVersion: { type: Number, default: null },
     },
+    concerts: {
+      setlistfmUsername: { type: String, default: null },
+      setlistfmAuto: { type: Boolean, default: false },
+      setlistfmLastImportAt: { type: Date, default: null },
+    },
   },
   { minimize: false },
 );
@@ -407,6 +423,79 @@ export const WrappedPlaylistModel = model(
   "tl_wrapped_playlists",
 );
 
+const concertEventSchema = new Schema<ConcertEvent>(
+  {
+    key: { type: String, required: true, unique: true },
+    source: { type: String, enum: ["eventim", "setlistfm"], required: true },
+    sourceId: { type: String, required: true },
+    title: { type: String, required: true },
+    date: { type: String, required: true },
+    endDate: { type: String, default: null },
+    time: { type: String, default: null },
+    isFestival: { type: Boolean, default: false },
+    hiddenVenues: { type: [String], default: [] },
+    venueName: { type: String, default: "" },
+    city: { type: String, default: "" },
+    country: { type: String, default: "" },
+    lat: { type: Number, default: null },
+    lon: { type: Number, default: null },
+    setlistfmVenueId: { type: String, default: "" },
+    artists: {
+      type: [{ name: String, mbid: String, headliner: Boolean, _id: false }],
+      default: [],
+    },
+    tourName: { type: String, default: "" },
+    ticketUrl: { type: String, default: "" },
+    info: { type: String, default: "" },
+    eventimListed: { type: Boolean, default: true },
+    posterId: { type: Schema.Types.ObjectId, default: null },
+    posterSourceUrl: { type: String, default: "" },
+    posterSearchedAt: { type: Date, default: null },
+    setlists: { type: Schema.Types.Mixed, default: {} },
+    setlistsCheckedAt: { type: Date, default: null },
+    setlistsLastUpdated: { type: Date, default: null },
+  },
+  { minimize: false },
+);
+
+const concertSchema = new Schema<ConcertEntry>({
+  userId: { type: Schema.Types.ObjectId, required: true },
+  eventKey: { type: String, required: true, index: true },
+  status: {
+    type: String,
+    enum: ["planning", "completed", "dropped"],
+    required: true,
+  },
+  score: { type: Number, default: null, min: 0, max: 10 },
+  notes: { type: String, default: "" },
+  startDate: { type: Date, default: null },
+  endDate: { type: Date, default: null },
+  createdAt: { type: Date, default: () => new Date() },
+});
+concertSchema.index({ userId: 1, eventKey: 1, startDate: 1 }, { unique: true });
+concertSchema.index({ userId: 1, status: 1 });
+
+const concertPosterSchema = new Schema<ConcertPoster>({
+  data: { type: Buffer, required: true },
+  width: { type: Number, required: true },
+  height: { type: Number, required: true },
+  updatedAt: { type: Date, default: () => new Date() },
+});
+
+export const ConcertEventModel = model(
+  "TlConcertEvent",
+  concertEventSchema,
+  "tl_concert_events",
+);
+
+export const ConcertModel = model("TlConcert", concertSchema, "tl_concerts");
+
+export const ConcertPosterModel = model(
+  "TlConcertPoster",
+  concertPosterSchema,
+  "tl_concert_posters",
+);
+
 export const tuneloreModels = [
   ReleaseModel,
   EventModel,
@@ -420,6 +509,9 @@ export const tuneloreModels = [
   AffinityPlaylistModel,
   WrappedCacheModel,
   WrappedPlaylistModel,
+  ConcertEventModel,
+  ConcertModel,
+  ConcertPosterModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */

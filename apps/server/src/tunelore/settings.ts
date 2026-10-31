@@ -62,6 +62,17 @@ export const settingsPatchSchema = z.strictObject({
       hour: z.number().int().min(0).max(23).optional(),
     })
     .optional(),
+  concerts: z
+    .strictObject({
+      setlistfmUsername: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9_.-]{1,64}$/)
+        .nullable()
+        .optional(),
+      setlistfmAuto: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
@@ -85,6 +96,15 @@ function defaults(userId: UserId): Record<string, unknown> {
     releases: { intervalHours: 24, lastSyncAt: null },
     baselineAt: { releases: null, events: null },
     weekly: weeklyDefaults(),
+    concerts: concertsDefaults(),
+  };
+}
+
+function concertsDefaults(): TlSettings["concerts"] {
+  return {
+    setlistfmUsername: null,
+    setlistfmAuto: false,
+    setlistfmLastImportAt: null,
   };
 }
 
@@ -117,6 +137,7 @@ export async function getSettings(userId: UserId): Promise<TlSettings> {
     const missing: Record<string, unknown> = {};
     if (!existing.releases) missing.releases = releasesDefaults();
     if (!existing.weekly) missing.weekly = weeklyDefaults();
+    if (!existing.concerts) missing.concerts = concertsDefaults();
     if (Object.keys(missing).length > 0) {
       await SettingsModel.updateOne({ userId }, { $set: missing });
     }
@@ -124,6 +145,7 @@ export async function getSettings(userId: UserId): Promise<TlSettings> {
       ...existing,
       releases: { ...releasesDefaults(), ...existing.releases },
       weekly: { ...weeklyDefaults(), ...existing.weekly },
+      concerts: { ...concertsDefaults(), ...existing.concerts },
     };
   }
   try {
