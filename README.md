@@ -39,9 +39,11 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 
 - Records every play by polling Spotify's recently played endpoint.
 - Imports past history from a Spotify privacy data export, including the full extended history.
-- Home dashboard with songs, time and artists listened, time listened over the period, listening by hour of day, best artist, best song, upcoming concerts and your recent history.
-- Tops pages for songs, artists and albums, plus detail pages for each artist, album and track.
-- Longest listening sessions and an "All stats" page.
+- Period pills on every statistics page: Today, Last 7 days, Last 30 days, This year, All time and Custom… (pick your own dates). "Last 7 days" and "Last 30 days" are rolling: they always end now, so they are never empty at the start of a week or month. On phones the pills scroll sideways in one row.
+- Home dashboard: tiles for songs, time and artists listened, each with the change against the previous period (for example "+12%"); a Highlights card with your top artist, song and album; a Top songs card; time listened over the period, listening by hour of day, upcoming concerts and your recent history.
+- Tops pages for songs, artists and albums, switched with a Songs / Artists / Albums control. Rows show the rank (top 3 in teal), plays and time.
+- Detail pages for each artist, song and album: a large cover with title, links and "Open in Spotify" (plus "Share" on songs), then tiles for plays and rank. If you saw the artist or heard the song at a concert, a gold "Seen live 2×" or "Heard live 2×" tile jumps to the list of those concerts (with "Opener", "Encore" or "Song 4 of 17" on song pages). Below follow song and album lists, top months as bars and recent plays.
+- Longest listening sessions, one card per session (for example "5 h 45 min · 86 songs · 14:02 – 19:47") with the covers of the artists you played, and an "All stats" page.
 - Multi-user, with an "Affinity" view that compares the taste of several users.
 - Read-only sharing of your stats through a public link.
 - Settings for timezone, date format, dark mode, play count versus duration, and an artist blacklist.
@@ -49,8 +51,8 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 ### Radar: new releases (from Spotinews)
 
 - Watches your followed artists and the artists you play often (see alert scope below), and detects new albums, singles and EPs.
-- Releases page with filters (album, single, EP; followed, played) and sorting by newest or most played. Each release shows why it is listed: a "Followed" badge and/or your play count.
-- Play a release on your active Spotify device from its cover, or open it in Spotify.
+- Releases page with filters (album, single, EP; followed, played) and sort pills (newest, most played). Each row shows the release date, the artist, why it is listed (followed and/or your play count), the cover with its type, and a NEW marker for releases from the last 7 days.
+- Tap a release to open it in Spotify (on iPhone, in the Spotify app).
 - The Releases tab shows a badge with the number of new releases.
 
 ### Radar: concerts (from Spotinews)
@@ -58,18 +60,19 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - Finds upcoming shows for your artists within a radius around a location you choose.
 - Uses Eventim as the primary source. Ticketmaster and JamBase are optional fallbacks, used only when Eventim fails.
 - Removes duplicate events and groups shows that share a venue and date, for example festivals.
-- Concerts page sorted by soonest or most played, with ticket links, calendar export (`.ics`) and a details sheet.
+- Concerts → Near you lists the shows with a date block, the title (up to two lines), venue, city and distance, and the poster; a check marks shows you are going to. Sort pills: Soonest, Most played. A tap opens the details sheet with ticket links and calendar export (`.ics`).
 - "Not this artist" in the details sheet hides a wrong match. Hidden concerts can be restored in Settings → Radar.
 - The artist page shows that artist's latest releases and upcoming concerts.
 
 ### Concert tracking (moved from Medialore)
 
-- **My concerts:** track a concert with "I'm going" on a discovered show, or search Eventim (upcoming) and setlist.fm (past) under Concerts → My concerts. The search is limited to your Radar area; the "Near you" chip turns that off.
+- **My concerts:** track a concert with "I'm going" on a discovered show, or search Eventim (upcoming) and setlist.fm (past) under Concerts → My concerts. The search is limited to your Radar area; the "Near you" chip turns that off. The "Upcoming" and "Past" pills switch between shows still to come and shows you went to; your next show sits on top as a large card.
 - **Detail page:** poster, lineup, status (Planning, Went, Dropped), rating and notes, calendar export, and setlists. Festivals show setlists by day and stage; "Not part of this event" hides a stage that does not belong.
 - **Setlists:** fetched from [setlist.fm](https://www.setlist.fm) 1, 3, 7, 14 and 30 days after the show (nightly at 04:00), or with "Refresh setlist".
 - **Posters:** the Eventim image is stored when you track a show. Shows without one get a poster from the image search of your degoog instance, or the headliner's Deezer picture (nightly at 04:30). "Find poster" lets you pick one or upload your own. Posters are stored in MongoDB, so no extra volume is needed.
 - **Updates:** the concert sync keeps date, time and venue of upcoming Eventim shows current and marks shows Eventim drops as "Not on Eventim anymore".
-- **Stats:** concerts per year, top artists, venues and cities, and the songs you heard most.
+- **Share:** "Share" on a concert (detail page, or the next-show card) makes an image for Instagram Stories. Before the show it is "I'm going" with the poster and a countdown ("38 days to go", with a bar in the last week); after it, "I was there" with your rating, the first songs of the setlist (can be turned off) and the concert number ("Concert #42"). The whole poster is shown, whatever its shape.
+- **Stats (Concerts → Stats):** number of concerts and songs heard live, top artists, the songs you heard most, concerts per year, top venues and cities. Artists and songs in your Spotify library link to their pages.
 - **Imports (Settings → Concerts):** your setlist.fm "I was there" list (once or every night), and the concert export of Medialore.
 - The home page shows your next concerts first and asks "Did you go?" after a planned show.
 
@@ -84,7 +87,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 
 ### Radar settings
 
-Settings → Radar holds all Tunelore options for your account:
+Settings are split into sections you pick with the pills at the top (Account, Statistics, Radar, Concerts, …). Settings → Radar holds all Tunelore options for your account:
 
 - **Notifications:** release and concert switches, ntfy URL and topic, push on this device, test notification.
 - **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button.
