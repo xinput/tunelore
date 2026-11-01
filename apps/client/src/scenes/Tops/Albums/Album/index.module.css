@@ -27,3 +27,26 @@
 .cover {
   border-radius: 8px;
 }
+
+/* Tunelore: phone rows like the rest of the app */
+.podium {
+  color: var(--tl-teal);
+}
+
+.mobileTime {
+  display: block;
+  color: var(--tl-text-faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .row {
+    height: 64px;
+    border-bottom: 1px solid var(--tl-border);
+  }
+
+  .header {
+    display: none;
+  }
+}

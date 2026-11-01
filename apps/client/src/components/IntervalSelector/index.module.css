@@ -1,14 +1,31 @@
-.segments {
-  flex-wrap: nowrap;
+/* Period pills; doubled classes beat the theme's segmented toggle styles. */
+.segments:global(.MuiToggleButtonGroup-root) {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  background: none;
 }
 
-.full {
-  display: flex !important;
+.segments :global(.MuiToggleButton-root.MuiToggleButton-root) {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-pill) !important;
+  color: var(--tl-text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.segments :global(.MuiToggleButton-root.Mui-selected.Mui-selected) {
+  border-color: var(--tl-teal);
+  background: var(--tl-teal);
+  box-shadow: none;
+  color: var(--tl-on-accent);
+  font-weight: 700;
+}
+
+.full:global(.MuiToggleButtonGroup-root) {
   width: 100%;
-}
-
-.full > * {
-  flex: 1 1 0;
 }
 
 .dialogcontent {
@@ -16,4 +33,17 @@
   flex-direction: column;
   align-items: center;
   overflow: hidden;
+}
+
+/* Phones: one row of pills that scrolls sideways instead of wrapping. */
+@media (max-width: 900px) {
+  .segments:global(.MuiToggleButtonGroup-root) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segments :global(.MuiToggleButton-root.MuiToggleButton-root) {
+    flex: none;
+  }
 }

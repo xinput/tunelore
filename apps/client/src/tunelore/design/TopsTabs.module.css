@@ -1,26 +1,29 @@
+/* Segmented control, the same look as the concert views. */
 .root {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin: 0 16px 12px;
-  border-bottom: 1px solid var(--tl-border);
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--tl-surface);
 }
 
 .tab {
-  flex: 1 1 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  min-height: 40px;
+  border-radius: 9px;
   color: var(--tl-text-muted);
-  font: 600 14px var(--tl-font-body);
+  font: 500 14px var(--tl-font-body);
   text-decoration: none;
 }
 
 .active {
-  border-bottom-color: var(--tl-teal);
-  color: var(--tl-text);
+  background: var(--tl-surface-hover);
+  color: var(--tl-teal);
+  font-weight: 600;
 }
 
 .tab:focus-visible {

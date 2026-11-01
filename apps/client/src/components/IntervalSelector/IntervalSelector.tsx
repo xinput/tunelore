@@ -1,4 +1,3 @@
-import { Tune } from "@mui/icons-material";
 import {
   SelectProps,
   Button,
@@ -89,11 +88,8 @@ export function IntervalSelector({
           {upmd ? presetLabel(inter.name) : presetShortLabel(inter.name)}
         </ToggleButton>
       ))}
-      <ToggleButton
-        value={-1}
-        aria-label="Custom range"
-        onClick={() => setOpen(true)}>
-        <Tune fontSize="small" />
+      <ToggleButton value={-1} onClick={() => setOpen(true)}>
+        Custom…
       </ToggleButton>
     </ToggleButtonGroup>
   );

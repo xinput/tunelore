@@ -13,6 +13,7 @@ import InlineAlbum from "../../../../components/InlineAlbum";
 import LongClickableTrack from "../../../../components/LongClickableTrack";
 import s from "./index.module.css";
 import { useTrackGrid } from "./TrackGrid";
+import { shortDuration } from "../../../../tunelore/format";
 
 interface TrackProps {
   track: TrackType;
@@ -46,8 +47,8 @@ export default function Track(props: TrackProps) {
     {
       ...trackGrid.rank,
       node: (
-        <Text size="normal" element="strong" className={s.mlrank}>
-          #{rank}
+        <Text size="normal" element="strong" className={clsx(s.mlrank, rank <= 3 && s.podium)}>
+          {rank}
         </Text>
       ),
     },
@@ -100,6 +101,9 @@ export default function Track(props: TrackProps) {
           size="normal"
           className={isMobile ? "right" : undefined}>
           {count}
+          {isMobile && (
+            <span className={s.mobileTime}>{shortDuration(duration)}</span>
+          )}
           {!isMobile && (
             <>
               {" "}
