@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isNewRelease, reasonLine } from "./releaseLines";
+import { isNewRelease, reasonLine, spotifyLink } from "./releaseLines";
 
 describe("reasonLine", () => {
   it("says why a release is listed", () => {
@@ -24,5 +24,15 @@ describe("isNewRelease", () => {
     expect(isNewRelease({ firstSeenAt: "2026-10-20T06:00:00Z" }, now)).toBe(
       false,
     );
+  });
+});
+
+describe("spotifyLink", () => {
+  it("keeps the open.spotify.com url so iOS hands it to the Spotify app", () => {
+    expect(spotifyLink("https://open.spotify.com/album/1")).toEqual({
+      href: "https://open.spotify.com/album/1",
+      target: "_blank",
+      rel: "noreferrer",
+    });
   });
 });
