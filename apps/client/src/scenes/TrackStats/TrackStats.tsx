@@ -1,17 +1,19 @@
-import { CircularProgress, Grid } from "@mui/material";
-import Header from "../../components/Header";
+import { IosShare } from "@mui/icons-material";
+import { Button, CircularProgress, Grid } from "@mui/material";
+import { Link } from "react-router-dom";
 import TitleCard from "../../components/TitleCard";
-import { TrackStatsResponse } from "../../services/apis/api";
-import { buildFromDateId } from "../../services/stats";
-import Text from "../../components/Text";
-import InlineArtist from "../../components/InlineArtist";
-import ImageTwoLines from "../../components/ImageTwoLines";
-import IdealImage from "../../components/IdealImage";
-import InlineAlbum from "../../components/InlineAlbum";
+import { api, TrackStatsResponse } from "../../services/apis/api";
+import { useAPI } from "../../services/hooks/hooks";
+import { msToDuration } from "../../services/stats";
 import { DateFormatter } from "../../services/date";
-import LiveCard from "../../tunelore/concerts/LiveCard";
+import { getAtLeastImage } from "../../services/tools";
+import LiveCard, { useLive } from "../../tunelore/concerts/LiveCard";
+import DetailHero, { DetailPage } from "../../tunelore/design/DetailHero";
+import FigureTiles, { Figure } from "../../tunelore/design/FigureTiles";
+import TopMonths from "../../tunelore/design/TopMonths";
+import { useExternalLink } from "../../tunelore/links";
+import { openShareSong } from "../../tunelore/shareSong/store";
 import FirstAndLast from "./FirstAndLast";
-import TrackRank from "./TrackRank/TrackRank";
 import s from "./index.module.css";
 
 interface TrackStatsProps {
@@ -20,124 +22,100 @@ interface TrackStatsProps {
 }
 
 export default function TrackStats({ trackId, stats }: TrackStatsProps) {
+  const rank = useAPI(api.getTrackRank, trackId);
+  const live = useLive("track", trackId);
+  const external = useExternalLink();
+
   if (!stats) {
     return <CircularProgress />;
   }
 
-  const [bestPeriod, secondBestPeriod] = stats.bestPeriod;
+  const image = stats.album.images?.length
+    ? getAtLeastImage(stats.album.images, 320)
+    : null;
+  const spotifyUrl = (stats.track.external_urls as { spotify?: string })
+    ?.spotify;
+  const year = stats.album.release_date?.slice(0, 4);
+  const figures: Figure[] = [
+    { label: "Plays", value: stats.total.count.toLocaleString() },
+    { label: "Rank", value: rank ? `#${rank.index + 1}` : "–" },
+  ];
+  if (live && live.count > 0) {
+    figures.push({
+      label: "Heard live",
+      value: `${live.count}×`,
+      href: "#live",
+      live: true,
+    });
+  }
 
   return (
-    <div>
-      <Header
-        left={
-          <IdealImage
-            className={s.headerimage}
-            images={stats.album.images}
-            size={60}
-            alt="Album"
-          />
-        }
+    <DetailPage>
+      <DetailHero
+        image={image}
         title={stats.track.name}
-        subtitle={<InlineArtist artist={stats.artist} size="normal" />}
-        hideInterval
+        lines={[
+          <Link to={`/artist/${stats.artist.id}`}>{stats.artist.name}</Link>,
+          <>
+            <Link to={`/album/${stats.album.id}`}>{stats.album.name}</Link>
+            {[year, msToDuration(stats.track.duration_ms)]
+              .filter(Boolean)
+              .map((x) => ` · ${x}`)
+              .join("")}
+          </>,
+        ]}
+        actions={
+          <>
+            {spotifyUrl && (
+              <Button variant="contained" {...external(spotifyUrl)}>
+                Open in Spotify
+              </Button>
+            )}
+            <Button
+              variant="outlined"
+              startIcon={<IosShare />}
+              onClick={() =>
+                openShareSong({
+                  track: stats.track,
+                  album: stats.album,
+                  artists: [stats.artist],
+                })
+              }>
+              Share
+            </Button>
+          </>
+        }
       />
-      <div className={s.content}>
-        <div className={s.header}>
-          <TrackRank trackId={trackId} />
-        </div>
-        <Grid
-          container
-          spacing={2}
-          sx={{ justifyContent: "flex-start", alignItems: "flex-start" }}
-          style={{ marginTop: 0 }}>
-          <Grid
-            container
-            size={{ xs: 12, lg: 6 }}
-            sx={{ justifyContent: "flex-start", alignItems: "flex-start" }}
-            spacing={2}>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard title="Context" contentClassName={s.context}>
-                <ImageTwoLines
-                  image={<IdealImage images={stats.artist.images} size={48} />}
-                  first={<InlineArtist artist={stats.artist} size="normal" />}
-                  second="Artist"
-                />
-                <ImageTwoLines
-                  image={<IdealImage images={stats.album.images} size={48} />}
-                  first={<InlineAlbum album={stats.album} size="normal" />}
-                  second="Album"
-                />
-              </TitleCard>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard title="Times listened">
-                <Text element="strong" size="big">
-                  {stats.total.count}
-                </Text>
-              </TitleCard>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <LiveCard kind="track" id={trackId} />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <FirstAndLast
-                firstDate={new Date(stats.firstLast.first.played_at)}
-                lastDate={new Date(stats.firstLast.last.played_at)}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard
-                title={`Top two months you listened to ${stats.track.name}`}>
-                {bestPeriod && (
-                  <div className={s.bestperiod}>
-                    <Text element="strong" size="normal">
-                      {DateFormatter.toMonthStringYear(
-                        buildFromDateId(bestPeriod._id),
-                      )}
-                    </Text>
-                    <Text size="normal">
-                      {bestPeriod.count} times (
-                      {Math.floor((bestPeriod.count / bestPeriod.total) * 100)}%
-                      of total time)
-                    </Text>
-                  </div>
-                )}
-                {secondBestPeriod && (
-                  <div className={s.bestperiod}>
-                    <Text element="strong" size="normal">
-                      {DateFormatter.toMonthStringYear(
-                        buildFromDateId(secondBestPeriod._id),
-                      )}
-                    </Text>
-                    <Text size="normal">
-                      {secondBestPeriod.count} times (
-                      {Math.floor(
-                        (secondBestPeriod.count / secondBestPeriod.total) * 100,
-                      )}
-                      % of total time)
-                    </Text>
-                  </div>
-                )}
-              </TitleCard>
-            </Grid>
+      <FigureTiles figures={figures} />
+      <Grid container spacing={2} sx={{ alignItems: "flex-start" }}>
+        <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
+          <Grid size={{ xs: 12 }}>
+            <LiveCard kind="track" data={live} />
           </Grid>
-          <Grid size={{ lg: 6, xs: 12 }}>
-            <TitleCard title="Recently played on">
-              {stats.recentHistory.map((info) => (
-                <ImageTwoLines
-                  className={s.recentitem}
-                  key={info.id}
-                  image={<IdealImage images={stats.album.images} size={48} />}
-                  first={stats.track.name}
-                  second={DateFormatter.toMinuteHourDayMonthYear(
-                    new Date(info.played_at),
-                  )}
-                />
-              ))}
+          <Grid size={{ xs: 12 }}>
+            <TitleCard title="Your top months">
+              <TopMonths periods={stats.bestPeriod} />
             </TitleCard>
           </Grid>
+          <Grid size={{ xs: 12 }}>
+            <FirstAndLast
+              firstDate={new Date(stats.firstLast.first.played_at)}
+              lastDate={new Date(stats.firstLast.last.played_at)}
+            />
+          </Grid>
         </Grid>
-      </div>
-    </div>
+        <Grid size={{ xs: 12, lg: 6 }}>
+          <TitleCard title="Recent plays">
+            {stats.recentHistory.map((info) => (
+              <div key={info._id} className={s.recentRow}>
+                {DateFormatter.toMinuteHourDayMonthYear(
+                  new Date(info.played_at),
+                )}
+              </div>
+            ))}
+          </TitleCard>
+        </Grid>
+      </Grid>
+    </DetailPage>
   );
 }

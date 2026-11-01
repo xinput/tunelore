@@ -58,3 +58,16 @@
 .recentitem:not(:last-child) {
   margin-bottom: 8px;
 }
+
+/* Tunelore: recent plays as rows */
+.recentRow {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-bottom: 1px solid var(--tl-border);
+  font-size: 14px;
+}
+
+.recentRow:last-child {
+  border-bottom: none;
+}
