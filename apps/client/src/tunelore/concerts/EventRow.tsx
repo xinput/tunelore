@@ -30,7 +30,7 @@ export default function EventRow({
         lines={[where, playsLine(event.plays, event.isFestival)]}
         posterSrc={event.thumbUrl}
         going={going}
-        festival={event.isFestival}
+        badge={event.isFestival ? "Festival" : undefined}
       />
       <EventDetailSheet
         event={event}

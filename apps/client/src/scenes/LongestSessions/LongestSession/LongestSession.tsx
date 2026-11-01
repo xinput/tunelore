@@ -7,20 +7,25 @@ import InlineArtist from "../../../components/InlineArtist";
 import InlineTrack from "../../../components/InlineTrack";
 import PlayButton from "../../../components/PlayButton";
 import Text from "../../../components/Text";
-import {
-  DateFormatter,
-  intervalToHoursAndMinutes,
-} from "../../../services/date";
+import { DateFormatter } from "../../../services/date";
 import { useLoadArtists } from "../../../services/hooks/artist";
+import { getAtLeastImage } from "../../../services/tools";
 import { Track, TrackInfo } from "../../../services/types";
+import tl from "../../../tunelore/concerts/index.module.css";
+import { dateTile, timeOf } from "../../../tunelore/concerts/listing";
+import { hoursMinutes } from "../../../tunelore/hoursMinutes";
 import s from "./index.module.css";
 
 interface LongestSessionProps {
+  rank: number;
   tracks: TrackInfo[];
   fullTracks: Record<string, Track>;
 }
 
+const COVERS = 5;
+
 export default function LongestSession({
+  rank,
   tracks,
   fullTracks,
 }: LongestSessionProps) {
@@ -39,13 +44,29 @@ export default function LongestSession({
     if (!first || !last) {
       return "";
     }
-    return intervalToHoursAndMinutes(
-      new Date(first.played_at),
-      new Date(new Date(last.played_at).getTime() + last.durationMs),
+    return hoursMinutes(
+      new Date(last.played_at).getTime() +
+        last.durationMs -
+        new Date(first.played_at).getTime(),
     );
   })();
 
   const [firstTrack] = tracks;
+  const lastTrack = tracks[tracks.length - 1];
+  const lastEnd =
+    lastTrack &&
+    new Date(
+      new Date(lastTrack.played_at).getTime() + lastTrack.durationMs,
+    ).toISOString();
+  const tile = dateTile(firstTrack?.played_at ?? "", DateFormatter.locale());
+  const covers = [
+    ...new Set(
+      tracks
+        .map((t) => artists[t.primaryArtistId]?.images)
+        .filter((images) => images && images.length > 0)
+        .map((images) => getAtLeastImage(images!, 36)),
+    ),
+  ].slice(0, COVERS);
 
   if (!loaded || !firstTrack) {
     return null;
@@ -58,10 +79,28 @@ export default function LongestSession({
       expanded={expanded}
       onChange={(_, value) => setExpanded(value)}>
       <AccordionSummary expandIcon={<ExpandMore />}>
-        <Text size="normal">
-          {DateFormatter.listenedAt(new Date(firstTrack.played_at))} for{" "}
-          {totalDuration} ({tracks.length} songs)
-        </Text>
+        <div className={s.summary}>
+          <span className={tl.tile} aria-hidden>
+            <span className={tl.tileWeekday}>{tile.weekday}</span>
+            <span className={tl.tileDay}>{tile.day}</span>
+            <span className={tl.tileMonth}>{tile.month}</span>
+          </span>
+          <span className={s.texts}>
+            <span className={s.length}>{totalDuration}</span>
+            <span className={s.meta}>
+              {tracks.length} songs · {timeOf(firstTrack.played_at)} –{" "}
+              {lastEnd ? timeOf(lastEnd) : ""}
+            </span>
+          </span>
+          <span className={s.side}>
+            <span className={s.rank}>#{rank}</span>
+            <span className={s.covers} aria-hidden>
+              {covers.map((url) => (
+                <img key={url} src={url} alt="" />
+              ))}
+            </span>
+          </span>
+        </div>
       </AccordionSummary>
       <AccordionDetails>
         {tracks.map((track, index) => {

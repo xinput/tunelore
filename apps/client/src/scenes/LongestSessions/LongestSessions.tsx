@@ -4,7 +4,6 @@ import { api } from "../../services/apis/api";
 import { useAPI } from "../../services/hooks/hooks";
 import { selectRawIntervalDetail } from "../../services/redux/modules/user/selector";
 import Text from "../../components/Text";
-import TitleCard from "../../components/TitleCard";
 import Loader from "../../components/Loader";
 import s from "./index.module.css";
 import LongestSession from "./LongestSession/LongestSession";
@@ -23,7 +22,7 @@ export default function LongestSessions() {
     <div>
       <Header
         title="Longest sessions"
-        subtitle="You can find here the 5 longest listening sessions you have been through"
+        subtitle="Your 5 longest stretches of nonstop listening"
       />
       <div className={s.content}>
         {!result && (
@@ -36,15 +35,16 @@ export default function LongestSessions() {
           <Text size="normal">No longest session</Text>
         )}
         {hasValidSessions && (
-          <TitleCard title="5 longest sessions">
-            {validResults.map((r) => (
+          <div>
+            {validResults.map((r, i) => (
               <LongestSession
                 key={r.distanceToLast.distance.map((e) => e.info._id).join(",")}
+                rank={i + 1}
                 tracks={r.distanceToLast.distance.map((e) => e.info)}
                 fullTracks={r.full_tracks}
               />
             ))}
-          </TitleCard>
+          </div>
         )}
       </div>
     </div>

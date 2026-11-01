@@ -7,7 +7,6 @@ import { tuneloreApi } from "../api";
 import MonthGroups from "../common/MonthGroups";
 import RadarEmpty from "../common/RadarEmpty";
 import RadarPage from "../common/RadarPage";
-import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { ReleaseType } from "../types";
 import ReleaseRow from "./ReleaseRow";
@@ -72,15 +71,23 @@ export default function ReleasesPage() {
 
   const toolbar = (
     <div className={s.toolbar}>
-      <SortSelect
-        label="Sort by"
-        value={sort}
-        onChange={setSort}
-        options={[
-          { value: "newest", label: "Newest" },
-          { value: "plays", label: "Most played" },
-        ]}
-      />
+      <div className={s.chips} role="group" aria-label="Sort">
+        {(
+          [
+            ["newest", "Newest"],
+            ["plays", "Most played"],
+          ] as const
+        ).map(([value, label]) => (
+          <Chip
+            key={value}
+            label={label}
+            color={sort === value ? "primary" : "default"}
+            variant={sort === value ? "filled" : "outlined"}
+            aria-pressed={sort === value}
+            onClick={() => setSort(value)}
+          />
+        ))}
+      </div>
       <div className={s.chips}>
         {TYPES.map((t) => (
           <Chip
@@ -115,9 +122,8 @@ export default function ReleasesPage() {
   return (
     <RadarPage
       title="Releases"
-      subtitle="New releases from artists you follow or play"
-      cardTitle="Latest releases"
-      right={releases ? toolbar : undefined}>
+      subtitle="New releases from artists you follow or play">
+      {releases && toolbar}
       {!releases && !error && <Loader />}
       {error && <RadarEmpty text="Could not load releases." />}
       {releases && releases.length === 0 && (
