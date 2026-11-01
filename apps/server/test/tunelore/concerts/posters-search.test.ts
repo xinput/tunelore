@@ -102,6 +102,27 @@ describe("poster candidates", () => {
     ]);
   });
 
+  it("queries a festival named by hand by its name", () => {
+    expect(
+      queries(
+        imported({
+          title: "Vainstream Rockfest 2023",
+          originalTitle: "BABYMETAL - WORLD TOUR",
+          isFestival: true,
+        }),
+      ),
+    ).toEqual(['"Vainstream Rockfest 2023" poster']);
+    expect(
+      queries(
+        imported({
+          title: "Vainstream Rockfest",
+          originalTitle: "BABYMETAL - WORLD TOUR",
+          isFestival: true,
+        }),
+      ),
+    ).toEqual(['"Vainstream Rockfest" 2023 poster']);
+  });
+
   it("drops merch, shops and other acts", async () => {
     web([
       hit("BABYMETAL 2023 T-Shirt", "shirt"),
@@ -221,6 +242,22 @@ describe("findPoster", () => {
     }).lean())!;
     expect(e.posterId).not.toBeNull();
     expect(e.posterSearchedAt).not.toBeNull();
+  });
+
+  it("a festival named by hand takes its poster, never an act's picture", async () => {
+    const festival = imported({
+      title: "Vainstream Rockfest 2023",
+      originalTitle: "BABYMETAL - WORLD TOUR",
+      isFestival: true,
+    });
+    await ConcertEventModel.create(festival);
+    web(
+      [hit("Vainstream Rockfest 2023 Line-up Poster", "ok")],
+      [{ name: "BABYMETAL", nb_fan: 1, picture_xl: DEEZER_PIC }],
+    );
+    expect(await findPoster(festival, new Date())).toBe("degoog");
+    web([], [{ name: "BABYMETAL", nb_fan: 1, picture_xl: DEEZER_PIC }]);
+    expect(await findPoster(festival, new Date())).toBe("none");
   });
 
   it("a landscape hit falls back to the artist picture", async () => {

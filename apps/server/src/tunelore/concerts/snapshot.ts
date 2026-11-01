@@ -40,6 +40,7 @@ function base(): Omit<
   | "artists"
 > {
   return {
+    originalTitle: null,
     endDate: null,
     time: null,
     isFestival: false,

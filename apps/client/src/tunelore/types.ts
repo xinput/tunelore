@@ -248,6 +248,8 @@ export interface ConcertEventDto {
   source: "eventim" | "setlistfm";
   sourceId: string;
   title: string;
+  /** Set while the user named the event as a festival. */
+  originalTitle?: string | null;
   date: string;
   endDate: string | null;
   time: string | null;

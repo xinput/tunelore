@@ -1,6 +1,7 @@
 import {
   CalendarMonthOutlined,
   ChevronLeft,
+  FestivalOutlined,
   ConfirmationNumberOutlined,
   EventOutlined,
   ImageOutlined,
@@ -31,6 +32,7 @@ import { formatEventDateTime } from "../dates";
 import { downloadIcs } from "../ics";
 import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto, ConcertStatus } from "../types";
+import FestivalNameDialog from "./FestivalNameDialog";
 import PosterPicker from "./PosterPicker";
 import SetlistBlock from "./SetlistBlock";
 import {
@@ -63,6 +65,7 @@ export default function ConcertDetailPage() {
   const [picker, setPicker] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [naming, setNaming] = useState(false);
   const notify = (level: "info" | "error" | "success", message: string) =>
     dispatch(alertMessage({ level, message }));
 
@@ -208,7 +211,23 @@ export default function ConcertDetailPage() {
               startIcon={<IosShare />}>
               Share
             </Button>
+            {tracked && (!event.isFestival || event.originalTitle) && (
+              <Button
+                variant="outlined"
+                onClick={() => setNaming(true)}
+                startIcon={<FestivalOutlined />}>
+                {event.originalTitle ? "Festival name" : "Festival"}
+              </Button>
+            )}
           </div>
+          {naming && (
+            <FestivalNameDialog
+              event={event}
+              open
+              onClose={() => setNaming(false)}
+              onSaved={reload}
+            />
+          )}
           <div className={s.detailCards}>
             <section className={s.card}>
               <h2 className={s.cardTitle}>Lineup</h2>

@@ -44,6 +44,8 @@ export interface ConcertEvent {
   source: ConcertSource;
   sourceId: string;
   title: string;
+  /** The provider's title while the user named the event as a festival. */
+  originalTitle: string | null;
   /** YYYY-MM-DD */
   date: string;
   endDate: string | null;

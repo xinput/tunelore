@@ -149,6 +149,10 @@ export const concertsApi = {
     axios.post(`${concertEvent(key)}/refresh`),
   hideStage: (key: string, venueId: string): Promise<{ data: void }> =>
     axios.post(`${concertEvent(key)}/hide-stage`, { venueId }),
+  nameFestival: (key: string, name: string): Promise<{ data: unknown }> =>
+    axios.put(`${concertEvent(key)}/festival`, { name }),
+  unnameFestival: (key: string): Promise<{ data: unknown }> =>
+    axios.delete(`${concertEvent(key)}/festival`),
   posterCandidates: (key: string): Promise<{ data: PosterCandidateDto[] }> =>
     axios.get(`${concertEvent(key)}/posters`),
   pickPoster: (

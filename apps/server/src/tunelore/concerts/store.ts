@@ -2,6 +2,7 @@
 import type { Types } from "mongoose";
 
 import { ConcertEventModel, ConcertModel } from "../models";
+import { isStageName } from "./setlistfm";
 import { defaultEntry, lastDay, localDate, type Snapshot } from "./snapshot";
 import type { ConcertEntry, ConcertEvent } from "./types";
 
@@ -135,4 +136,47 @@ export async function hideStage(key: string, venueId: string): Promise<void> {
     { key },
     { $addToSet: { hiddenVenues: venueId }, $set: { setlists } },
   );
+}
+
+/**
+ * The user's name for a festival the providers list under one act, e.g.
+ * Vainstream under its headliner's tour. The first provider title is kept
+ * for undo.
+ */
+export async function nameFestival(
+  key: string,
+  name: string,
+): Promise<ConcertEvent | null> {
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (!event) return null;
+  return ConcertEventModel.findOneAndUpdate(
+    { key },
+    {
+      $set: {
+        title: name,
+        originalTitle: event.originalTitle ?? event.title,
+        isFestival: true,
+      },
+    },
+    { new: true, lean: true },
+  ) as Promise<ConcertEvent | null>;
+}
+
+/** "Not a festival": back to the provider's title. */
+export async function unnameFestival(
+  key: string,
+): Promise<ConcertEvent | null> {
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (!event?.originalTitle) return event;
+  return ConcertEventModel.findOneAndUpdate(
+    { key },
+    {
+      $set: {
+        title: event.originalTitle,
+        originalTitle: null,
+        isFestival: isStageName(event.venueName),
+      },
+    },
+    { new: true, lean: true },
+  ) as Promise<ConcertEvent | null>;
 }

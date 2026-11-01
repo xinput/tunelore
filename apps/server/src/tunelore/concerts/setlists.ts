@@ -108,7 +108,8 @@ function applyVenue(e: ConcertEvent, raw: SfmSetlist): string {
 }
 
 async function collect(client: SetlistfmClient, e: ConcertEvent, city: string) {
-  if (e.isFestival) {
+  // A festival named by hand sits at one venue; the city has other shows that day
+  if (e.isFestival && !e.originalTitle) {
     const raws: SfmSetlist[] = [];
     for (const day of days(e))
       raws.push(...(await client.festivalDay(city, day)));

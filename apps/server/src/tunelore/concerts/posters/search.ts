@@ -45,6 +45,8 @@ export type PosterCandidate = {
 type Event = Pick<
   ConcertEvent,
   | "key"
+  | "title"
+  | "originalTitle"
   | "date"
   | "venueName"
   | "city"
@@ -55,6 +57,16 @@ type Event = Pick<
 
 export function headliner(e: Pick<ConcertEvent, "artists">): string {
   return (e.artists.find((a) => a.headliner) ?? e.artists[0])?.name ?? "";
+}
+
+/** A festival the user named by hand: its poster names the festival, not an act. */
+function festivalName(e: Event): string | null {
+  return e.originalTitle ? e.title : null;
+}
+
+/** Who a poster must name: the named festival, else the headliner. */
+function subject(e: Event): string {
+  return festivalName(e) ?? headliner(e);
 }
 
 function words(text: string): string {
@@ -76,6 +88,11 @@ function cityName(e: Pick<ConcertEvent, "city">): string {
 
 /** Image search queries, most specific first. */
 export function queries(e: Event): string[] {
+  const festival = festivalName(e);
+  if (festival) {
+    const withYear = festival.includes(year(e)) ? "" : ` ${year(e)}`;
+    return [`"${festival}"${withYear} poster`];
+  }
   const artist = headliner(e);
   if (!artist) return [];
   const out: string[] = [];
@@ -87,7 +104,7 @@ export function queries(e: Event): string[] {
 /** Points for a hit; null when it cannot be this event's poster. */
 function score(e: Event, title: string, pageUrl: string): number | null {
   const w = words(title);
-  if (!has(w, headliner(e)) || NOT_POSTER_RE.test(title)) return null;
+  if (!has(w, subject(e)) || NOT_POSTER_RE.test(title)) return null;
   if (SHOP_HOSTS.some((shop) => pageUrl.includes(shop))) return null;
   let points = 0;
   if (has(w, year(e))) points += 3;
@@ -101,6 +118,7 @@ function score(e: Event, title: string, pageUrl: string): number | null {
 /** True when a hit's title names the year and the tour, venue or city. */
 export function isConfident(e: Event, title: string): boolean {
   const w = words(title);
+  if (festivalName(e)) return has(w, year(e));
   const place =
     (Boolean(e.tourName) && has(w, e.tourName)) ||
     has(w, e.venueName) ||
@@ -281,6 +299,7 @@ export async function findPoster(
     if (await storePosterFromUrl(e.key, c.imageUrl, posterShaped))
       return "degoog";
   }
+  if (festivalName(e)) return "none";
   const picture = await deezerPicture(headliner(e));
   if (picture && (await storePosterFromUrl(e.key, picture))) return "deezer";
   return "none";
