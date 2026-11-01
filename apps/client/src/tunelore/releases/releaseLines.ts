@@ -19,3 +19,11 @@ export function isNewRelease(
     now.getTime() - new Date(r.firstSeenAt).getTime() < NEW_DAYS * 86_400_000
   );
 }
+
+/**
+ * A plain new-tab link: iOS opens open.spotify.com in the Spotify app only
+ * when it is not rewritten for the preferred browser (see links.ts).
+ */
+export function spotifyLink(url: string) {
+  return { href: url, target: "_blank", rel: "noreferrer" };
+}

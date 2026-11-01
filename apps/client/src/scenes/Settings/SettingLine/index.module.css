@@ -5,6 +5,7 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 52px;
+  padding: 4px 0;
   border-bottom: 1px solid var(--tl-border);
 }
 
@@ -13,13 +14,40 @@
 }
 
 .root > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: 500;
 }
 
+/* The padding keeps the outlined fields' floating label inside the clip. */
 .root > :last-child {
+  flex: 0 0 auto;
+  max-width: 65%;
   min-width: 0;
+  padding: 8px 0 4px;
   overflow: hidden;
   color: var(--tl-text-muted);
   text-align: right;
   text-overflow: ellipsis;
+}
+
+/* Number fields stay narrow; text fields (URL, topic) get more room. */
+.root :global(.MuiTextField-root) {
+  width: 112px;
+}
+
+.root :global(.MuiTextField-root:has(input:not([type="number"]))) {
+  width: min(240px, 48vw);
+}
+
+.root :global(.MuiButton-root) {
+  white-space: nowrap;
+}
+
+/* Several controls (day + time, two buttons) wrap at the right edge. */
+.root > :last-child > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
