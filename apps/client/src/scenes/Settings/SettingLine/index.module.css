@@ -1,6 +1,25 @@
+/* Tunelore: settings as rows with a divider, value on the right */
 .root {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--tl-border);
+}
+
+.root:last-child {
+  border-bottom: none;
+}
+
+.root > :first-child {
+  font-weight: 500;
+}
+
+.root > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tl-text-muted);
+  text-align: right;
+  text-overflow: ellipsis;
 }

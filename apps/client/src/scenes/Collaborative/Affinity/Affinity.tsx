@@ -1,4 +1,5 @@
-import { Button, Checkbox, MenuItem, Select } from "@mui/material";
+import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import clsx from "clsx";
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { AdminAccount } from "../../../services/redux/modules/admin/reducer";
@@ -6,7 +7,6 @@ import { selectAccounts } from "../../../services/redux/modules/admin/selector";
 import { CollaborativeMode } from "../../../services/types";
 import { selectUser } from "../../../services/redux/modules/user/selector";
 import { IntervalSelector } from "../../../components/IntervalSelector";
-import Text from "../../../components/Text";
 import {
   detailIntervalToQuery,
   IntervalDetail,
@@ -87,67 +87,70 @@ export default function Affinity() {
         subtitle="Compute the affinity you have with somebody using YourSpotify"
       />
       <div className={s.content}>
-        <div>
-          <div className={s.accountselection}>
-            <Text element="h2" className={s.section} size="big">
-              Users
-            </Text>
-            {accounts.map((account) => (
-              <button
-                type="button"
-                key={account.id}
-                className={s.account}
-                onClick={() => add(account)}>
-                <Text size="normal">{account.username}</Text>
-                <Checkbox
-                  checked={ids.has(account.id) || account.id === user?._id}
-                  disabled={account.id === user?._id}
-                  disableRipple
-                  disableTouchRipple
-                  disableFocusRipple
-                />
-              </button>
-            ))}
-          </div>
-          <div className={s.modeselection}>
-            <Text element="h2" className={s.section} size="big">
-              Mode
-            </Text>
-            <Select
-              variant="standard"
-              value={mode}
-              onChange={(ev) => setMode(ev.target.value as CollaborativeMode)}>
-              <MenuItem value={CollaborativeMode.MINIMA}>Minima</MenuItem>
-              <MenuItem value={CollaborativeMode.AVERAGE}>Average</MenuItem>
-            </Select>
-          </div>
-          <div className={s.typeselection}>
-            <Text element="h2" className={s.section} size="big">
-              Type
-            </Text>
-            <Select
-              variant="standard"
+        <div className={s.card}>
+          <section className={s.block}>
+            <h2 className={s.section}>With</h2>
+            <div className={s.people} role="group" aria-label="People">
+              {accounts.map((account) => {
+                const self = account.id === user?._id;
+                const on = self || ids.has(account.id);
+                return (
+                  <button
+                    type="button"
+                    key={account.id}
+                    className={clsx(s.person, on && s.personOn)}
+                    aria-pressed={on}
+                    disabled={self}
+                    onClick={() => add(account)}>
+                    <span className={s.avatar} aria-hidden>
+                      {account.username.slice(0, 2).toUpperCase()}
+                    </span>
+                    {self ? `${account.username} (you)` : account.username}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+          <section className={s.block}>
+            <h2 className={s.section}>Show</h2>
+            <ToggleButtonGroup
+              className={s.segmented}
+              exclusive
+              fullWidth
               value={statType}
-              onChange={(ev) => setStatType(ev.target.value)}>
-              <MenuItem value="songs">Songs</MenuItem>
-              <MenuItem value="albums">Albums</MenuItem>
-              <MenuItem value="artists">Artists</MenuItem>
-            </Select>
-          </div>
-          <div className={s.timeselection}>
-            <Text element="h2" className={s.section} size="big">
-              Interval
-            </Text>
+              onChange={(_, v: string | null) => v && setStatType(v)}>
+              <ToggleButton value="songs">Songs</ToggleButton>
+              <ToggleButton value="artists">Artists</ToggleButton>
+              <ToggleButton value="albums">Albums</ToggleButton>
+            </ToggleButtonGroup>
+          </section>
+          <section className={s.block}>
+            <h2 className={s.section}>Mode</h2>
+            <ToggleButtonGroup
+              className={s.segmented}
+              exclusive
+              fullWidth
+              value={mode}
+              onChange={(_, v: CollaborativeMode | null) => v && setMode(v)}>
+              <ToggleButton value={CollaborativeMode.AVERAGE}>
+                Average
+              </ToggleButton>
+              <ToggleButton value={CollaborativeMode.MINIMA}>Minima</ToggleButton>
+            </ToggleButtonGroup>
+          </section>
+          <section className={s.block}>
+            <h2 className={s.section}>Period</h2>
             <IntervalSelector
               forceTiny
               value={dataInterval}
               onChange={setDataInterval}
-              selectType="standard"
+              selectType="outlined"
             />
-          </div>
+          </section>
           <Button
             onClick={compute}
             variant="contained"
+            size="large"
             disabled={ids.size === 0}>
             Calculate affinity
           </Button>

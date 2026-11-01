@@ -1,14 +1,38 @@
-.tabs {
-  border-bottom: 1px solid var(--divider);
-  margin-bottom: 16px;
+.pills {
+  display: flex;
+  gap: 8px;
+  margin: 0 24px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-@media screen and (max-width: 960px) {
-    .tabs {
-        margin-bottom: 8px;
-    }
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-pill);
+  color: var(--tl-text-muted);
+  font: 500 14px var(--tl-font-body);
+  text-decoration: none;
 }
 
-.item {
-  border-radius: var(--radius) !important;
+.active {
+  border-color: var(--tl-teal);
+  background: var(--tl-teal);
+  color: var(--tl-on-accent);
+  font-weight: 700;
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--tl-teal);
+  outline-offset: 2px;
+}
+
+@media screen and (max-width: 900px) {
+  .pills {
+    margin: 0 16px 12px;
+  }
 }
