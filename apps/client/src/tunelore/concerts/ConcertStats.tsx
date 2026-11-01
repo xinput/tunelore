@@ -1,3 +1,5 @@
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -5,40 +7,28 @@ import Loader from "../../components/Loader";
 import { concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import { initials } from "./listing";
 
 import s from "./index.module.css";
 
-function TopList({
-  title,
-  rows,
-}: {
-  title: string;
-  rows: { key: string; label: ReactNode; count: number }[];
-}) {
-  if (rows.length === 0) return null;
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={s.statList}>
-      <h3 className={s.sectionTitle}>{title}</h3>
-      <ol>
-        {rows.map((r) => (
-          <li key={r.key}>
-            <span className={s.statLabel}>{r.label}</span>
-            <span className={s.statCount}>{r.count}</span>
-          </li>
-        ))}
-      </ol>
+    <section className={s.statSection}>
+      <h3 className={s.statHead}>{title}</h3>
+      {children}
     </section>
   );
 }
 
-/** A link when the name is in the library, else plain text. */
-function Linked({ to, children }: { to: string | null; children: ReactNode }) {
+/** A row that links when the name is in the library. */
+function Row({ to, children }: { to: string | null; children: ReactNode }) {
   return to ? (
-    <Link className={s.statLink} to={to}>
+    <Link className={clsx(s.statRow, s.statRowLink)} to={to}>
       {children}
+      <ChevronRightRounded className={s.statChevron} fontSize="small" />
     </Link>
   ) : (
-    <>{children}</>
+    <div className={s.statRow}>{children}</div>
   );
 }
 
@@ -51,70 +41,100 @@ export default function ConcertStats() {
   const max = Math.max(...data.perYear.map((y) => y.count));
   return (
     <div className={s.stats}>
-      <p className={s.statsSummary}>
-        {data.count} concerts · {data.songsHeard} songs heard live
-      </p>
-      <section>
-        <h3 className={s.sectionTitle}>Concerts per year</h3>
+      <div className={s.statTiles}>
+        <div className={s.statTile}>
+          <span>Concerts</span>
+          <strong>{data.count}</strong>
+        </div>
+        <div className={s.statTile}>
+          <span>Songs heard live</span>
+          <strong>{data.songsHeard}</strong>
+        </div>
+      </div>
+
+      {data.topArtists.length > 0 && (
+        <Section title="Top artists">
+          {data.topArtists.map((a) => (
+            <Row key={a.name} to={a.artistId && `/artist/${a.artistId}`}>
+              <span
+                className={clsx(s.statAvatar, a.artistId && s.statAvatarOn)}
+                aria-hidden>
+                {initials(a.name)}
+              </span>
+              <span className={s.statName}>{a.name}</span>
+              <span className={s.statCount}>{a.count}×</span>
+            </Row>
+          ))}
+        </Section>
+      )}
+
+      {data.topSongs.length > 0 && (
+        <Section title="Most heard songs">
+          {data.topSongs.map((t, i) => (
+            <div key={`${t.song} · ${t.artist}`} className={s.statRow}>
+              <span className={clsx(s.statRank, i < 3 && s.statPodium)}>
+                {i + 1}
+              </span>
+              <span className={s.statTexts}>
+                {t.trackId ? (
+                  <Link className={s.statName} to={`/song/${t.trackId}`}>
+                    {t.song}
+                  </Link>
+                ) : (
+                  <span className={s.statName}>{t.song}</span>
+                )}
+                {t.artistId ? (
+                  <Link className={s.statArtist} to={`/artist/${t.artistId}`}>
+                    {t.artist}
+                  </Link>
+                ) : (
+                  <span className={s.statSub}>{t.artist}</span>
+                )}
+              </span>
+              <span className={s.statCount}>{t.count}×</span>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      <Section title="Concerts per year">
         <ul className={s.bars}>
           {data.perYear.map((y) => (
             <li key={y.year}>
               <span className={s.barYear}>{y.year}</span>
-              <span
-                className={s.bar}
-                style={{ width: `${(y.count / max) * 100}%` }}
-              />
+              <span className={s.barTrack}>
+                <span
+                  className={s.bar}
+                  style={{ width: `${(y.count / max) * 100}%` }}
+                />
+              </span>
               <span className={s.statCount}>{y.count}</span>
             </li>
           ))}
         </ul>
-      </section>
-      <div className={s.statGrid}>
-        <TopList
-          title="Top artists"
-          rows={data.topArtists.map((a) => ({
-            key: a.name,
-            label: (
-              <Linked to={a.artistId && `/artist/${a.artistId}`}>
-                {a.name}
-              </Linked>
-            ),
-            count: a.count,
-          }))}
-        />
-        <TopList
-          title="Top venues"
-          rows={data.topVenues.map((a) => ({
-            key: a.name,
-            label: a.name,
-            count: a.count,
-          }))}
-        />
-        <TopList
-          title="Top cities"
-          rows={data.topCities.map((a) => ({
-            key: a.name,
-            label: a.name,
-            count: a.count,
-          }))}
-        />
-        <TopList
-          title="Most heard songs"
-          rows={data.topSongs.map((t) => ({
-            key: `${t.song} · ${t.artist}`,
-            label: (
-              <>
-                <Linked to={t.trackId && `/song/${t.trackId}`}>{t.song}</Linked>
-                {" · "}
-                <Linked to={t.artistId && `/artist/${t.artistId}`}>
-                  {t.artist}
-                </Linked>
-              </>
-            ),
-            count: t.count,
-          }))}
-        />
-      </div>
+      </Section>
+
+      {data.topVenues.length > 0 && (
+        <Section title="Top venues">
+          {data.topVenues.map((v) => (
+            <div key={v.name} className={s.statRow}>
+              <span className={s.statName}>{v.name}</span>
+              <span className={s.statCount}>{v.count}×</span>
+            </div>
+          ))}
+        </Section>
+      )}
+
+      {data.topCities.length > 0 && (
+        <Section title="Top cities">
+          {data.topCities.map((c) => (
+            <div key={c.name} className={s.statRow}>
+              <span className={s.statName}>{c.name}</span>
+              <span className={s.statCount}>{c.count}×</span>
+            </div>
+          ))}
+        </Section>
+      )}
     </div>
   );
 }

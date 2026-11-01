@@ -44,3 +44,14 @@ export function timeOf(value: string): string | null {
   const m = LOCAL_TIME.exec(value);
   return m ? `${m[1]}:${m[2]}` : null;
 }
+
+/** "BO" for "Bad Omens", "N" for "Narrator". */
+export function initials(name: string): string {
+  return name
+    .replace(/^the\s+/i, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
+}
