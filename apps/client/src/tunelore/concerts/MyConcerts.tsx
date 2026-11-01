@@ -1,4 +1,5 @@
 import { Button, Chip } from "@mui/material";
+import { useState } from "react";
 
 import Loader from "../../components/Loader";
 import { concertsApi } from "../api";
@@ -20,14 +21,11 @@ export type MineView = "upcoming" | "past";
 export default function MyConcerts({
   view,
   onView,
-  addOpen,
-  onAddClose,
 }: {
   view: MineView;
   onView: (v: MineView) => void;
-  addOpen: boolean;
-  onAddClose: () => void;
 }) {
+  const [addOpen, setAddOpen] = useState(false);
   const { data, error, reload } = useTuneloreFeed(concertsApi.mine);
   const years = new Map<string, ConcertListItemDto[]>();
   for (const i of data?.past ?? []) {
@@ -51,6 +49,13 @@ export default function MyConcerts({
       <div className={s.sortPills} role="group" aria-label="Show">
         {pill("upcoming", "Upcoming", data?.upcoming.length ?? 0)}
         {pill("past", "Past", data?.past.length ?? 0)}
+        <Button
+          className={s.addConcert}
+          variant="contained"
+          size="small"
+          onClick={() => setAddOpen(true)}>
+          Add concert
+        </Button>
       </div>
       {!data && !error && <Loader />}
       {error && <RadarEmpty text="Could not load your concerts." />}
@@ -79,17 +84,9 @@ export default function MyConcerts({
         ))}
       <AddConcertDialog
         open={addOpen}
-        onClose={onAddClose}
+        onClose={() => setAddOpen(false)}
         onTracked={reload}
       />
     </>
-  );
-}
-
-export function AddConcertButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button variant="contained" size="small" onClick={onClick}>
-      Add concert
-    </Button>
   );
 }
