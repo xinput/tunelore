@@ -9,6 +9,7 @@ import ImageTwoLines from "../../components/ImageTwoLines";
 import IdealImage from "../../components/IdealImage";
 import InlineAlbum from "../../components/InlineAlbum";
 import { DateFormatter } from "../../services/date";
+import LiveCard from "../../tunelore/concerts/LiveCard";
 import FirstAndLast from "./FirstAndLast";
 import TrackRank from "./TrackRank/TrackRank";
 import s from "./index.module.css";
@@ -74,6 +75,9 @@ export default function TrackStats({ trackId, stats }: TrackStatsProps) {
                   {stats.total.count}
                 </Text>
               </TitleCard>
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <LiveCard kind="track" id={trackId} />
             </Grid>
             <Grid size={{ xs: 12 }}>
               <FirstAndLast
