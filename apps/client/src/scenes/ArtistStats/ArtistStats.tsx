@@ -1,24 +1,28 @@
-import { CircularProgress, Grid } from "@mui/material";
+import { Button, CircularProgress, Grid } from "@mui/material";
 import { useSelector } from "react-redux";
-import Header from "../../components/Header";
 import TitleCard from "../../components/TitleCard";
-import { ArtistStatsResponse } from "../../services/apis/api";
-import { buildFromDateId } from "../../services/stats";
-import Text from "../../components/Text";
+import { api, ArtistStatsResponse } from "../../services/apis/api";
+import { useAPI } from "../../services/hooks/hooks";
 import InlineTrack from "../../components/InlineTrack";
 import { selectBlacklistedArtist } from "../../services/redux/modules/user/selector";
-import IdealImage from "../../components/IdealImage";
-import ImageTwoLines from "../../components/ImageTwoLines";
-import InlineAlbum from "../../components/InlineAlbum";
 import { DateFormatter } from "../../services/date";
+import { getAtLeastImage } from "../../services/tools";
+import { SpotifyImage } from "../../services/types";
 import ArtistContextMenu from "./ArtistContextMenu";
 import FirstAndLast from "./FirstAndLast";
-import ArtistRank from "./ArtistRank/ArtistRank";
 import DayRepartition from "./DayRepartition";
 import s from "./index.module.css";
 import { MostListenedTracksContextMenuButton } from "./mostListenedTracksContextMenuButton/mostListenedTracksContextMenuButton";
 import ArtistRadar from "../../tunelore/artist/ArtistRadar";
-import LiveCard from "../../tunelore/concerts/LiveCard";
+import LiveCard, { useLive } from "../../tunelore/concerts/LiveCard";
+import DetailHero, {
+  DetailPage,
+  HeroChip,
+} from "../../tunelore/design/DetailHero";
+import FigureTiles, { Figure } from "../../tunelore/design/FigureTiles";
+import MediaRow from "../../tunelore/design/MediaRow";
+import TopMonths from "../../tunelore/design/TopMonths";
+import { useExternalLink } from "../../tunelore/links";
 
 interface ArtistStatsProps {
   artistId: string;
@@ -27,178 +31,131 @@ interface ArtistStatsProps {
 
 export default function ArtistStats({ artistId, stats }: ArtistStatsProps) {
   const blacklisted = useSelector(selectBlacklistedArtist(artistId));
+  const rank = useAPI(api.getArtistRank, artistId);
+  const live = useLive("artist", artistId);
+  const external = useExternalLink();
 
   if (!stats) {
     return <CircularProgress />;
   }
 
-  const [bestPeriod, secondBestPeriod] = stats.bestPeriod;
+  const image = stats.artist.images?.length
+    ? getAtLeastImage(stats.artist.images, 320)
+    : null;
+  const since = DateFormatter.toMonthStringYear(
+    new Date(stats.firstLast.first.played_at),
+  );
+  const spotifyUrl = stats.artist.external_urls?.spotify as string | undefined;
+  const figures: Figure[] = [
+    { label: "Plays", value: stats.total.count.toLocaleString() },
+    { label: "Rank", value: rank ? `#${rank.index + 1}` : "–" },
+  ];
+  if (live && live.count > 0) {
+    figures.push({
+      label: "Seen live",
+      value: `${live.count}×`,
+      href: "#live",
+      live: true,
+    });
+  }
 
   return (
-    <div>
-      <Header
-        left={
-          <IdealImage
-            className={s.headerimage}
-            images={stats.artist.images}
-            size={60}
-            alt="Artist"
-          />
-        }
-        right={
-          <ArtistContextMenu
-            artistId={stats.artist.id}
-            artistName={stats.artist.name}
-            blacklisted={blacklisted}
-          />
-        }
+    <DetailPage>
+      <DetailHero
+        image={image}
+        round
+        chips={stats.artist.genres.slice(0, 3).map((g) => (
+          <HeroChip key={g}>{g}</HeroChip>
+        ))}
         title={stats.artist.name}
-        subtitle={stats.artist.genres.join(", ")}
-        hideInterval
+        lines={[`Listening since ${since}`]}
+        actions={
+          <>
+            {spotifyUrl && (
+              <Button variant="contained" {...external(spotifyUrl)}>
+                Open in Spotify
+              </Button>
+            )}
+            <ArtistContextMenu
+              artistId={stats.artist.id}
+              artistName={stats.artist.name}
+              blacklisted={blacklisted}
+            />
+          </>
+        }
       />
-      <div className={s.content}>
-        <div className={s.header}>
-          <ArtistRank artistId={artistId} />
-        </div>
-        <Grid
-          container
-          sx={{ justifyContent: "flex-start", alignItems: "flex-start" }}
-          spacing={2}
-          style={{ marginTop: 0 }}>
-          <Grid
-            container
-            size={{ xs: 12, lg: 6 }}
-            spacing={2}
-            sx={{ justifyContent: "flex-start", alignItems: "flex-start" }}>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard title="Songs listened">
-                <Text element="strong" size="big">
-                  {stats.total.count}
-                </Text>
-              </TitleCard>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <FirstAndLast
-                firstImages={stats.firstLast.first.track.album.images}
-                lastImages={stats.firstLast.last.track.album.images}
-                firstDate={new Date(stats.firstLast.first.played_at)}
-                lastDate={new Date(stats.firstLast.last.played_at)}
-                firstElement={
-                  <InlineTrack
-                    track={stats.firstLast.first.track}
-                    size="normal"
-                  />
-                }
-                lastElement={
-                  <InlineTrack
-                    track={stats.firstLast.last.track}
-                    size="normal"
-                  />
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard
-                title={`Top two months you listened to ${stats.artist.name}`}>
-                {bestPeriod && (
-                  <div className={s.bestperiod}>
-                    <Text element="strong" size="normal">
-                      {DateFormatter.toMonthStringYear(
-                        buildFromDateId(bestPeriod._id),
-                      )}
-                    </Text>
-                    <Text size="normal">
-                      {bestPeriod.count} times (
-                      {Math.floor((bestPeriod.count / bestPeriod.total) * 100)}%
-                      of total time)
-                    </Text>
-                  </div>
-                )}
-                {secondBestPeriod && (
-                  <div className={s.bestperiod}>
-                    <Text element="strong" size="normal">
-                      {DateFormatter.toMonthStringYear(
-                        buildFromDateId(secondBestPeriod._id),
-                      )}
-                    </Text>
-                    <Text size="normal">
-                      {secondBestPeriod.count} times (
-                      {Math.floor(
-                        (secondBestPeriod.count / secondBestPeriod.total) * 100,
-                      )}
-                      % of total time)
-                    </Text>
-                  </div>
-                )}
-              </TitleCard>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <DayRepartition
-                stats={stats.dayRepartition}
-                className={s.chart}
-              />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <LiveCard kind="artist" id={artistId} />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <ArtistRadar artistId={artistId} />
-            </Grid>
+      <FigureTiles figures={figures} />
+      <Grid container spacing={2} sx={{ alignItems: "flex-start" }}>
+        <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
+          <Grid size={{ xs: 12 }}>
+            <TitleCard
+              title="Most played songs"
+              right={
+                <MostListenedTracksContextMenuButton artistId={artistId} />
+              }>
+              {stats.mostListened.map((ml, k) => (
+                <MediaRow
+                  key={ml.track.id}
+                  to={`/song/${ml.track.id}`}
+                  rank={k + 1}
+                  image={cover(ml.track.album.images)}
+                  title={ml.track.name}
+                  sub={ml.track.album.name}
+                  right={ml.count.toLocaleString()}
+                />
+              ))}
+            </TitleCard>
           </Grid>
-          <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard
-                title="Most listened tracks"
-                right={
-                  <MostListenedTracksContextMenuButton artistId={artistId} />
-                }>
-                {stats.mostListened.map((ml, k) => (
-                  <div key={ml.track.id} className={s.ml}>
-                    <Text element="strong" className={s.mlrank} size="big">
-                      #{k + 1}
-                    </Text>
-                    <ImageTwoLines
-                      image={
-                        <IdealImage
-                          className={s.cardimg}
-                          images={ml.track.album.images}
-                          size={48}
-                          alt="album cover"
-                        />
-                      }
-                      first={<InlineTrack track={ml.track} size="normal" />}
-                      second={`${ml.count} times`}
-                    />
-                  </div>
-                ))}
-              </TitleCard>
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TitleCard title="Most listened albums">
-                {stats.albumMostListened.map((ml, k) => (
-                  <div key={ml.album.id} className={s.ml}>
-                    <Text element="strong" className={s.mlrank} size="big">
-                      #{k + 1}
-                    </Text>
-                    <ImageTwoLines
-                      image={
-                        <IdealImage
-                          className={s.cardimg}
-                          images={ml.album.images}
-                          size={48}
-                          alt="album cover"
-                        />
-                      }
-                      first={<InlineAlbum album={ml.album} size="normal" />}
-                      second={`${ml.count} times`}
-                    />
-                  </div>
-                ))}
-              </TitleCard>
-            </Grid>
+          <Grid size={{ xs: 12 }}>
+            <TitleCard title="Most played albums">
+              {stats.albumMostListened.map((ml, k) => (
+                <MediaRow
+                  key={ml.album.id}
+                  to={`/album/${ml.album.id}`}
+                  rank={k + 1}
+                  image={cover(ml.album.images)}
+                  title={ml.album.name}
+                  sub={ml.album.release_date?.slice(0, 4)}
+                  right={ml.count.toLocaleString()}
+                />
+              ))}
+            </TitleCard>
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <LiveCard kind="artist" data={live} />
           </Grid>
         </Grid>
-      </div>
-    </div>
+        <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
+          <Grid size={{ xs: 12 }}>
+            <TitleCard title="Your top months">
+              <TopMonths periods={stats.bestPeriod} />
+            </TitleCard>
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <FirstAndLast
+              firstImages={stats.firstLast.first.track.album.images}
+              lastImages={stats.firstLast.last.track.album.images}
+              firstDate={new Date(stats.firstLast.first.played_at)}
+              lastDate={new Date(stats.firstLast.last.played_at)}
+              firstElement={
+                <InlineTrack track={stats.firstLast.first.track} size="normal" />
+              }
+              lastElement={
+                <InlineTrack track={stats.firstLast.last.track} size="normal" />
+              }
+            />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <DayRepartition stats={stats.dayRepartition} className={s.chart} />
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <ArtistRadar artistId={artistId} />
+          </Grid>
+        </Grid>
+      </Grid>
+    </DetailPage>
   );
 }
+
+const cover = (images: SpotifyImage[] | undefined) =>
+  images?.length ? getAtLeastImage(images, 48) : null;

@@ -1,0 +1,121 @@
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.image {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 320px;
+  border-radius: var(--tl-radius-card);
+  object-fit: cover;
+  background: var(--tl-surface);
+}
+
+.empty {
+  max-width: 320px;
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip,
+.chipAccent {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--tl-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chip {
+  border: 1px solid var(--tl-border-strong);
+  color: var(--tl-text-muted);
+}
+
+.chipAccent {
+  background: var(--tl-teal-tint);
+  color: var(--tl-teal);
+  font-weight: 700;
+}
+
+.title {
+  margin: 0;
+  font: 800 32px/1.1 var(--tl-font-display);
+  overflow-wrap: anywhere;
+}
+
+.line {
+  color: var(--tl-text-muted);
+  font-size: 14px;
+}
+
+.line a {
+  color: var(--tl-teal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.actions > * {
+  min-height: 48px;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 28px;
+  }
+
+  .image {
+    flex: none;
+    width: 220px;
+    height: 220px;
+  }
+
+  .round {
+    border-radius: 50%;
+  }
+
+  .title {
+    font-size: 44px;
+  }
+
+  .actions {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 180px);
+  }
+}
+
+/* Page wrapper for the detail pages, which have no Header. */
+.page {
+  padding: 24px 24px 40px;
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: 16px 16px 24px;
+  }
+}
