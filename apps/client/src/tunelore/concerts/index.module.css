@@ -772,6 +772,27 @@
   text-transform: uppercase;
 }
 
+.rowSquare {
+  width: 56px;
+  height: 56px;
+}
+
+.rowNew {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  height: 18px;
+  padding: 0 6px;
+  border: 2px solid var(--tl-surface);
+  border-radius: var(--tl-radius-pill);
+  background: var(--tl-teal);
+  color: var(--tl-on-accent);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
 .rowGoing {
   position: absolute;
   top: -6px;

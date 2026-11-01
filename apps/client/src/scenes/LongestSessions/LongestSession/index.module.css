@@ -1,9 +1,70 @@
-.accordion {
-  border: 1px solid var(--hover);
+/* Tunelore: each session is a card */
+.accordion:global(.MuiAccordion-root) {
+  border: 0;
+  border-radius: var(--tl-radius-card) !important;
+  background: var(--tl-surface);
 }
 
-.accordion:not(:first-of-type) {
-  margin-top: -1px;
+.accordion:global(.MuiAccordion-root)::before {
+  display: none;
+}
+
+.accordion + .accordion {
+  margin-top: 12px;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.texts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.length {
+  font: 800 22px var(--tl-font-display);
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--tl-text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.rank {
+  color: var(--tl-text-faint);
+  font: 800 15px var(--tl-font-display);
+}
+
+.covers {
+  display: flex;
+}
+
+.covers img {
+  width: 28px;
+  height: 28px;
+  margin-left: -8px;
+  border: 2px solid var(--tl-surface);
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .line {

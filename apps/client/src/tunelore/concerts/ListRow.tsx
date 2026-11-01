@@ -18,9 +18,15 @@ interface ListRowProps {
   extra?: ReactNode;
   posterSrc: string | null;
   going?: boolean;
-  festival?: boolean;
-  /** A link to a page, or a button that opens something on this one. */
+  /** Label over the poster's bottom edge, e.g. "Festival", "EP". */
+  badge?: string;
+  /** Small "NEW" marker on the poster. */
+  isNew?: boolean;
+  /** Square covers (releases) instead of portrait posters. */
+  square?: boolean;
+  /** A page in the app, an outside link, or a button that opens something here. */
   to?: string;
+  href?: { href: string; target?: string; rel?: string };
   onClick?: () => void;
 }
 
@@ -34,11 +40,18 @@ export default function ListRow({
   extra,
   posterSrc,
   going,
-  festival,
+  badge,
+  isNew,
+  square,
   to,
+  href,
   onClick,
 }: ListRowProps) {
-  const tile = dateTile(date, DateFormatter.locale());
+  const parsed = dateTile(date, DateFormatter.locale());
+  // Year-only dates (some releases): a dash for the day, the year below.
+  const tile = parsed.day
+    ? parsed
+    : { weekday: "", day: "–", month: date.slice(0, 4) };
   const body = (
     <>
       <span className={past ? s.tilePast : s.tile} aria-hidden>
@@ -65,13 +78,14 @@ export default function ListRow({
         )}
         {extra}
       </span>
-      <span className={s.rowPoster}>
+      <span className={square ? `${s.rowPoster} ${s.rowSquare}` : s.rowPoster}>
         {posterSrc ? (
           <img src={posterSrc} alt="" loading="lazy" />
         ) : (
           <span className={s.rowPosterEmpty} />
         )}
-        {festival && <span className={s.rowFestival}>Festival</span>}
+        {badge && <span className={s.rowFestival}>{badge}</span>}
+        {isNew && <span className={s.rowNew}>New</span>}
         {going && (
           <span className={s.rowGoing} title="Going">
             <CheckRounded />
@@ -81,11 +95,21 @@ export default function ListRow({
       </span>
     </>
   );
-  return to ? (
-    <Link to={to} className={s.listRow}>
-      {body}
-    </Link>
-  ) : (
+  if (to) {
+    return (
+      <Link to={to} className={s.listRow}>
+        {body}
+      </Link>
+    );
+  }
+  if (href) {
+    return (
+      <a {...href} className={s.listRow}>
+        {body}
+      </a>
+    );
+  }
+  return (
     <button type="button" className={s.listRow} onClick={onClick}>
       {body}
     </button>

@@ -45,7 +45,7 @@ export default function ConcertRow({
         )
       }
       posterSrc={apiAsset(item.posterUrl)}
-      festival={event.isFestival}
+      badge={event.isFestival ? "Festival" : undefined}
     />
   );
 }
