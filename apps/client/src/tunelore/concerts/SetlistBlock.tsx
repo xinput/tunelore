@@ -8,16 +8,24 @@ import s from "./index.module.css";
 interface Props {
   event: ConcertEventDto;
   canEdit: boolean;
+  /** Shown when there is no setlist yet. */
+  emptyText?: string;
   onHideStage: (venueId: string) => void;
 }
 
 /** Setlists of a show, or of a festival by day and stage. */
-export default function SetlistBlock({ event, canEdit, onHideStage }: Props) {
+export default function SetlistBlock({
+  event,
+  canEdit,
+  emptyText,
+  onHideStage,
+}: Props) {
   const days = groupSetlists(event.setlists, event.hiddenVenues);
   if (days.length === 0) {
     return (
       <p className={s.note}>
-        No setlists yet. setlist.fm is checked again in the days after the show.
+        {emptyText ??
+          "No setlists yet. setlist.fm is checked again in the days after the show."}
       </p>
     );
   }

@@ -3,9 +3,15 @@ import { describe, expect, it } from "vitest";
 import type { ConcertListItemDto } from "../types";
 import {
   concertStart,
+  hasStarted,
+  initials,
   isAwaitingAnswer,
+  isPast,
   listingNote,
+  scoreFromStars,
+  starsFromScore,
   statusLabel,
+  whenLabel,
 } from "./status";
 
 function item(
@@ -68,5 +74,76 @@ describe("listingNote", () => {
     expect(
       listingNote({ source: "setlistfm", eventimListed: false }),
     ).toBeNull();
+  });
+});
+
+const at = (iso: string) => new Date(`${iso}T12:00:00`);
+const ev = (date: string, endDate: string | null = null) => ({ date, endDate });
+
+describe("isPast", () => {
+  it("is false on the day of the show and true the day after", () => {
+    expect(isPast(ev("2026-11-21"), at("2026-11-21"))).toBe(false);
+    expect(isPast(ev("2026-11-21"), at("2026-11-22"))).toBe(true);
+  });
+
+  it("uses the last day of a festival", () => {
+    const fest = ev("2026-06-05", "2026-06-07");
+    expect(isPast(fest, at("2026-06-07"))).toBe(false);
+    expect(isPast(fest, at("2026-06-08"))).toBe(true);
+  });
+});
+
+describe("whenLabel", () => {
+  it.each([
+    ["2026-11-21", "Today"],
+    ["2026-11-22", "Tomorrow"],
+    ["2026-12-01", "In 10 days"],
+    ["2026-12-12", "In 3 weeks"],
+    ["2027-03-21", "In 4 months"],
+    ["2026-11-20", "Yesterday"],
+    ["2026-11-16", "5 days ago"],
+    ["2026-10-24", "4 weeks ago"],
+    ["2026-05-21", "6 months ago"],
+    ["2024-11-01", "2 years ago"],
+  ])("%s is %s on 2026-11-21", (date, label) => {
+    expect(whenLabel(ev(date), at("2026-11-21"))).toBe(label);
+  });
+
+  it("is Now on during a festival", () => {
+    expect(whenLabel(ev("2026-11-20", "2026-11-22"), at("2026-11-21"))).toBe(
+      "Now on",
+    );
+  });
+});
+
+describe("stars and score", () => {
+  it("shows a score out of 10 as stars out of 5", () => {
+    expect(starsFromScore(9)).toBe(4.5);
+    expect(starsFromScore(null)).toBeNull();
+  });
+
+  it("stores stars as a score out of 10", () => {
+    expect(scoreFromStars(4.5)).toBe(9);
+    expect(scoreFromStars(null)).toBeNull();
+  });
+});
+
+describe("initials", () => {
+  it.each([
+    ["Glass Harbor", "GH"],
+    ["NOVELISTS", "NO"],
+    ["156/Silence", "15"],
+    ["The Devil Wears Prada", "TD"],
+    ["", "?"],
+  ])("%s gives %s", (name, out) => {
+    expect(initials(name)).toBe(out);
+  });
+});
+
+describe("hasStarted", () => {
+  it("is true from the first day on", () => {
+    expect(hasStarted(ev("2026-11-21"), at("2026-11-20"))).toBe(false);
+    expect(hasStarted(ev("2026-11-21"), at("2026-11-21"))).toBe(true);
+    expect(hasStarted(ev("2026-11-21"), at("2027-01-01"))).toBe(true);
   });
 });
