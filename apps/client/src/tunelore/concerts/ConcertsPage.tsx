@@ -11,7 +11,7 @@ import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { EventFeedItem } from "../types";
 import ConcertStats from "./ConcertStats";
 import EventRow from "./EventRow";
-import MyConcerts, { AddConcertButton, type MineView } from "./MyConcerts";
+import MyConcerts, { type MineView } from "./MyConcerts";
 import { removeHidden } from "./removeHidden";
 
 import s from "./index.module.css";
@@ -30,7 +30,6 @@ export default function ConcertsPage() {
   const tab = (TABS.find((t) => t.key === params.get("tab"))?.key ??
     "near") as TabKey;
   const view: MineView = params.get("view") === "past" ? "past" : "upcoming";
-  const [addOpen, setAddOpen] = useState(false);
   const go = (next: TabKey, nextView: MineView = "upcoming") =>
     setParams(
       next === "near"
@@ -44,12 +43,7 @@ export default function ConcertsPage() {
   return (
     <RadarPage
       title="Concerts"
-      subtitle="Upcoming concerts near you and the ones you went to"
-      right={
-        tab === "mine" ? (
-          <AddConcertButton onClick={() => setAddOpen(true)} />
-        ) : undefined
-      }>
+      subtitle="Upcoming concerts near you and the ones you went to">
       <ToggleButtonGroup
         className={`${s.statusToggle} ${s.viewToggle}`}
         value={tab}
@@ -65,12 +59,7 @@ export default function ConcertsPage() {
       </ToggleButtonGroup>
       {tab === "near" && <NearYou />}
       {tab === "mine" && (
-        <MyConcerts
-          view={view}
-          onView={(v) => go("mine", v)}
-          addOpen={addOpen}
-          onAddClose={() => setAddOpen(false)}
-        />
+        <MyConcerts view={view} onView={(v) => go("mine", v)} />
       )}
       {tab === "stats" && <ConcertStats />}
     </RadarPage>
