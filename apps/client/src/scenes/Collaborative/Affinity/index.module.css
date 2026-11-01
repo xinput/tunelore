@@ -1,21 +1,14 @@
 .root {
-  margin: auto;
-  height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
 .content {
-  flex-grow: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
   flex-direction: column;
-}
-
-.content > div {
-  width: 100%;
-  text-align: center;
+  align-items: center;
+  gap: 16px;
+  padding: var(--page-padding);
 }
 
 .title {
@@ -25,84 +18,94 @@
   gap: 8px;
 }
 
-.question {
-  margin-left: 8px;
-  color: grey;
+/* Tunelore: one card with the choices, in the concert section's style */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 560px;
+  padding: 20px;
+  border-radius: var(--tl-radius-card);
+  background: var(--tl-surface);
+  box-sizing: border-box;
 }
 
-.accountselection {
-  margin: auto;
-  width: 40%;
-  margin-bottom: 32px;
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .section {
-  text-align: left;
-  margin-left: 8px;
-  margin-bottom: 8px;
+  margin: 0;
+  color: var(--tl-text-muted);
+  font: 700 12px var(--tl-font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.account {
-  padding-left: 8px;
+.people {
   display: flex;
-  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.person {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  transition: all 250ms;
-  border-radius: 6px;
-  border: none;
-  outline: none;
-  font-size: unset;
-  background-color: transparent;
-  width: 100%;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px 0 4px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: var(--tl-radius-pill);
+  background: transparent;
+  color: var(--tl-text-muted);
+  font: 500 14px var(--tl-font-body);
   cursor: pointer;
 }
 
-.account:hover {
-  background-color: var(--tl-surface-hover);
+.person:disabled {
+  cursor: default;
 }
 
-.modeselection {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 40%;
-  margin: auto;
-  margin-bottom: 8px;
+.personOn {
+  border-color: var(--tl-teal);
+  background: var(--tl-teal-tint);
+  color: var(--tl-teal);
+  font-weight: 600;
 }
 
-.typeselection {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 40%;
-  margin: auto;
-  margin-bottom: 8px;
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--tl-surface-hover);
+  font-size: 12px;
+  font-weight: 700;
 }
 
-.timeselection {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  width: 40%;
-  margin: auto;
-  margin-bottom: 32px;
+/* Doubled classes beat the theme's toggle styles. */
+.segmented:global(.MuiToggleButtonGroup-root) {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--tl-bg-raised);
 }
 
-@media screen and (max-width: 500px) {
-  .accountselection {
-    width: 90%;
-  }
-  .modeselection {
-    width: 90%;
-  }
-  .typeselection {
-    width: 90%;
-  }
-  .timeselection {
-    width: 90%;
-  }
+.segmented :global(.MuiToggleButton-root.MuiToggleButton-root) {
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px !important;
+  color: var(--tl-text-muted);
+  font-weight: 500;
+}
+
+.segmented :global(.MuiToggleButton-root.Mui-selected.Mui-selected) {
+  background: var(--tl-surface-hover);
+  box-shadow: none;
+  color: var(--tl-teal);
+  font-weight: 600;
 }
