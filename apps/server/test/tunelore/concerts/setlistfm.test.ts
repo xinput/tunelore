@@ -17,7 +17,7 @@ import { fixture } from "./fixtures";
 const RAMMSTEIN_MBID = "b2d122f9-eadb-4930-a196-8f221eeb0c66";
 
 function client() {
-  return createSetlistfmClient({ apiKey: "k" });
+  return createSetlistfmClient({ apiKey: "k", minGapMs: 0, retryAfterMs: 0 });
 }
 
 beforeEach(() => {
@@ -78,6 +78,34 @@ describe("setlist.fm client", () => {
     await expect(
       client().searchSetlists({ cityName: "X" }),
     ).rejects.toBeInstanceOf(SetlistfmError);
+  });
+
+  it("retries once after a 429", async () => {
+    let calls = 0;
+    stubFetch(() =>
+      ++calls === 1
+        ? new Response("slow down", { status: 429 })
+        : jsonResponse({ setlist: [], total: 3 }),
+    );
+    const r = await client().searchSetlists({ cityName: "X" });
+    expect(r.total).toBe(3);
+    expect(calls).toBe(2);
+  });
+
+  it("spaces requests to stay under the rate limit", async () => {
+    const at: number[] = [];
+    stubFetch(() => {
+      at.push(Date.now());
+      return jsonResponse({ setlist: [], total: 0 });
+    });
+    const c = createSetlistfmClient({ apiKey: "k", minGapMs: 80 });
+    await Promise.all([
+      c.searchSetlists({ p: 1 }),
+      c.searchSetlists({ p: 2 }),
+      c.searchSetlists({ p: 3 }),
+    ]);
+    expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(75);
+    expect(at[2]! - at[1]!).toBeGreaterThanOrEqual(75);
   });
 
   it("resolves the artist by exact name, not the first fuzzy hit", async () => {

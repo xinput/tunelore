@@ -16,6 +16,10 @@ export const RESULTS_PER_PAGE = 20;
 /** A festival day of a big festival rarely has more than 100 setlists. */
 const MAX_DAY_PAGES = 5;
 const ARTIST_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+/** setlist.fm allows about 2 requests per second per key. */
+const MIN_GAP_MS = 600;
+/** Wait before the one retry after a 429, unless Retry-After says more. */
+const RETRY_AFTER_MS = 1500;
 const STAGE_RE = /(^|[^\p{L}])(stage|bühne|buhne|tent|zelt)($|[^\p{L}])/iu;
 
 export class SetlistfmError extends Error {
@@ -163,15 +167,47 @@ type RawPage = {
   itemsPerPage?: number;
 };
 
+function sleep(ms: number): Promise<void> {
+  return ms > 0
+    ? new Promise((resolve) => setTimeout(resolve, ms))
+    : Promise.resolve();
+}
+
 export function createSetlistfmClient(opts: {
   apiKey: string;
   timeoutMs?: number;
+  minGapMs?: number;
+  retryAfterMs?: number;
 }): SetlistfmClient {
   const timeoutMs = opts.timeoutMs ?? 15_000;
+  const minGapMs = opts.minGapMs ?? MIN_GAP_MS;
+  const retryAfterMs = opts.retryAfterMs ?? RETRY_AFTER_MS;
+  // Requests leave one at a time, at least minGapMs apart
+  let queue: Promise<unknown> = Promise.resolve();
+  let lastAt = 0;
   const artistCache = new Map<
     string,
     { at: number; artist: SfmArtist | null }
   >();
+
+  function send(url: URL): Promise<Response> {
+    const turn = queue.then(async () => {
+      await sleep(lastAt + minGapMs - Date.now());
+      lastAt = Date.now();
+      try {
+        return await fetch(url.toString(), {
+          headers: { "x-api-key": opts.apiKey, Accept: "application/json" },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (e) {
+        throw new SetlistfmError(
+          `setlist.fm request failed: ${(e as Error).message}`,
+        );
+      }
+    });
+    queue = turn.catch(() => undefined);
+    return turn;
+  }
 
   async function get(
     path: string,
@@ -180,16 +216,11 @@ export function createSetlistfmClient(opts: {
     const url = new URL(`${BASE_URL}${path}`);
     for (const [k, v] of Object.entries(params))
       url.searchParams.set(k, String(v));
-    let res: Response;
-    try {
-      res = await fetch(url.toString(), {
-        headers: { "x-api-key": opts.apiKey, Accept: "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (e) {
-      throw new SetlistfmError(
-        `setlist.fm request failed: ${(e as Error).message}`,
-      );
+    let res = await send(url);
+    if (res.status === 429) {
+      const after = Number(res.headers.get("retry-after")) * 1000 || 0;
+      await sleep(Math.max(retryAfterMs, after));
+      res = await send(url);
     }
     // setlist.fm answers 404 for searches without results
     if (res.status === 404) return {};
