@@ -29,7 +29,7 @@ services:
       API_ENDPOINT: ${API_ENDPOINT}
 
   mongo:
-    image: mongo:8
+    image: mongo:9
     restart: unless-stopped
     volumes:
       - ./tunelore_db:/data/db
