@@ -317,11 +317,38 @@ export interface PosterCandidateDto {
 export interface ConcertStatsDto {
   count: number;
   perYear: { year: number; count: number }[];
-  topArtists: { name: string; count: number }[];
+  /** artistId / trackId: the Spotify ids when the name is in the library. */
+  topArtists: { name: string; count: number; artistId: string | null }[];
   topVenues: { name: string; count: number }[];
   topCities: { name: string; count: number }[];
-  topSongs: { song: string; artist: string; count: number }[];
+  topSongs: {
+    song: string;
+    artist: string;
+    count: number;
+    artistId: string | null;
+    trackId: string | null;
+  }[];
   songsHeard: number;
+}
+
+/** A concert the user went to, as "Seen live" lists it. */
+export interface LiveConcertDto {
+  key: string;
+  title: string;
+  date: string;
+  venueName: string;
+  city: string;
+  posterUrl: string | null;
+  score: number | null;
+  /** Songs only: "Opener", "Encore", "Song 4 of 17". */
+  slot?: string;
+}
+
+export interface LiveDto {
+  count: number;
+  /** Artists only. */
+  songsHeard?: number;
+  concerts: LiveConcertDto[];
 }
 
 export interface ImportSummaryDto {

@@ -80,12 +80,12 @@ function cityCounts(events: ConcertEvent[]): Map<string, number> {
   return new Map([...counts].map(([k, n]) => [labels.get(k)!, n]));
 }
 
-function actName(setlistKey: string): string {
+export function actName(setlistKey: string): string {
   return setlistKey.split(DATED_KEY_SEPARATOR)[0] ?? setlistKey;
 }
 
 /** The acts of a concert, each once. */
-function acts(e: ConcertEvent): string[] {
+export function acts(e: ConcertEvent): string[] {
   const keys = Object.keys(e.setlists ?? {});
   return [
     ...new Set(
@@ -94,13 +94,13 @@ function acts(e: ConcertEvent): string[] {
   ];
 }
 
-/** Figures over the user's completed concerts, or null without any. */
-export async function concertStats(
+/** The concerts the user went to, each with its entry, in entry order. */
+export async function completedConcerts(
   userId: Types.ObjectId,
-): Promise<ConcertStats | null> {
+): Promise<{ event: ConcertEvent; score: number | null }[]> {
   const entries = await ConcertModel.find(
     { userId, status: "completed" },
-    { eventKey: 1 },
+    { eventKey: 1, score: 1 },
   ).lean();
   const byKey = new Map(
     (
@@ -109,9 +109,17 @@ export async function concertStats(
       }).lean<ConcertEvent[]>()
     ).map((e) => [e.key, e]),
   );
-  const events = entries
-    .map((e) => byKey.get(e.eventKey))
-    .filter((e) => e !== undefined);
+  return entries.flatMap((e) => {
+    const event = byKey.get(e.eventKey);
+    return event ? [{ event, score: e.score ?? null }] : [];
+  });
+}
+
+/** Figures over the user's completed concerts, or null without any. */
+export async function concertStats(
+  userId: Types.ObjectId,
+): Promise<ConcertStats | null> {
+  const events = (await completedConcerts(userId)).map((c) => c.event);
   if (events.length === 0) return null;
 
   const years = new Map<string, number>();
