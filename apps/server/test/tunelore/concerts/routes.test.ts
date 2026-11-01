@@ -203,6 +203,34 @@ describe("concert routes", () => {
     ).toBe(204);
   });
 
+  it("festival name can be set by a user who tracks the event, and undone", async () => {
+    stubFetch(() => jsonResponse({}, 404));
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(eventDoc("setlistfm:v_2026-06-26"));
+    const url = "/tunelore/concerts/events/setlistfm:v_2026-06-26/festival";
+    const name = { name: "  Vainstream Rockfest 2026 " };
+    expect(
+      (await request(app).put(url).set("Cookie", cookie).send(name)).status,
+    ).toBe(404);
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "setlistfm:v_2026-06-26",
+      status: "completed",
+    });
+    expect(
+      (await request(app).put(url).set("Cookie", cookie).send({ name: " " }))
+        .status,
+    ).toBe(400);
+    const put = await request(app).put(url).set("Cookie", cookie).send(name);
+    expect(put.status).toBe(200);
+    expect(put.body.title).toBe("Vainstream Rockfest 2026");
+    expect(put.body.isFestival).toBe(true);
+    const del = await request(app).delete(url).set("Cookie", cookie);
+    expect(del.status).toBe(200);
+    expect(del.body.title).toBe("Paleface Swiss - Cursed Tour 2026");
+    expect(del.body.originalTitle).toBeNull();
+  });
+
   it("poster upload stores a webp and serves it", async () => {
     const { user, cookie } = await login();
     await ConcertEventModel.create(eventDoc("eventim:1"));

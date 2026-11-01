@@ -10,7 +10,9 @@ import {
   getDetail,
   hideStage,
   listMine,
+  nameFestival,
   trackConcert,
+  unnameFestival,
   updateEntry,
   upsertEvent,
 } from "../../../src/tunelore/concerts/store";
@@ -140,6 +142,28 @@ describe("concert store", () => {
     const e = (await ConcertEventModel.findOne({ key: "eventim:f" }).lean())!;
     expect(e.hiddenVenues).toEqual(["stage2"]);
     expect(Object.keys(e.setlists)).toEqual(["Rammstein"]);
+  });
+
+  it("nameFestival renames, marks a festival and keeps the first title", async () => {
+    await upsertEvent(snap("setlistfm:v_2026-06-26", "2026-06-26"));
+    const before = (await ConcertEventModel.findOne().lean())!.title;
+    await nameFestival("setlistfm:v_2026-06-26", "Vainstream 2026");
+    await nameFestival("setlistfm:v_2026-06-26", "Vainstream Rockfest 2026");
+    const e = (await ConcertEventModel.findOne().lean())!;
+    expect(e.title).toBe("Vainstream Rockfest 2026");
+    expect(e.originalTitle).toBe(before);
+    expect(e.isFestival).toBe(true);
+  });
+
+  it("unnameFestival restores the title", async () => {
+    await upsertEvent(snap("setlistfm:v_2026-06-26", "2026-06-26"));
+    const before = (await ConcertEventModel.findOne().lean())!.title;
+    await nameFestival("setlistfm:v_2026-06-26", "Vainstream Rockfest 2026");
+    await unnameFestival("setlistfm:v_2026-06-26");
+    const e = (await ConcertEventModel.findOne().lean())!;
+    expect(e.title).toBe(before);
+    expect(e.originalTitle).toBeNull();
+    expect(e.isFestival).toBe(false);
   });
 
   it("another user's entry is invisible", async () => {

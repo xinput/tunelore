@@ -429,6 +429,7 @@ const concertEventSchema = new Schema<ConcertEvent>(
     source: { type: String, enum: ["eventim", "setlistfm"], required: true },
     sourceId: { type: String, required: true },
     title: { type: String, required: true },
+    originalTitle: { type: String, default: null },
     date: { type: String, required: true },
     endDate: { type: String, default: null },
     time: { type: String, default: null },

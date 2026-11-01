@@ -25,7 +25,7 @@ import { concertsEnv } from "./env";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
 import { linkStats, liveForArtist, liveForSong } from "./live";
-import { pickerCandidates } from "./posters/search";
+import { findPoster, pickerCandidates } from "./posters/search";
 import {
   isAllowedPosterUrl,
   MAX_UPLOAD_BYTES,
@@ -37,7 +37,7 @@ import {
 } from "./posters/store";
 import { resolveSnapshot, searchConcerts } from "./search";
 import { getSetlistfmClient } from "./setlistfm";
-import { promoteFestival, refreshSetlists } from "./setlists";
+import { promoteFestival, refreshSetlists, syncEvent } from "./setlists";
 import { fromTlEvent } from "./snapshot";
 import { concertStats } from "./stats";
 import {
@@ -45,8 +45,10 @@ import {
   getDetail,
   hideStage,
   listMine,
+  nameFestival,
   posterUrl,
   trackConcert,
+  unnameFestival,
   updateEntry,
 } from "./store";
 
@@ -96,6 +98,7 @@ const entryPatchSchema = z.object({
   endDate: z.coerce.date().nullable().optional(),
 });
 const hideStageSchema = z.object({ venueId: z.string().min(1).max(64) });
+const festivalSchema = z.object({ name: z.string().trim().min(1).max(120) });
 const posterPickSchema = z.object({ imageUrl: z.url().max(2000) });
 const setlistfmImportSchema = z.object({
   username: z
@@ -234,6 +237,38 @@ router.post("/events/:key/hide-stage", logged, async (req, res) => {
   }
   await hideStage(key, venueId);
   res.status(204).end();
+});
+
+router.put("/events/:key/festival", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  const { name } = validate(req.body, festivalSchema);
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return;
+  }
+  const event = await nameFestival(key, name);
+  if (!event) {
+    res.status(404).end();
+    return;
+  }
+  // The rest of the lineup, and a poster that names the festival
+  const now = new Date();
+  inBackground("festival setlists", () => syncEvent(event, now));
+  if (!event.posterId) inBackground("poster", () => findPoster(event, now));
+  res.send(event);
+});
+
+router.delete("/events/:key/festival", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return;
+  }
+  const event = await unnameFestival(key);
+  if (!event) res.status(404).end();
+  else res.send(event);
 });
 
 router.get("/events/:key/posters", logged, async (req, res) => {

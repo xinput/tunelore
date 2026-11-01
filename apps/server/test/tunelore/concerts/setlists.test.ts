@@ -169,6 +169,21 @@ describe("syncEvent", () => {
   });
 });
 
+describe("syncEvent for a festival named by hand", () => {
+  it("reads its own venue, not every show in the city", async () => {
+    const f = stubFetch(() => jsonResponse(DAY));
+    const e = await stored({
+      isFestival: true,
+      title: "Vainstream Rockfest 2026",
+      originalTitle: "Rise Against - Europe 2026",
+    });
+    await syncEvent(e, new Date());
+    const url = new URL(f.mock.calls[0]![0] as string);
+    expect(url.searchParams.get("venueId")).toBe("4bd78fbe");
+    expect(url.searchParams.get("cityName")).toBeNull();
+  });
+});
+
 describe("runSetlistSync", () => {
   it("checks due events with a planning or completed entry only", async () => {
     stubFetch(() => jsonResponse(DAY));
