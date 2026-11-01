@@ -23,6 +23,7 @@ export function presetStart(name: PresetName, now: Date): Date {
 const LABELS: Record<string, string> = {
   "This week": "Last 7 days",
   "This month": "Last 30 days",
+  All: "All time",
 };
 
 const SHORT_LABELS: Record<string, string> = {

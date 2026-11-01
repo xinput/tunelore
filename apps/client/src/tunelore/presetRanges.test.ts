@@ -24,7 +24,7 @@ describe("preset labels", () => {
     expect(presetLabel("This week")).toBe("Last 7 days");
     expect(presetLabel("This month")).toBe("Last 30 days");
     expect(presetLabel("This year")).toBe("This year");
-    expect(presetLabel("All")).toBe("All");
+    expect(presetLabel("All")).toBe("All time");
   });
 
   it("has short labels for narrow screens", () => {

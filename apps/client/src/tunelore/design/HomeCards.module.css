@@ -1,0 +1,19 @@
+.card {
+  height: 100%;
+}
+
+.empty {
+  margin: 8px 0;
+  color: var(--tl-text-muted);
+  font-size: 14px;
+}
+
+.seeAll {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--tl-teal);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}

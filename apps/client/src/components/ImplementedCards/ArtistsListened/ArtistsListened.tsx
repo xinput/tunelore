@@ -1,19 +1,15 @@
 import { useSelector } from "react-redux";
-import clsx from "clsx";
-import { Skeleton } from "@mui/material";
 import { api } from "../../../services/apis/api";
 import { useAPI } from "../../../services/hooks/hooks";
 import { Timesplit } from "../../../services/types";
-import TitleCard from "../../TitleCard";
 import { ImplementedCardProps } from "../types";
-import s from "../index.module.css";
 import { getLastPeriod, getPercentMore } from "../../../services/stats";
 import { selectRawIntervalDetail } from "../../../services/redux/modules/user/selector";
-import Text from "../../Text";
+import StatTile from "../../../tunelore/design/StatTile";
 
 interface ArtistsListenedProps extends ImplementedCardProps {}
 
-export default function ArtistsListened({ className }: ArtistsListenedProps) {
+export default function ArtistsListened(_: ArtistsListenedProps) {
   const { interval, unit } = useSelector(selectRawIntervalDetail);
   const result = useAPI(
     api.differentArtistsPer,
@@ -29,46 +25,16 @@ export default function ArtistsListened({ className }: ArtistsListenedProps) {
     Timesplit.all,
   );
 
-  if (!result || !resultOld) {
-    return (
-      <TitleCard title="Artists listened" className={className} fade>
-        <div className={s.root}>
-          <Text size="normal">
-            <Skeleton width={50} />
-          </Text>
-          <Text size="normal">
-            <Skeleton width={200} />
-          </Text>
-        </div>
-      </TitleCard>
-    );
-  }
-
-  const count = result[0]?.differents ?? 0;
-  const oldCount = resultOld[0]?.differents ?? 0;
-
-  const percentMore = getPercentMore(oldCount, count);
+  const ready = Boolean(result && resultOld);
+  const count = result?.[0]?.differents ?? 0;
+  const oldCount = resultOld?.[0]?.differents ?? 0;
 
   return (
-    <TitleCard title="Artists listened" className={className} fade>
-      <div className={s.root}>
-        <Text size="huge">{count} different</Text>
-        <Text size="normal">
-          <Text
-            element="strong"
-            size="normal"
-            className={clsx({
-              [s.more]: percentMore >= 0,
-              [s.less]: percentMore < 0,
-            })}>
-            {Math.abs(percentMore)}%
-          </Text>
-          <Text size="normal">
-            &nbsp;
-            {percentMore < 0 ? "less" : "more"} than the previous {unit}
-          </Text>
-        </Text>
-      </div>
-    </TitleCard>
+    <StatTile
+      label="Artists"
+      value={ready ? count : null}
+      delta={ready ? getPercentMore(oldCount, count) : null}
+      unit={unit}
+    />
   );
 }
