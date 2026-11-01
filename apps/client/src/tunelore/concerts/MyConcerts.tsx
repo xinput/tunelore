@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { Button, Chip } from "@mui/material";
 
 import Loader from "../../components/Loader";
 import { concertsApi } from "../api";
@@ -8,46 +8,75 @@ import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { ConcertListItemDto } from "../types";
 import AddConcertDialog from "./AddConcertDialog";
 import ConcertRow from "./ConcertRow";
+import NextUpCard from "./NextUpCard";
 import { concertStart } from "./status";
 
+import month from "../common/MonthHeader.module.css";
 import s from "./index.module.css";
 
-/** The user's tracked concerts: upcoming soonest first, then past by year. */
+export type MineView = "upcoming" | "past";
+
+/** The user's tracked concerts: upcoming soonest first, or past by year. */
 export default function MyConcerts({
+  view,
+  onView,
   addOpen,
   onAddClose,
 }: {
+  view: MineView;
+  onView: (v: MineView) => void;
   addOpen: boolean;
   onAddClose: () => void;
 }) {
   const { data, error, reload } = useTuneloreFeed(concertsApi.mine);
-  const row = (i: ConcertListItemDto) => (
-    <ConcertRow key={i.entry._id} item={i} />
-  );
   const years = new Map<string, ConcertListItemDto[]>();
   for (const i of data?.past ?? []) {
     const y = i.event.date.slice(0, 4);
     years.set(y, [...(years.get(y) ?? []), i]);
   }
+  const [next, ...later] = data?.upcoming ?? [];
+
+  const pill = (v: MineView, label: string, count: number) => (
+    <Chip
+      label={data ? `${label} · ${count}` : label}
+      color={view === v ? "primary" : "default"}
+      variant={view === v ? "filled" : "outlined"}
+      aria-pressed={view === v}
+      onClick={() => onView(v)}
+    />
+  );
 
   return (
     <>
+      <div className={s.sortPills} role="group" aria-label="Show">
+        {pill("upcoming", "Upcoming", data?.upcoming.length ?? 0)}
+        {pill("past", "Past", data?.past.length ?? 0)}
+      </div>
       {!data && !error && <Loader />}
       {error && <RadarEmpty text="Could not load your concerts." />}
-      {data && data.upcoming.length === 0 && data.past.length === 0 && (
-        <RadarEmpty text="No concerts yet. Add one, or import your history in Settings → Concerts." />
+      {data && view === "upcoming" && !next && (
+        <RadarEmpty text="No upcoming concerts. Add one, or say you're going from Near you." />
       )}
-      {data && data.upcoming.length > 0 && (
-        <MonthGroups items={data.upcoming} date={(i) => concertStart(i.event)}>
-          {row}
-        </MonthGroups>
+      {data && view === "past" && data.past.length === 0 && (
+        <RadarEmpty text="No past concerts yet. Import your history in Settings → Concerts." />
       )}
-      {[...years.entries()].map(([year, items]) => (
-        <section key={year}>
-          <h3 className={s.yearHeader}>{year}</h3>
-          {items.map(row)}
-        </section>
-      ))}
+      {view === "upcoming" && next && (
+        <>
+          <NextUpCard item={next} />
+          <MonthGroups items={later} date={(i) => concertStart(i.event)}>
+            {(i) => <ConcertRow key={i.entry._id} item={i} />}
+          </MonthGroups>
+        </>
+      )}
+      {view === "past" &&
+        [...years.entries()].map(([year, items]) => (
+          <section key={year}>
+            <h3 className={month.root}>{year}</h3>
+            {items.map((i) => (
+              <ConcertRow key={i.entry._id} item={i} past />
+            ))}
+          </section>
+        ))}
       <AddConcertDialog
         open={addOpen}
         onClose={onAddClose}

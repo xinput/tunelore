@@ -40,7 +40,7 @@ export function titleSize(title: string): number {
   return 36;
 }
 
-function slug(text: string): string {
+export function slug(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")

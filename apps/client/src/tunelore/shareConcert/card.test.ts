@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+
+import type { ConcertListItemDto, ParsedSetlistDto } from "../types";
+import {
+  concertFileName,
+  concertNumber,
+  countdown,
+  setlistTeaser,
+} from "./card";
+
+const now = new Date(2026, 10, 1, 9, 0);
+const event = (date: string) => ({ date, endDate: null });
+
+describe("countdown", () => {
+  it("fills the week bar as the day comes closer", () => {
+    expect(countdown(event("2026-11-06"), now)).toEqual({
+      value: "5",
+      label: "days to go",
+      filled: 2,
+    });
+  });
+
+  it("uses the singular for one day", () => {
+    expect(countdown(event("2026-11-02"), now)).toEqual({
+      value: "1",
+      label: "day to go",
+      filled: 6,
+    });
+  });
+
+  it("hides the bar more than a week out", () => {
+    expect(countdown(event("2026-11-21"), now).filled).toBeNull();
+  });
+
+  it("says Tonight on the day", () => {
+    expect(countdown(event("2026-11-01"), now)).toEqual({
+      value: null,
+      label: "Tonight",
+      filled: 7,
+    });
+  });
+});
+
+const song = (name: string, tape = false) => ({
+  name,
+  cover: null,
+  with: null,
+  tape,
+  info: "",
+});
+
+function setlist(sets: ParsedSetlistDto["sets"]): ParsedSetlistDto {
+  return {
+    setlist_id: "1",
+    url: "",
+    tour: "",
+    date: "2026-10-02",
+    venue_id: "v",
+    venue_name: "E-Werk",
+    last_updated: "",
+    sets,
+  };
+}
+
+describe("setlistTeaser", () => {
+  const artists = [
+    { name: "Lumen Drift", mbid: "", headliner: false },
+    { name: "Glass Harbor", mbid: "", headliner: true },
+  ];
+
+  it("shows the headliner's first songs, the rest as a count, and the last encore song", () => {
+    const setlists = {
+      "Lumen Drift": setlist([
+        { name: "", encore: 0, songs: [song("Support")] },
+      ]),
+      "Glass Harbor": setlist([
+        {
+          name: "",
+          encore: 0,
+          songs: [song("Intro", true), song("A"), song("B"), song("C")],
+        },
+        { name: "", encore: 1, songs: [song("D"), song("E")] },
+      ]),
+    };
+    expect(setlistTeaser({ isFestival: false, artists, setlists })).toEqual({
+      songs: ["A", "B", "C"],
+      more: 2,
+      encoreLast: "E",
+    });
+  });
+
+  it("is null for festivals and shows without a setlist", () => {
+    expect(
+      setlistTeaser({ isFestival: false, artists, setlists: {} }),
+    ).toBeNull();
+    expect(
+      setlistTeaser({
+        isFestival: true,
+        artists,
+        setlists: { "Glass Harbor": setlist([]) },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("concertNumber", () => {
+  const item = (
+    key: string,
+    date: string,
+    status: ConcertListItemDto["entry"]["status"] = "completed",
+  ) => ({ entry: { status }, event: { key, date } }) as ConcertListItemDto;
+
+  it("counts the concerts the user went to, oldest first", () => {
+    const past = [
+      item("c", "2026-10-02"),
+      item("x", "2026-09-01", "dropped"),
+      item("b", "2025-05-01"),
+      item("a", "2024-01-01"),
+    ];
+    expect(concertNumber(past, "c")).toBe(3);
+    expect(concertNumber(past, "a")).toBe(1);
+  });
+
+  it("is null for a concert the user did not go to", () => {
+    expect(concertNumber([item("x", "2026-09-01", "dropped")], "x")).toBeNull();
+  });
+});
+
+describe("concertFileName", () => {
+  it("names the image after the concert", () => {
+    expect(concertFileName("Glass Harbor – Tides Europe!")).toBe(
+      "tunelore-concert-glass-harbor-tides-europe.png",
+    );
+  });
+});

@@ -1,0 +1,246 @@
+/* Concert share cards: 360×640 on the song card's base (shareSong/index.module.css). */
+
+.going,
+.went {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 32px 28px 24px;
+  box-sizing: border-box;
+}
+
+.going {
+  align-items: center;
+  text-align: center;
+}
+
+.kicker {
+  color: var(--sc-accent);
+  font: 700 12px var(--tl-font-body);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.poster {
+  position: relative;
+  flex: none;
+}
+
+.going .poster {
+  margin-top: 16px;
+}
+
+/* The baked poster (artwork.ts) with its shadow room around the box. */
+.posterArt {
+  position: absolute;
+  top: -80px;
+  left: -80px;
+}
+
+/* Fallback while the poster loads or when it could not be read. */
+.posterCss {
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(var(--sc-glow), 0.4);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.posterCss img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.posterEmpty {
+  width: 100%;
+  height: 100%;
+  background: rgba(var(--sc-glow), 0.6);
+}
+
+.goingTitle,
+.wentTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--sc-title);
+  font-family: var(--tl-font-display);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.goingTitle {
+  margin-top: 20px;
+  font-size: 26px;
+}
+
+.wentTitle {
+  margin-top: 22px;
+  font-size: 28px;
+}
+
+.meta {
+  margin-top: 8px;
+  color: var(--sc-title);
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.countdown {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.countRow {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.countValue {
+  color: var(--sc-accent);
+  font: 800 64px/0.85 var(--tl-font-display);
+}
+
+.countLabel {
+  color: var(--sc-title);
+  font: 700 13px var(--tl-font-body);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.weekBar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: 252px;
+}
+
+.weekBar i {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.weekBar i.on {
+  background: var(--sc-accent);
+}
+
+.wentTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.wentDate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.day {
+  color: var(--sc-title);
+  font: 800 46px/0.9 var(--tl-font-display);
+}
+
+.monthYear {
+  color: var(--sc-title);
+  font: 600 12px var(--tl-font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 16px;
+}
+
+.score {
+  margin-left: 8px;
+  color: var(--sc-title);
+  font: 800 16px var(--tl-font-display);
+}
+
+.setlist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sc-title);
+}
+
+.setlistHead {
+  display: flex;
+  justify-content: space-between;
+  font: 700 10px var(--tl-font-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.setlist ol {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.setlist li {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.songNo {
+  flex: none;
+  color: var(--sc-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.moreSongs {
+  opacity: 0.75;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.number {
+  color: var(--sc-title);
+  font: 700 10px var(--tl-font-body);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* ---------- dialog ---------- */
+
+.option {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin: 12px 0 0;
+}

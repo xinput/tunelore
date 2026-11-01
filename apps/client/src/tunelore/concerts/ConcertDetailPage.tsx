@@ -4,6 +4,7 @@ import {
   ConfirmationNumberOutlined,
   EventOutlined,
   ImageOutlined,
+  IosShare,
   PlaceOutlined,
   Refresh,
 } from "@mui/icons-material";
@@ -28,6 +29,7 @@ import RadarEmpty from "../common/RadarEmpty";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import { formatEventDateTime } from "../dates";
 import { downloadIcs } from "../ics";
+import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto, ConcertStatus } from "../types";
 import PosterPicker from "./PosterPicker";
 import SetlistBlock from "./SetlistBlock";
@@ -60,6 +62,7 @@ export default function ConcertDetailPage() {
   const { data: status } = useTuneloreFeed(concertsApi.status);
   const [picker, setPicker] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const notify = (level: "info" | "error" | "success", message: string) =>
     dispatch(alertMessage({ level, message }));
 
@@ -180,26 +183,32 @@ export default function ConcertDetailPage() {
               )}
             </div>
           </section>
-          {!past && (
-            <div className={s.detailActions}>
-              {event.ticketUrl && (
-                <Button
-                  variant="contained"
-                  href={event.ticketUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  startIcon={<ConfirmationNumberOutlined />}>
-                  Tickets
-                </Button>
-              )}
+          <div className={s.detailActions}>
+            {!past && event.ticketUrl && (
+              <Button
+                variant="contained"
+                href={event.ticketUrl}
+                target="_blank"
+                rel="noreferrer"
+                startIcon={<ConfirmationNumberOutlined />}>
+                Tickets
+              </Button>
+            )}
+            {!past && (
               <Button
                 variant="outlined"
                 onClick={() => downloadIcs(toIcsEvent(event))}
                 startIcon={<EventOutlined />}>
                 Calendar
               </Button>
-            </div>
-          )}
+            )}
+            <Button
+              variant="outlined"
+              onClick={() => setSharing(true)}
+              startIcon={<IosShare />}>
+              Share
+            </Button>
+          </div>
           <div className={s.detailCards}>
             <section className={s.card}>
               <h2 className={s.cardTitle}>Lineup</h2>
@@ -254,6 +263,15 @@ export default function ConcertDetailPage() {
           </div>
         </div>
       </div>
+      <ShareConcertDialog
+        concert={{
+          event,
+          posterUrl: apiAsset(data.posterUrl),
+          score: entry?.status === "completed" ? entry.score : null,
+        }}
+        open={sharing}
+        onClose={() => setSharing(false)}
+      />
       <PosterPicker
         eventKey={key}
         open={picker}

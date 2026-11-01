@@ -1,51 +1,51 @@
-import { Chip } from "@mui/material";
-import { Link } from "react-router-dom";
+import { Rating } from "@mui/material";
 
 import { apiAsset } from "../api";
-import CoverPlay from "../common/CoverPlay";
-import RadarRow from "../common/RadarRow";
-import { formatEventDateTime } from "../dates";
 import type { ConcertListItemDto } from "../types";
-import { concertStart, listingNote, statusLabel } from "./status";
+import ListRow from "./ListRow";
+import { concertStart, starsFromScore } from "./status";
+
+import s from "./index.module.css";
 
 /** One tracked concert in "My concerts"; opens its detail page. */
-export default function ConcertRow({ item }: { item: ConcertListItemDto }) {
+export default function ConcertRow({
+  item,
+  past,
+}: {
+  item: ConcertListItemDto;
+  past?: boolean;
+}) {
   const { event, entry } = item;
-  const date = formatEventDateTime(concertStart(event));
-  const meta = [date, event.city, event.venueName].filter(Boolean).join(" · ");
-  const acts = event.artists.map((a) => a.name).join(", ");
-  // A text line, not a chip: a wide chip squeezed the title link to nothing on phones.
-  const lines = [meta, acts, listingNote(event)].filter((l): l is string =>
-    Boolean(l),
-  );
+  const where = [event.venueName, event.city, past ? null : event.time]
+    .filter(Boolean)
+    .join(" · ");
+  const stars = past ? starsFromScore(entry.score) : null;
   return (
-    <RadarRow
-      media={
-        <CoverPlay
-          src={apiAsset(item.posterUrl)}
-          alt=""
-          badge={event.isFestival ? "Festival" : undefined}
-        />
+    <ListRow
+      to={`/concerts/${encodeURIComponent(event.key)}`}
+      date={concertStart(event)}
+      past={past}
+      title={event.title}
+      lines={[where]}
+      note={
+        !past && event.source === "eventim" && !event.eventimListed
+          ? "Off Eventim"
+          : null
       }
-      title={
-        <Link to={`/concerts/${encodeURIComponent(event.key)}`}>
-          {event.title}
-        </Link>
+      extra={
+        stars !== null && (
+          <Rating
+            className={s.rowStars}
+            value={stars}
+            precision={0.5}
+            size="small"
+            readOnly
+            aria-label={`Rated ${entry.score} out of 10`}
+          />
+        )
       }
-      titleAttr={event.title}
-      lines={lines}
-      lineTitles={lines}
-      actions={
-        <Chip
-          size="small"
-          variant="outlined"
-          label={
-            entry.score !== null
-              ? `${statusLabel(entry.status)} · ${entry.score}`
-              : statusLabel(entry.status)
-          }
-        />
-      }
+      posterSrc={apiAsset(item.posterUrl)}
+      festival={event.isFestival}
     />
   );
 }

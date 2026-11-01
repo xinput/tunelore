@@ -45,6 +45,11 @@ function daysBetween(from: string, to: string): number {
 
 type EventDays = Pick<ConcertEventDto, "date" | "endDate">;
 
+/** Whole days from today to the first day; negative once it has started. */
+export function daysUntil(e: Pick<ConcertEventDto, "date">, now: Date): number {
+  return daysBetween(localIsoDate(now), e.date);
+}
+
 /** The last day of the event is before today: no tickets or calendar any more. */
 export function isPast(e: EventDays, now: Date): boolean {
   return (e.endDate ?? e.date) < localIsoDate(now);
