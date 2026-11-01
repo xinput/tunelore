@@ -9,7 +9,8 @@ import s from "./RadarPage.module.css";
 interface RadarPageProps {
   title: string;
   subtitle: string;
-  cardTitle: string;
+  /** Left out when the content names itself (e.g. with tabs). */
+  cardTitle?: string;
   right?: ReactNode;
   children: ReactNode;
 }
@@ -30,7 +31,8 @@ export default function RadarPage({
       <div className={s.content}>
         <TitleCard
           noBorder
-          title={cardTitle}
+          className={!cardTitle && (stacked || !right) ? s.untitled : undefined}
+          title={cardTitle ?? ""}
           right={stacked ? undefined : right}>
           {stacked && right && <div className={s.toolbar}>{right}</div>}
           {children}

@@ -29,6 +29,9 @@ export const DateFormatter = {
       currentUsedDateFormat = format;
     }
   },
+  locale() {
+    return currentUsedDateFormat;
+  },
   fromNumberToHour(hour: number) {
     const d = new Date();
     d.setHours(hour);

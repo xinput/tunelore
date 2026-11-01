@@ -1,4 +1,4 @@
-import { Button, Tab, Tabs } from "@mui/material";
+import { Button, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -7,12 +7,11 @@ import { tuneloreApi } from "../api";
 import MonthGroups from "../common/MonthGroups";
 import RadarEmpty from "../common/RadarEmpty";
 import RadarPage from "../common/RadarPage";
-import SortSelect from "../common/SortSelect";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import type { EventFeedItem } from "../types";
 import ConcertStats from "./ConcertStats";
 import EventRow from "./EventRow";
-import MyConcerts, { AddConcertButton } from "./MyConcerts";
+import MyConcerts, { AddConcertButton, type MineView } from "./MyConcerts";
 import { removeHidden } from "./removeHidden";
 
 import s from "./index.module.css";
@@ -30,33 +29,48 @@ export default function ConcertsPage() {
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find((t) => t.key === params.get("tab"))?.key ??
     "near") as TabKey;
+  const view: MineView = params.get("view") === "past" ? "past" : "upcoming";
   const [addOpen, setAddOpen] = useState(false);
+  const go = (next: TabKey, nextView: MineView = "upcoming") =>
+    setParams(
+      next === "near"
+        ? {}
+        : next === "mine" && nextView === "past"
+          ? { tab: next, view: nextView }
+          : { tab: next },
+      { replace: true },
+    );
 
   return (
     <RadarPage
       title="Concerts"
       subtitle="Upcoming concerts near you and the ones you went to"
-      cardTitle={TABS.find((t) => t.key === tab)!.label}
       right={
         tab === "mine" ? (
           <AddConcertButton onClick={() => setAddOpen(true)} />
         ) : undefined
       }>
-      <Tabs
-        className={s.tabs}
+      <ToggleButtonGroup
+        className={`${s.statusToggle} ${s.viewToggle}`}
         value={tab}
-        onChange={(_, v: TabKey) =>
-          setParams(v === "near" ? {} : { tab: v }, { replace: true })
-        }
-        variant="scrollable"
-        allowScrollButtonsMobile>
+        exclusive
+        fullWidth
+        aria-label="Concert views"
+        onChange={(_, v: TabKey | null) => v && go(v)}>
         {TABS.map((t) => (
-          <Tab key={t.key} value={t.key} label={t.label} />
+          <ToggleButton key={t.key} value={t.key}>
+            {t.label}
+          </ToggleButton>
         ))}
-      </Tabs>
+      </ToggleButtonGroup>
       {tab === "near" && <NearYou />}
       {tab === "mine" && (
-        <MyConcerts addOpen={addOpen} onAddClose={() => setAddOpen(false)} />
+        <MyConcerts
+          view={view}
+          onView={(v) => go("mine", v)}
+          addOpen={addOpen}
+          onAddClose={() => setAddOpen(false)}
+        />
       )}
       {tab === "stats" && <ConcertStats />}
     </RadarPage>
@@ -90,15 +104,23 @@ function NearYou() {
   return (
     <>
       {events && events.length > 0 && (
-        <SortSelect
-          label="Sort by"
-          value={sort}
-          onChange={setSort}
-          options={[
-            { value: "soonest", label: "Soonest" },
-            { value: "plays", label: "Most played" },
-          ]}
-        />
+        <div className={s.sortPills} role="group" aria-label="Sort">
+          {(
+            [
+              ["soonest", "Soonest"],
+              ["plays", "Most played"],
+            ] as const
+          ).map(([value, label]) => (
+            <Chip
+              key={value}
+              label={label}
+              color={sort === value ? "primary" : "default"}
+              variant={sort === value ? "filled" : "outlined"}
+              aria-pressed={sort === value}
+              onClick={() => setSort(value)}
+            />
+          ))}
+        </div>
       )}
       {!events && !error && <Loader />}
       {error && <RadarEmpty text="Could not load concerts." />}

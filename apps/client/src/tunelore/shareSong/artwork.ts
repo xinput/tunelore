@@ -19,11 +19,32 @@ const COVER_RADIUS = 18;
 const COVER_SCALE = 3;
 export const COVER_PIXELS = (COVER_SIZE + 2 * COVER_PAD) * COVER_SCALE;
 
+/** The box the image is baked into on the card; posters are portrait. */
+export interface CoverBox {
+  width: number;
+  height: number;
+  radius: number;
+}
+
+const SQUARE: CoverBox = {
+  width: COVER_SIZE,
+  height: COVER_SIZE,
+  radius: COVER_RADIUS,
+};
+
+/** Canvas pixels of a baked cover: the box plus its shadow room, at 3x. */
+export function bakedSize(box: CoverBox): { width: number; height: number } {
+  return {
+    width: (box.width + 2 * COVER_PAD) * COVER_SCALE,
+    height: (box.height + 2 * COVER_PAD) * COVER_SCALE,
+  };
+}
+
 export interface Artwork {
   palette: CardPalette;
   /** The zoomed, blurred background at BG_WIDTH×BG_HEIGHT. */
   background: ImageData;
-  /** The rounded cover with its shadows, COVER_PIXELS square. */
+  /** The rounded cover with its shadows, bakedSize(box) big. */
   cover: ImageData;
 }
 
@@ -41,7 +62,10 @@ function context(width: number, height: number) {
  * cover is fetched (Spotify's CDN is in connect-src) rather than loaded
  * as an <img>, so the canvas is never tainted.
  */
-export async function loadArtwork(url: string): Promise<Artwork> {
+export async function loadArtwork(
+  url: string,
+  box: CoverBox = SQUARE,
+): Promise<Artwork> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Artwork ${res.status}`);
   const bitmap = await createImageBitmap(await res.blob());
@@ -72,7 +96,7 @@ export async function loadArtwork(url: string): Promise<Artwork> {
     );
     const background = bg.getImageData(0, 0, BG_WIDTH, BG_HEIGHT);
     boxBlur(background.data, BG_WIDTH, BG_HEIGHT, 2);
-    return { palette, background, cover: drawCover(bitmap, palette.glow) };
+    return { palette, background, cover: drawCover(bitmap, palette.glow, box) };
   } finally {
     bitmap.close();
   }
@@ -83,17 +107,22 @@ export async function loadArtwork(url: string): Promise<Artwork> {
  * border-radius, overflow and box-shadow wrongly in the exported image
  * (square edges around the rounded cover); a canvas exports as it looks.
  */
-function drawCover(bitmap: ImageBitmap, glow: string): ImageData {
-  const ctx = context(COVER_PIXELS, COVER_PIXELS);
+function drawCover(
+  bitmap: ImageBitmap,
+  glow: string,
+  box: CoverBox,
+): ImageData {
+  const size = bakedSize(box);
+  const ctx = context(size.width, size.height);
   ctx.scale(COVER_SCALE, COVER_SCALE);
   ctx.translate(COVER_PAD, COVER_PAD);
-  const box = (inset: number, radius: number) => {
+  const shape = (inset: number, radius: number) => {
     ctx.beginPath();
     ctx.roundRect(
       inset,
       inset,
-      COVER_SIZE - 2 * inset,
-      COVER_SIZE - 2 * inset,
+      box.width - 2 * inset,
+      box.height - 2 * inset,
       radius,
     );
   };
@@ -103,36 +132,38 @@ function drawCover(bitmap: ImageBitmap, glow: string): ImageData {
   ctx.fillStyle = "#000";
   ctx.shadowColor = `rgba(${glow}, 0.45)`;
   ctx.shadowBlur = 80 * COVER_SCALE;
-  box(10, 8);
+  shape(10, 8);
   ctx.fill();
   ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
   ctx.shadowBlur = 56 * COVER_SCALE;
   ctx.shadowOffsetY = 28 * COVER_SCALE;
-  box(14, 4);
+  shape(14, 4);
   ctx.fill();
   ctx.shadowColor = "transparent";
 
   ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-  box(-1, COVER_RADIUS + 1);
+  shape(-1, box.radius + 1);
   ctx.fill();
 
-  box(0, COVER_RADIUS);
+  shape(0, box.radius);
   ctx.clip();
   ctx.fillStyle = `rgb(${glow})`;
   ctx.fill();
   // object-fit: cover
-  const side = Math.min(bitmap.width, bitmap.height);
+  const scale = Math.min(bitmap.width / box.width, bitmap.height / box.height);
+  const sw = box.width * scale;
+  const sh = box.height * scale;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(
     bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
+    (bitmap.width - sw) / 2,
+    (bitmap.height - sh) / 2,
+    sw,
+    sh,
     0,
     0,
-    COVER_SIZE,
-    COVER_SIZE,
+    box.width,
+    box.height,
   );
-  return ctx.getImageData(0, 0, COVER_PIXELS, COVER_PIXELS);
+  return ctx.getImageData(0, 0, size.width, size.height);
 }

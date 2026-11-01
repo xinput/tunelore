@@ -5,3 +5,8 @@
 .toolbar {
   margin-bottom: 16px;
 }
+
+/* No card title and nothing beside it: drop the empty title row. */
+.untitled > div > div:first-child {
+  display: none;
+}
