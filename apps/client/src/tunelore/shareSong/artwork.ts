@@ -32,6 +32,16 @@ const SQUARE: CoverBox = {
   radius: COVER_RADIUS,
 };
 
+/** The largest box inside `max` with the image's own shape, so nothing is cropped. */
+export function fitBox(max: CoverBox, width: number, height: number): CoverBox {
+  const scale = Math.min(max.width / width, max.height / height);
+  return {
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+    radius: max.radius,
+  };
+}
+
 /** Canvas pixels of a baked cover: the box plus its shadow room, at 3x. */
 export function bakedSize(box: CoverBox): { width: number; height: number } {
   return {
@@ -44,6 +54,8 @@ export interface Artwork {
   palette: CardPalette;
   /** The zoomed, blurred background at BG_WIDTH×BG_HEIGHT. */
   background: ImageData;
+  /** The box the cover was baked into. */
+  box: CoverBox;
   /** The rounded cover with its shadows, bakedSize(box) big. */
   cover: ImageData;
 }
@@ -65,6 +77,8 @@ function context(width: number, height: number) {
 export async function loadArtwork(
   url: string,
   box: CoverBox = SQUARE,
+  /** Treat `box` as the largest size and keep the image's own shape. */
+  fit = false,
 ): Promise<Artwork> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Artwork ${res.status}`);
@@ -96,7 +110,13 @@ export async function loadArtwork(
     );
     const background = bg.getImageData(0, 0, BG_WIDTH, BG_HEIGHT);
     boxBlur(background.data, BG_WIDTH, BG_HEIGHT, 2);
-    return { palette, background, cover: drawCover(bitmap, palette.glow, box) };
+    const baked = fit ? fitBox(box, bitmap.width, bitmap.height) : box;
+    return {
+      palette,
+      background,
+      box: baked,
+      cover: drawCover(bitmap, palette.glow, baked),
+    };
   } finally {
     bitmap.close();
   }

@@ -45,10 +45,3 @@ export function timeOf(value: string): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-/** Why a concert near you is listed: how much the user plays the act. */
-export function playsLine(plays: number, isFestival: boolean): string | null {
-  if (plays <= 0) return null;
-  return isFestival
-    ? `${plays} plays from this lineup`
-    : `You played them ${plays}×`;
-}

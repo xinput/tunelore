@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateTile, playsLine, timeOf } from "./listing";
+import { dateTile, timeOf } from "./listing";
 
 describe("dateTile", () => {
   it("splits a local date into weekday, day and month", () => {
@@ -42,16 +42,3 @@ describe("timeOf", () => {
   });
 });
 
-describe("playsLine", () => {
-  it("says how often the user played the act", () => {
-    expect(playsLine(48, false)).toBe("You played them 48×");
-  });
-
-  it("speaks of the lineup for festivals", () => {
-    expect(playsLine(48, true)).toBe("48 plays from this lineup");
-  });
-
-  it("is null without plays", () => {
-    expect(playsLine(0, false)).toBeNull();
-  });
-});

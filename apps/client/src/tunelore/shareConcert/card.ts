@@ -72,8 +72,8 @@ export function concertFileName(title: string): string {
   return `tunelore-concert-${slug(title) || "show"}.png`;
 }
 
-/** Poster size on each card; both are 3:4 like most tour posters. */
+/** The largest poster on each card; the poster keeps its own shape inside. */
 export const POSTER_BOX = {
-  going: { width: 186, height: 248, radius: 12 },
-  went: { width: 120, height: 160, radius: 10 },
+  going: { width: 240, height: 260, radius: 12 },
+  went: { width: 140, height: 160, radius: 10 },
 } as const;
