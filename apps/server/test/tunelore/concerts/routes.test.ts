@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { app } from "../../../src/app";
+import { ArtistModel, TrackModel } from "../../../src/database/Models";
 import {
   ConcertEventModel,
   ConcertModel,
@@ -351,5 +352,93 @@ describe("concert routes", () => {
           .set("Cookie", cookie)
       ).status,
     ).toBe(400);
+  });
+
+  it("GET /live/artist/:id and /live/track/:id list the concerts seen live", async () => {
+    const { user, cookie } = await login();
+    await ArtistModel.create({ id: "art1", name: "Architects" });
+    await TrackModel.create({
+      id: "trk1",
+      name: "Doomsday",
+      artists: ["art1"],
+    });
+    await ConcertEventModel.create(
+      eventDoc("setlistfm:a", {
+        date: "2024-05-01",
+        setlists: {
+          Architects: {
+            setlist_id: "s",
+            url: "",
+            tour: "",
+            date: "2024-05-01",
+            venue_id: "v",
+            venue_name: "",
+            last_updated: "",
+            sets: [
+              {
+                name: "",
+                encore: 0,
+                songs: [
+                  {
+                    name: "Doomsday",
+                    cover: null,
+                    with: null,
+                    tape: false,
+                    info: "",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+    );
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "setlistfm:a",
+      status: "completed",
+      startDate: new Date("2024-05-01T19:00:00Z"),
+    });
+
+    const artist = await request(app)
+      .get("/tunelore/concerts/live/artist/art1")
+      .set("Cookie", cookie);
+    expect(artist.body).toMatchObject({ count: 1, songsHeard: 1 });
+    const track = await request(app)
+      .get("/tunelore/concerts/live/track/trk1")
+      .set("Cookie", cookie);
+    expect(track.body.concerts[0]).toMatchObject({
+      key: "setlistfm:a",
+      slot: "Opener",
+    });
+    expect(
+      (
+        await request(app)
+          .get("/tunelore/concerts/live/artist/missing")
+          .set("Cookie", cookie)
+      ).body,
+    ).toEqual({ count: 0, songsHeard: 0, concerts: [] });
+  });
+
+  it("GET /stats links artists and songs to the library", async () => {
+    const { user, cookie } = await login();
+    await ArtistModel.create({ id: "art1", name: "Architects" });
+    await ConcertEventModel.create(
+      eventDoc("eventim:x", {
+        artists: [{ name: "Architects", mbid: "", headliner: true }],
+      }),
+    );
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:x",
+      status: "completed",
+      startDate: new Date("2024-05-01T19:00:00Z"),
+    });
+    const r = await request(app)
+      .get("/tunelore/concerts/stats")
+      .set("Cookie", cookie);
+    expect(r.body.topArtists).toEqual([
+      { name: "Architects", count: 1, artistId: "art1" },
+    ]);
   });
 });

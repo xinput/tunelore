@@ -9,6 +9,7 @@ import type {
   ConcertListItemDto,
   ConcertSearchDto,
   ConcertStatsDto,
+  LiveDto,
   ImportSummaryDto,
   PosterCandidateDto,
   AffinitySaveBody,
@@ -113,6 +114,10 @@ const concertEvent = (key: string) =>
   `/tunelore/concerts/events/${encodeURIComponent(key)}`;
 
 export const concertsApi = {
+  liveArtist: (id: string): Promise<{ data: LiveDto }> =>
+    axios.get(`/tunelore/concerts/live/artist/${encodeURIComponent(id)}`),
+  liveTrack: (id: string): Promise<{ data: LiveDto }> =>
+    axios.get(`/tunelore/concerts/live/track/${encodeURIComponent(id)}`),
   mine: (): Promise<{
     data: { upcoming: ConcertListItemDto[]; past: ConcertListItemDto[] };
   }> => axios.get("/tunelore/concerts"),

@@ -9,6 +9,7 @@ import { isValidObjectId } from "mongoose";
 import multer from "multer";
 import { z } from "zod";
 
+import { ArtistModel, TrackModel } from "../../database/Models";
 import { logged, validate } from "../../tools/middleware";
 import type { LoggedRequest } from "../../tools/types";
 import {
@@ -23,6 +24,7 @@ import { inBackground } from "./background";
 import { concertsEnv } from "./env";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
+import { linkStats, liveForArtist, liveForSong } from "./live";
 import { pickerCandidates } from "./posters/search";
 import {
   isAllowedPosterUrl,
@@ -302,7 +304,43 @@ router.get("/posters/:file", async (req, res) => {
 
 router.get("/stats", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
-  res.send(await concertStats(user._id));
+  const stats = await concertStats(user._id);
+  res.send(stats && { ...stats, ...(await linkStats(stats)) });
+});
+
+/** "Seen live" on an artist page; the artist is a Spotify id. */
+router.get("/live/artist/:id", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const artist = await ArtistModel.findOne({ id: req.params.id }, { name: 1 });
+  res.send(
+    artist
+      ? await liveForArtist(user._id, artist.name)
+      : { count: 0, songsHeard: 0, concerts: [] },
+  );
+});
+
+/** "Heard live" on a song page; the track is a Spotify id. */
+router.get("/live/track/:id", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const track = await TrackModel.findOne(
+    { id: req.params.id },
+    { name: 1, artists: 1 },
+  );
+  if (!track) {
+    res.send({ count: 0, concerts: [] });
+    return;
+  }
+  const artists = await ArtistModel.find(
+    { id: { $in: track.artists } },
+    { name: 1 },
+  );
+  res.send(
+    await liveForSong(
+      user._id,
+      track.name,
+      artists.map((a) => a.name),
+    ),
+  );
 });
 
 router.post("/import/setlistfm", logged, async (req, res) => {

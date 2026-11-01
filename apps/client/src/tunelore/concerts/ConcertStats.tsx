@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+
 import Loader from "../../components/Loader";
 import { concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
@@ -10,7 +13,7 @@ function TopList({
   rows,
 }: {
   title: string;
-  rows: { label: string; count: number }[];
+  rows: { key: string; label: ReactNode; count: number }[];
 }) {
   if (rows.length === 0) return null;
   return (
@@ -18,13 +21,24 @@ function TopList({
       <h3 className={s.sectionTitle}>{title}</h3>
       <ol>
         {rows.map((r) => (
-          <li key={r.label}>
+          <li key={r.key}>
             <span className={s.statLabel}>{r.label}</span>
             <span className={s.statCount}>{r.count}</span>
           </li>
         ))}
       </ol>
     </section>
+  );
+}
+
+/** A link when the name is in the library, else plain text. */
+function Linked({ to, children }: { to: string | null; children: ReactNode }) {
+  return to ? (
+    <Link className={s.statLink} to={to}>
+      {children}
+    </Link>
+  ) : (
+    <>{children}</>
   );
 }
 
@@ -58,20 +72,45 @@ export default function ConcertStats() {
       <div className={s.statGrid}>
         <TopList
           title="Top artists"
-          rows={data.topArtists.map((a) => ({ label: a.name, count: a.count }))}
+          rows={data.topArtists.map((a) => ({
+            key: a.name,
+            label: (
+              <Linked to={a.artistId && `/artist/${a.artistId}`}>
+                {a.name}
+              </Linked>
+            ),
+            count: a.count,
+          }))}
         />
         <TopList
           title="Top venues"
-          rows={data.topVenues.map((a) => ({ label: a.name, count: a.count }))}
+          rows={data.topVenues.map((a) => ({
+            key: a.name,
+            label: a.name,
+            count: a.count,
+          }))}
         />
         <TopList
           title="Top cities"
-          rows={data.topCities.map((a) => ({ label: a.name, count: a.count }))}
+          rows={data.topCities.map((a) => ({
+            key: a.name,
+            label: a.name,
+            count: a.count,
+          }))}
         />
         <TopList
           title="Most heard songs"
           rows={data.topSongs.map((t) => ({
-            label: `${t.song} · ${t.artist}`,
+            key: `${t.song} · ${t.artist}`,
+            label: (
+              <>
+                <Linked to={t.trackId && `/song/${t.trackId}`}>{t.song}</Linked>
+                {" · "}
+                <Linked to={t.artistId && `/artist/${t.artistId}`}>
+                  {t.artist}
+                </Linked>
+              </>
+            ),
             count: t.count,
           }))}
         />
