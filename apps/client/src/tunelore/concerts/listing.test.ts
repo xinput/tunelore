@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateTile, timeOf } from "./listing";
+import { dateTile, initials, timeOf } from "./listing";
 
 describe("dateTile", () => {
   it("splits a local date into weekday, day and month", () => {
@@ -39,5 +39,16 @@ describe("timeOf", () => {
 
   it("is null for a plain date", () => {
     expect(timeOf("2026-11-06")).toBeNull();
+  });
+});
+
+describe("initials", () => {
+  it("takes the first letters of the first two words", () => {
+    expect(initials("Bad Omens")).toBe("BO");
+    expect(initials("Stick to Your Guns")).toBe("ST");
+  });
+
+  it("skips a leading The", () => {
+    expect(initials("The Narrator")).toBe("N");
   });
 });
