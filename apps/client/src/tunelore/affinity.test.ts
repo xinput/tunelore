@@ -125,6 +125,12 @@ describe("affinitySummary", () => {
     ).toBe("Minima · This year");
   });
 
+  it("names rolling presets by their days", () => {
+    expect(
+      affinitySummary("average", { type: "preset", name: "This month" }),
+    ).toBe("Average · Last 30 days");
+  });
+
   it("shows custom dates", () => {
     expect(
       affinitySummary("average", {

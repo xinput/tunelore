@@ -1,18 +1,18 @@
 import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
-import { startOfDay, startOfMonth, startOfWeek, startOfYear } from "date-fns";
 import { getAppropriateTimesplitFromRange } from "./date";
 import { selectAccounts } from "./redux/modules/admin/selector";
 import { selectUser } from "./redux/modules/user/selector";
 import { getMinOfArray } from "./tools";
+import { type PresetName, presetStart } from "../tunelore/presetRanges";
 import { Timesplit } from "./types";
 import { getFirstListenedAt } from "./user";
 
-const now = new Date();
-const startOfToday = startOfDay(now);
-const startOfThisWeek = startOfWeek(now);
-const startOfThisMonth = startOfMonth(now);
-const startOfThisYear = startOfYear(now);
+/** A preset's dates as of the moment they are read, not when the app loaded. */
+function presetInterval(name: PresetName, timesplit: Timesplit): Interval {
+  const now = new Date();
+  return { timesplit, start: presetStart(name, now), end: now };
+}
 
 export interface Interval {
   timesplit: Timesplit;
@@ -56,25 +56,33 @@ export const presetIntervals = [
     type: "preset",
     name: "Today",
     unit: "day",
-    interval: { timesplit: Timesplit.hour, start: startOfToday, end: now },
+    get interval() {
+      return presetInterval("Today", Timesplit.hour);
+    },
   },
   {
     type: "preset",
     name: "This week",
-    unit: "week",
-    interval: { timesplit: Timesplit.day, start: startOfThisWeek, end: now },
+    unit: "7 days",
+    get interval() {
+      return presetInterval("This week", Timesplit.day);
+    },
   },
   {
     type: "preset",
     name: "This month",
-    unit: "month",
-    interval: { timesplit: Timesplit.day, start: startOfThisMonth, end: now },
+    unit: "30 days",
+    get interval() {
+      return presetInterval("This month", Timesplit.day);
+    },
   },
   {
     type: "preset",
     name: "This year",
     unit: "year",
-    interval: { timesplit: Timesplit.month, start: startOfThisYear, end: now },
+    get interval() {
+      return presetInterval("This year", Timesplit.month);
+    },
   },
 ] as const satisfies PresetIntervalDetail[];
 
@@ -83,6 +91,7 @@ export const userBasedIntervals: UserBasedIntervalDetails[] = [
     type: "userbased",
     name: "All",
     interval: (user) => {
+      const now = new Date();
       const start = getFirstListenedAt(
         user ? new Date(user.firstListenedAt) : new Date(2010),
       );

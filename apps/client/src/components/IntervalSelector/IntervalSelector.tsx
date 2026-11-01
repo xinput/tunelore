@@ -16,16 +16,14 @@ import {
   getAllIndexFromIntervalDetail,
   IntervalDetail,
 } from "../../services/intervals";
+import {
+  presetLabel,
+  presetShortLabel,
+} from "../../tunelore/presetRanges";
 import Dialog from "../Dialog";
 import s from "./index.module.css";
 import RangePicker from "./RangePicker";
 import { Range } from "./RangePicker/RangePicker";
-
-const SHORT_LABELS: Record<string, string> = {
-  "This week": "Week",
-  "This month": "Month",
-  "This year": "Year",
-};
 
 interface IntervalSelectorProps {
   value: IntervalDetail;
@@ -69,7 +67,7 @@ export function IntervalSelector({
       onChange={(ev) => internOnChange(ev.target.value as number)}>
       {allIntervals.map((inter, index) => (
         <MenuItem key={inter.name} value={index}>
-          {inter.name}
+          {presetLabel(inter.name)}
         </MenuItem>
       ))}
       <MenuItem value={-1} onClick={() => setOpen(true)}>
@@ -88,7 +86,7 @@ export function IntervalSelector({
       }}>
       {allIntervals.map((inter, index) => (
         <ToggleButton key={inter.name} value={index}>
-          {upmd ? inter.name : (SHORT_LABELS[inter.name] ?? inter.name)}
+          {upmd ? presetLabel(inter.name) : presetShortLabel(inter.name)}
         </ToggleButton>
       ))}
       <ToggleButton

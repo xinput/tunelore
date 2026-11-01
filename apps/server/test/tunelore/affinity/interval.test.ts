@@ -12,8 +12,8 @@ const now = new Date("2026-10-09T15:30:00Z"); // Friday
 describe("resolveInterval", () => {
   it.each([
     ["Today", "2026-10-09T00:00:00.000Z"],
-    ["This week", "2026-10-04T00:00:00.000Z"], // Sunday
-    ["This month", "2026-10-01T00:00:00.000Z"],
+    ["This week", "2026-10-02T15:30:00.000Z"], // the last 7 days
+    ["This month", "2026-09-09T15:30:00.000Z"], // the last 30 days
     ["This year", "2026-01-01T00:00:00.000Z"],
   ])("%s starts at %s and ends now", (name, start) => {
     const range = resolveInterval(

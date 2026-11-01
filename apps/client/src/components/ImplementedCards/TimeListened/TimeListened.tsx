@@ -71,7 +71,7 @@ export default function TimeListened({ className }: TimeListenedProps) {
           </Text>
           <Text element="span" size="normal">
             &nbsp;
-            {percentMore < 0 ? "less" : "more"} than last {unit}
+            {percentMore < 0 ? "less" : "more"} than the previous {unit}
           </Text>
         </Text>
       </div>

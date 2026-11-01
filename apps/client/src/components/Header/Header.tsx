@@ -8,6 +8,7 @@ import { useAppDispatch } from "../../services/redux/tools";
 import { IntervalSelector } from "../IntervalSelector";
 import { useSider } from "../Layout/useSider";
 import s from "./index.module.css";
+import { presetLabel } from "../../tunelore/presetRanges";
 
 interface HeaderProps {
   left?: React.ReactNode;
@@ -35,7 +36,9 @@ export default function Header({
   };
 
   const overline =
-    intervalDetail.type === "custom" ? "Custom range" : intervalDetail.name;
+    intervalDetail.type === "custom"
+      ? "Custom range"
+      : presetLabel(intervalDetail.name);
 
   return (
     <div className={s.root}>

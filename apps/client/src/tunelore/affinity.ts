@@ -1,3 +1,4 @@
+import { presetLabel } from "./presetRanges";
 import type { AffinityIntervalBody, AffinityPlaylist } from "./types";
 
 const PRESETS = ["Today", "This week", "This month", "This year", "All"];
@@ -85,14 +86,14 @@ export function playlistNamePreview(owner: string, others: string[]): string {
 const dayMonth = (d: Date) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** For example "Average · This month" or "Minima · 12 Mar – 4 Apr 2026". */
+/** For example "Average · Last 30 days" or "Minima · 12 Mar – 4 Apr 2026". */
 export function affinitySummary(
   mode: AffinityPlaylist["mode"],
   interval: AffinityIntervalBody,
 ): string {
   const modeLabel = mode === "average" ? "Average" : "Minima";
   if (interval.type === "preset") {
-    return `${modeLabel} · ${interval.name}`;
+    return `${modeLabel} · ${presetLabel(interval.name)}`;
   }
   const start = new Date(interval.start);
   const end = new Date(interval.end);
