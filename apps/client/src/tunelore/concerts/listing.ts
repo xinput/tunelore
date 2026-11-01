@@ -44,4 +44,3 @@ export function timeOf(value: string): string | null {
   const m = LOCAL_TIME.exec(value);
   return m ? `${m[1]}:${m[2]}` : null;
 }
-

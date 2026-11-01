@@ -41,4 +41,3 @@ describe("timeOf", () => {
     expect(timeOf("2026-11-06")).toBeNull();
   });
 });
-
