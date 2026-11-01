@@ -49,7 +49,7 @@ export default function ConcertCard({
   const posterCanvas = useRef<HTMLCanvasElement>(null);
   const palette = artwork?.palette ?? FALLBACK_PALETTE;
   const place = [event.venueName, event.city].filter(Boolean).join(", ");
-  const box = POSTER_BOX[variant];
+  const box = artwork?.box ?? POSTER_BOX[variant];
   const baked = bakedSize(box);
 
   useEffect(() => {

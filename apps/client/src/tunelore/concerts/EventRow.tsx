@@ -3,7 +3,6 @@ import { useState } from "react";
 import { getEventTitle } from "../eventTitle";
 import type { EventFeedItem } from "../types";
 import EventDetailSheet from "./EventDetailSheet";
-import { playsLine } from "./listing";
 import ListRow from "./ListRow";
 
 /** A concert near the user; tapping it opens the details sheet (tickets, calendar, going). */
@@ -27,7 +26,7 @@ export default function EventRow({
         onClick={() => setOpen(true)}
         date={event.datetime}
         title={getEventTitle(event)}
-        lines={[where, playsLine(event.plays, event.isFestival)]}
+        lines={[where]}
         posterSrc={event.thumbUrl}
         going={going}
         badge={event.isFestival ? "Festival" : undefined}

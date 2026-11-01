@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { fitBox } from "../shareSong/artwork";
 import type { ConcertListItemDto, ParsedSetlistDto } from "../types";
 import {
   concertFileName,
@@ -131,5 +132,33 @@ describe("concertFileName", () => {
     expect(concertFileName("Glass Harbor – Tides Europe!")).toBe(
       "tunelore-concert-glass-harbor-tides-europe.png",
     );
+  });
+});
+
+describe("fitBox", () => {
+  const max = { width: 240, height: 260, radius: 12 };
+
+  it("keeps a portrait poster whole at the full height", () => {
+    expect(fitBox(max, 600, 800)).toEqual({
+      width: 195,
+      height: 260,
+      radius: 12,
+    });
+  });
+
+  it("keeps a landscape poster whole at the full width", () => {
+    expect(fitBox(max, 1600, 900)).toEqual({
+      width: 240,
+      height: 135,
+      radius: 12,
+    });
+  });
+
+  it("fits a square poster to the narrower side", () => {
+    expect(fitBox(max, 500, 500)).toEqual({
+      width: 240,
+      height: 240,
+      radius: 12,
+    });
   });
 });

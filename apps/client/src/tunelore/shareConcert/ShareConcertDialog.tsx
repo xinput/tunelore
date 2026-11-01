@@ -89,7 +89,7 @@ function ShareConcert({
       return;
     }
     let live = true;
-    loadArtwork(posterUrl, POSTER_BOX[variant])
+    loadArtwork(posterUrl, POSTER_BOX[variant], true)
       .then((a) => live && setArtwork(a))
       .catch(console.error)
       .finally(() => live && setArtworkDone(true));
