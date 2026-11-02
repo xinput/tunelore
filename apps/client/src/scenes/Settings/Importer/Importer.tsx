@@ -109,7 +109,7 @@ export default function Importer() {
               ))}
             </Select>
           </FormControl>
-          {Component && <Component />}
+          {Component && <Component onSwitchType={setImportType} />}
         </div>
       )}
       {imports.length > 0 && <ImportHistory />}

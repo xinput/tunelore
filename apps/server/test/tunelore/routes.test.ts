@@ -373,7 +373,13 @@ describe("sync", () => {
 describe("hidden events routes", () => {
   it("hides, lists and restores an event for the caller", async () => {
     const { cookie } = await login();
-    await EventModel.create(eventFixture("e1", { eventName: "Show" }));
+    // The route lists from the real date, so the event must stay in the future.
+    await EventModel.create(
+      eventFixture("e1", {
+        eventName: "Show",
+        datetime: "2099-11-01T20:00:00",
+      }),
+    );
     const hide = await request(app)
       .post("/tunelore/events/hide")
       .set("Cookie", cookie)

@@ -1,4 +1,4 @@
-import { readFile, unlink } from "fs/promises";
+import { unlink } from "fs/promises";
 
 import { z } from "zod";
 
@@ -17,6 +17,7 @@ import {
 } from "../../spotify/dbTools";
 import { SpotifyAPI } from "../apis/spotifyApi";
 import { logger } from "../logger";
+import { readImportFile } from "../../tunelore/importFile";
 import { minOfArray, retryPromise } from "../misc";
 import { Unpack } from "../types";
 import { getFromCacheString, setToCacheString } from "./cache";
@@ -130,8 +131,8 @@ export class FullPrivacyImporter implements HistoryImporter<"full-privacy"> {
   };
 
   initWithFiles = async (filePaths: string[]) => {
-    const files = await Promise.all(filePaths.map((f) => readFile(f)));
-    const filesContent = files.map((f) => JSON.parse(f.toString()));
+    const files = await Promise.all(filePaths.map((f) => readImportFile(f)));
+    const filesContent = files.map((f) => JSON.parse(f));
 
     const totalContent = filesContent.reduce<FullPrivacyItem[]>((acc, curr) => {
       acc.push(...curr);

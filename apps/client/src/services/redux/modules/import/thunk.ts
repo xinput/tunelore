@@ -3,6 +3,7 @@ import { myAsyncThunk } from "../../tools";
 import { alertMessage } from "../message/reducer";
 import { selectImportStates } from "./selector";
 import { ImporterState } from "./types";
+import { uploadFailedMessage } from "../../../../tunelore/importErrors";
 
 export const getImports = myAsyncThunk<
   ImporterState[] | null,
@@ -54,6 +55,8 @@ export const startImportPrivacy = myAsyncThunk<
             "The initialization failed, maybe your files are wrongly formatted",
         }),
       );
+    } else {
+      tapi.dispatch(alertMessage(uploadFailedMessage(e)));
     }
     console.error(e);
   }
@@ -61,17 +64,14 @@ export const startImportPrivacy = myAsyncThunk<
 
 export const startImportFullPrivacy = myAsyncThunk<
   void,
-  { files?: FileList; id?: string }
+  { files?: File[]; id?: string }
 >("@import/full-privacy-start", async ({ files, id }, tapi) => {
   try {
     if (!id) {
       if (!files) {
         return;
       }
-      const filesArray = Array.from(Array(files.length).keys())
-        .map((i) => files.item(i))
-        .filter((f) => f);
-      await api.doImportFullPrivacy(filesArray as File[]);
+      await api.doImportFullPrivacy(files);
     } else {
       await api.retryImport(id);
     }
@@ -98,6 +98,8 @@ export const startImportFullPrivacy = myAsyncThunk<
             "The initialization failed, maybe your files are wrongly formatted",
         }),
       );
+    } else {
+      tapi.dispatch(alertMessage(uploadFailedMessage(e)));
     }
     console.error(e);
   }

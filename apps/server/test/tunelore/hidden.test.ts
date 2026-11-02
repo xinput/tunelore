@@ -37,7 +37,7 @@ describe("hidden events", () => {
     await EventModel.create(eventFixture("e1", { eventName: "Show One" }));
     expect(await hideEvents(u._id, ["e1", "e1", "missing"])).toBe(1);
     expect(await hideEvents(u._id, ["e1"])).toBe(0);
-    const list = await listHiddenEvents(u._id);
+    const list = await listHiddenEvents(u._id, now);
     expect(list).toEqual([
       expect.objectContaining({
         eventId: "e1",
