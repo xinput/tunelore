@@ -84,6 +84,7 @@ const searchSchema = z.object({
   year: z.coerce.number().int().min(1950).max(2100).optional(),
   nearby: z.enum(["0", "1"]).default("1"),
   page: z.coerce.number().int().min(1).max(50).default(1),
+  only: z.enum(["upcoming", "past"]).optional(),
 });
 /** A search hit by key, or a discovered event ("I'm going") by its id. */
 const trackSchema = z.object({
@@ -154,6 +155,7 @@ router.get("/search", logged, async (req, res) => {
         year: q.year,
         nearby: q.nearby === "1",
         page: q.page,
+        only: q.only,
       },
       new Date(),
       tzOf(req),

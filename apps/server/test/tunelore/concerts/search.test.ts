@@ -163,6 +163,41 @@ describe("searchConcerts", () => {
     ).toBe(true);
   });
 
+  it("only=past asks setlist.fm with page and year, not Eventim", async () => {
+    const f = providers([eventimProduct("1", "Rammstein", ["Rammstein"])]);
+    const r = await searchConcerts(
+      user,
+      { query: "Rammstein", year: 2019, nearby: false, page: 3, only: "past" },
+      NOW,
+      TZ,
+    );
+    const urls = f.mock.calls.map((c) => new URL(c[0] as string));
+    expect(urls.some((u) => u.hostname === "public-api.eventim.com")).toBe(
+      false,
+    );
+    const setlists = urls.find((u) => u.pathname.endsWith("/search/setlists"));
+    expect(setlists?.searchParams.get("p")).toBe("3");
+    expect(setlists?.searchParams.get("year")).toBe("2019");
+    expect(r.upcoming.hits).toEqual([]);
+    expect(r.past.page).toBe(3);
+  });
+
+  it("only=upcoming does not ask setlist.fm", async () => {
+    const f = providers([eventimProduct("1", "Rammstein", ["Rammstein"])]);
+    const r = await searchConcerts(
+      user,
+      { query: "Rammstein", nearby: false, page: 1, only: "upcoming" },
+      NOW,
+      TZ,
+    );
+    const urls = f.mock.calls.map((c) => new URL(c[0] as string));
+    expect(urls.every((u) => u.hostname === "public-api.eventim.com")).toBe(
+      true,
+    );
+    expect(r.upcoming.hits).toHaveLength(1);
+    expect(r.past.hits).toEqual([]);
+  });
+
   it("a typed city replaces the area for past shows", async () => {
     const f = providers([]);
     await searchConcerts(

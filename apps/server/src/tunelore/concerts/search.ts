@@ -59,6 +59,8 @@ export type SearchQuery = {
   year?: number;
   nearby: boolean;
   page: number;
+  /** "Show more" of one section: the other source is not asked. */
+  only?: "upcoming" | "past";
 };
 
 const seen = new Map<string, { at: number; snapshot: Snapshot }>();
@@ -250,37 +252,40 @@ export async function searchConcerts(
   const client = getSetlistfmClient();
   const today = now.toISOString().slice(0, 10);
 
+  const skipped: SearchSection = {
+    hits: [],
+    total: 0,
+    page: q.page,
+    hidden: 0,
+    error: null,
+  };
   const [upcoming, past] = await Promise.all([
-    section(
-      "Eventim",
-      q.page,
-      async () => {
-        const shows = (await eventimShows(q.query)).filter(
-          (s) => (s.endDate ?? s.date) >= today,
-        );
-        const near = shows.filter((s) => isNear(area, s.lat, s.lon));
-        return {
-          shows: paginate(near, q.page),
-          total: near.length,
-          hidden: shows.length - near.length,
-        };
-      },
-      isTracked,
-    ),
-    client
+    q.only === "past"
+      ? skipped
+      : section(
+          "Eventim",
+          q.page,
+          async () => {
+            const shows = (await eventimShows(q.query)).filter(
+              (s) => (s.endDate ?? s.date) >= today,
+            );
+            const near = shows.filter((s) => isNear(area, s.lat, s.lon));
+            return {
+              shows: paginate(near, q.page),
+              total: near.length,
+              hidden: shows.length - near.length,
+            };
+          },
+          isTracked,
+        ),
+    client && q.only !== "upcoming"
       ? section(
           "setlist.fm",
           q.page,
           () => setlistfmShows(client, q, q.city ? null : area),
           isTracked,
         )
-      : Promise.resolve<SearchSection>({
-          hits: [],
-          total: 0,
-          page: q.page,
-          hidden: 0,
-          error: null,
-        }),
+      : skipped,
   ]);
   return { upcoming, past, pastEnabled: client !== null, area };
 }
