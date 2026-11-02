@@ -23,6 +23,11 @@ import { concertStart } from "./status";
 
 import s from "./index.module.css";
 
+/** Page size of the search (server RESULTS_PER_PAGE). */
+const PER_PAGE = 20;
+
+type SectionName = "upcoming" | "past";
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -34,21 +39,29 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const dispatch = useAppDispatch();
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
+  const [year, setYear] = useState("");
   const [nearby, setNearby] = useState(true);
   const [result, setResult] = useState<ConcertSearchDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [more, setMore] = useState<SectionName | null>(null);
   const phone = useMediaQuery("(max-width: 600px)");
+
+  const params = (nextNearby: boolean) => {
+    const y = Number(year);
+    return {
+      query: query.trim(),
+      city: city.trim() || undefined,
+      year: Number.isInteger(y) && y >= 1950 && y <= 2100 ? y : undefined,
+      nearby: nextNearby,
+    };
+  };
 
   const run = async (nextNearby = nearby) => {
     if (!query.trim()) return;
     setLoading(true);
     try {
-      const { data } = await concertsApi.search({
-        query: query.trim(),
-        city: city.trim() || undefined,
-        nearby: nextNearby,
-      });
+      const { data } = await concertsApi.search(params(nextNearby));
       setResult(data);
     } catch {
       dispatch(
@@ -56,6 +69,36 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Next page of one section, appended; the other source is not asked again.
+  const loadMore = async (name: SectionName) => {
+    if (!result) return;
+    setMore(name);
+    try {
+      const { data } = await concertsApi.search({
+        ...params(nearby),
+        page: result[name].page + 1,
+        only: name,
+      });
+      setResult((r) =>
+        r
+          ? {
+              ...r,
+              [name]: {
+                ...data[name],
+                hits: [...r[name].hits, ...data[name].hits],
+              },
+            }
+          : r,
+      );
+    } catch {
+      dispatch(
+        alertMessage({ level: "error", message: "Search failed. Try again." }),
+      );
+    } finally {
+      setMore(null);
     }
   };
 
@@ -86,6 +129,7 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   };
 
   const section = (
+    name: SectionName,
     title: string,
     data: ConcertSearchSection,
     note?: string,
@@ -109,13 +153,12 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
           title={snapshot.title}
           titleAttr={snapshot.title}
           lines={[
-            [
-              formatEventDateTime(concertStart(snapshot)),
-              snapshot.city,
-              snapshot.venueName,
-            ]
-              .filter(Boolean)
-              .join(" · "),
+            formatEventDateTime(concertStart(snapshot)),
+            [snapshot.venueName, snapshot.city].filter(Boolean).join(" · "),
+          ]}
+          lineTitles={[
+            "",
+            [snapshot.venueName, snapshot.city].filter(Boolean).join(" · "),
           ]}
           actions={
             <Button
@@ -128,6 +171,15 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
           }
         />
       ))}
+      {!data.error && data.page * PER_PAGE < data.total && data.page < 50 && (
+        <Button
+          size="small"
+          className={s.showMore}
+          disabled={more !== null}
+          onClick={() => void loadMore(name)}>
+          {more === name ? "Loading…" : "Show more"}
+        </Button>
+      )}
       {data.hidden > 0 && (
         <p className={s.note}>{data.hidden} more outside your area.</p>
       )}
@@ -156,6 +208,13 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
             value={city}
             onChange={(e) => setCity(e.target.value)}
             size="small"
+          />
+          <TextField
+            label="Year (past shows)"
+            value={year}
+            onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
+            size="small"
+            slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 4 } }}
           />
           <Button
             type="submit"
@@ -188,10 +247,15 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
             }
           />
         )}
-        {result && section("Upcoming", result.upcoming)}
+        {result && section("upcoming", "Upcoming", result.upcoming)}
         {result &&
           (result.pastEnabled ? (
-            section("Past", result.past, "Setlists and shows from setlist.fm.")
+            section(
+              "past",
+              "Past",
+              result.past,
+              "Setlists and shows from setlist.fm, newest first. Add a year or city to find older shows.",
+            )
           ) : (
             <p className={s.note}>
               Past shows need a setlist.fm API key on the server.

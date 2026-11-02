@@ -126,8 +126,10 @@ export const concertsApi = {
   search: (params: {
     query: string;
     city?: string;
+    year?: number;
     nearby: boolean;
     page?: number;
+    only?: "upcoming" | "past";
   }): Promise<{ data: ConcertSearchDto }> =>
     axios.get("/tunelore/concerts/search", {
       params: { ...params, nearby: params.nearby ? "1" : "0" },
