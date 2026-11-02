@@ -2,31 +2,18 @@ import { unlink } from "fs/promises";
 
 import { z } from "zod";
 
-import {
-  addTrackIdsToUser,
-  getCloseTrackId,
-  storeFirstListenedAtIfLess,
-} from "../../database";
 import { setImporterStateCurrent } from "../../database/queries/importer";
-import { Infos } from "../../database/schemas/info";
-import { RecentlyPlayedTrack } from "../../database/schemas/track";
 import { User } from "../../database/schemas/user";
-import {
-  getTracksAlbumsArtists,
-  storeTrackAlbumArtist,
-} from "../../spotify/dbTools";
-import { SpotifyAPI } from "../apis/spotifyApi";
 import { logger } from "../logger";
 import { readImportFile } from "../../tunelore/importFile";
-import {
-  beforeParenthesis,
-  minOfArray,
-  removeDiacritics,
-  retryPromise,
-} from "../misc";
+import { findMatch, matchByName, searchKey } from "../../tunelore/nameMatch";
+import { ImportedPlay, storePlays } from "../../tunelore/pendingPlays";
+import { triggerPendingPlays } from "../../tunelore/scheduler";
 import { Unpack } from "../types";
-import { getFromCache, setToCache, SpotifyTrackCacheItem } from "./cache";
 import { HistoryImporter, PrivacyImporterState } from "./types";
+
+// Tunelore: entries stored per database round, and how often progress is logged.
+const CHUNK = 1000;
 
 const privacyFileSchema = z.array(
   z.object({
@@ -48,73 +35,12 @@ export class PrivacyImporter implements HistoryImporter<"privacy"> {
 
   private currentItem: number;
 
-  private spotifyApi: SpotifyAPI;
-
   constructor(user: User) {
     this.id = "";
     this.userId = user._id.toString();
     this.elements = null;
     this.currentItem = 0;
-    this.spotifyApi = new SpotifyAPI(this.userId);
   }
-
-  search = async (track: string, artist: string) => {
-    const res = await retryPromise(
-      () => this.spotifyApi.search(track, artist),
-      10,
-      30,
-    );
-    return res;
-  };
-
-  storeItems = async (userId: string, items: RecentlyPlayedTrack[]) => {
-    const { tracks, albums, artists } = await getTracksAlbumsArtists(
-      userId,
-      items.map((it) => it.track),
-    );
-    await storeTrackAlbumArtist({ tracks, albums, artists });
-    const finalInfos: Omit<Infos, "owner">[] = [];
-    for (let i = 0; i < items.length; i += 1) {
-      const item = items[i]!;
-      const date = new Date(`${item.played_at}Z`);
-      const duplicate = await getCloseTrackId(
-        this.userId.toString(),
-        item.track.id,
-        date,
-        60,
-      );
-      const currentImportDuplicate = finalInfos.find(
-        (e) => Math.abs(e.played_at.getTime() - date.getTime()) <= 60 * 1000,
-      );
-      if (duplicate.length > 0 || currentImportDuplicate) {
-        logger.info(
-          `${item.track.name} - ${item.track.artists[0]?.name} was duplicate`,
-        );
-        continue;
-      }
-      const [primaryArtist] = item.track.artists;
-      if (!primaryArtist) {
-        continue;
-      }
-      finalInfos.push({
-        played_at: date,
-        id: item.track.id,
-        primaryArtistId: primaryArtist.id,
-        albumId: item.track.album.id,
-        artistIds: item.track.artists.map((e) => e.id),
-        durationMs: item.track.duration_ms,
-      });
-    }
-    await setImporterStateCurrent(this.id, this.currentItem + 1);
-    await addTrackIdsToUser(this.userId.toString(), finalInfos);
-    const min = minOfArray(finalInfos, (info) => info.played_at.getTime());
-    if (min) {
-      const minInfo = finalInfos[min.minIndex];
-      if (minInfo) {
-        await storeFirstListenedAtIfLess(this.userId, minInfo.played_at);
-      }
-    }
-  };
 
   initWithJSONContent = async (content: any[]) => {
     const value = privacyFileSchema.safeParse(content);
@@ -161,81 +87,44 @@ export class PrivacyImporter implements HistoryImporter<"privacy"> {
     return null;
   };
 
-  trySearching = async (
-    artistName: string,
-    trackName: string,
-  ): Promise<SpotifyTrackCacheItem> => {
-    let found = await this.search(
-      removeDiacritics(trackName),
-      removeDiacritics(artistName),
-    );
-    if (!found) {
-      found = await this.search(
-        removeDiacritics(beforeParenthesis(trackName)),
-        removeDiacritics(beforeParenthesis(artistName)),
-      );
-    }
-    if (!found) {
-      return { exists: false };
-    }
-    return { exists: true, track: found };
-  };
-
+  // Tunelore: asks Spotify nothing. Names are matched against stored tracks;
+  // the rest wait as pending plays and are searched later within the Spotify
+  // request budget (tunelore/pendingPlays.ts).
   run = async (id: string) => {
     this.id = id;
-    let items: RecentlyPlayedTrack[] = [];
     if (!this.elements) {
       return false;
     }
-    for (let i = this.currentItem; i < this.elements.length; i += 1) {
-      this.currentItem = i;
-      const content = this.elements[i]!;
-      if (content.msPlayed < 30 * 1000) {
-        // If track was played for less than 30 seconds
-        logger.info(
-          `Track ${content.trackName} - ${content.artistName
-          } was passed, only listened for ${Math.floor(
-            content.msPlayed / 1000,
-          )} seconds`,
-        );
-        continue;
-      }
-      let item = getFromCache(
-        this.userId.toString(),
-        content.trackName,
-        content.artistName,
-      );
-      if (!item) {
-        item = await this.trySearching(content.artistName, content.trackName);
-        setToCache(
-          this.userId.toString(),
-          content.trackName,
-          content.artistName,
-          item,
-        );
-        if (!item.exists) {
-          logger.warn(
-            `${content.trackName} by ${content.artistName} was not found by search`,
-          );
-          continue;
-        }
-      }
-      if (!item.exists) {
-        continue;
-      }
+    const total = this.elements.length;
+    const sum = { stored: 0, waiting: 0, duplicates: 0, skipped: 0 };
+    for (let start = this.currentItem; start < total; start += CHUNK) {
+      const entries = this.elements
+        .slice(start, start + CHUNK)
+        // Played for less than 30 seconds
+        .filter((e) => e.msPlayed >= 30 * 1000);
+      sum.skipped += Math.min(CHUNK, total - start) - entries.length;
+      const matches = await matchByName(this.userId, entries);
+      const plays: ImportedPlay[] = entries.map((e) => {
+        const match = findMatch(matches, e.trackName, e.artistName);
+        return {
+          trackId: match?.trackId ?? searchKey(e.trackName, e.artistName),
+          sameAs: match?.sameAs,
+          playedAt: new Date(`${e.endTime}Z`),
+          trackName: e.trackName,
+          artistName: e.artistName,
+        };
+      });
+      const result = await storePlays(this.userId, plays);
+      sum.stored += result.stored;
+      sum.waiting += result.waiting;
+      sum.duplicates += result.duplicates;
+      this.currentItem = Math.min(start + CHUNK, total);
+      await setImporterStateCurrent(this.id, this.currentItem);
       logger.info(
-        `Adding ${item.track.name} - ${item.track.artists[0]?.name} from data (${i}/${this.elements.length})`,
+        `[import] ${this.currentItem}/${total}: ${sum.stored} plays stored, ${sum.waiting} waiting for a Spotify search, ${sum.duplicates} duplicates, ${sum.skipped} skipped`,
       );
-      items.push({ track: item.track, played_at: content.endTime });
-      if (items.length >= 20) {
-        await this.storeItems(this.userId, items);
-        items = [];
-      }
     }
-    if (items.length > 0) {
-      await this.storeItems(this.userId, items);
-      items = [];
-    }
+    void triggerPendingPlays();
     return true;
   };
 

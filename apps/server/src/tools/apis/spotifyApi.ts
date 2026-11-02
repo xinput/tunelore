@@ -243,6 +243,24 @@ export class SpotifyAPI {
     }
   }
 
+  /**
+   * Tunelore: search for bulk imports, at low priority. Null when nothing
+   * matches; a 429 or any other error is thrown.
+   */
+  async searchTrack(
+    track: string,
+    artist: string,
+  ): Promise<SpotifyTrack | null> {
+    const client = await this.checkToken();
+    const res = await client.get(
+      `/search?q=track:${encodeURIComponent(
+        track.slice(0, 100),
+      )}+artist:${encodeURIComponent(artist.slice(0, 100))}&type=track&limit=10`,
+      { priority: "low" },
+    );
+    return (res.data.tracks?.items?.[0] as SpotifyTrack | undefined) ?? null;
+  }
+
   // Tunelore
   public async playContext(contextUri: string): Promise<void> {
     const client = await this.checkToken();
