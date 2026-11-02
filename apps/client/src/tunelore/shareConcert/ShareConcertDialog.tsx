@@ -85,11 +85,20 @@ function ShareConcert({
     : variant === "went"
       ? concertNumber(mine.past, event.key)
       : upcomingNumber(mine, event.key);
-  const looks = variant === "going" ? GOING_STYLES.map((o) => o.value) : [];
-  const [look, setLook] = useState<GoingStyle>(() => {
-    const saved = loadGoingStyle();
-    return looks.includes(saved) ? saved : "countdown";
-  });
+  const { data: fanData } = useTuneloreFeed(
+    () => concertsApi.fan(event.key),
+    [event.key],
+  );
+  const fan = fanData?.fan ?? null;
+  const looks =
+    variant === "going"
+      ? GOING_STYLES.map((o) => o.value).filter(
+          (v) => v !== "firstPlay" || fan !== null,
+        )
+      : [];
+  // A saved "First play" waits for the listening data, then shows.
+  const [picked, setLook] = useState<GoingStyle>(loadGoingStyle);
+  const look = looks.includes(picked) ? picked : "countdown";
   const box = POSTER_BOX[variant === "went" ? "went" : look];
 
   const cardRef = useRef<HTMLDivElement>(null);
@@ -139,6 +148,7 @@ function ShareConcert({
           artwork={artwork}
           onPosterLoad={() => setPosterDone(true)}
           countdown={countdown(event, now)}
+          fan={fan}
           score={score}
           number={number}
           teaser={showSetlist ? teaser : null}

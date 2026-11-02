@@ -284,6 +284,14 @@ export interface ConcertListItemDto {
   posterUrl: string | null;
 }
 
+/** The user's listening history with the act on the bill they played most. */
+export interface FanStatsDto {
+  artist: string;
+  plays: number;
+  firstPlay: { date: string; track: string };
+  topTrack: { name: string; plays: number };
+}
+
 export interface ConcertDetailDto {
   event: ConcertEventDto;
   entries: ConcertEntryDto[];

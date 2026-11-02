@@ -22,6 +22,7 @@ import { triggerPosterJob } from "../scheduler";
 import { userTimezone } from "../wrapped/period";
 import { inBackground } from "./background";
 import { concertsEnv } from "./env";
+import { fanStats } from "./fan";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
 import { linkStats, liveForArtist, liveForSong } from "./live";
@@ -218,6 +219,19 @@ router.get("/events/:key", logged, async (req, res) => {
   const detail = await getDetail(user._id, key);
   if (!detail) res.status(404).end();
   else res.send(detail);
+});
+
+/** Listening history with the act on the bill the user played most. */
+router.get("/events/:key/fan", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const key = eventKey(req, res);
+  if (!key) return;
+  const event = await ConcertEventModel.findOne({ key }, { artists: 1 }).lean();
+  if (!event) {
+    res.status(404).end();
+    return;
+  }
+  res.send({ fan: await fanStats(user._id, event) });
 });
 
 router.post("/events/:key/refresh", logged, async (req, res) => {

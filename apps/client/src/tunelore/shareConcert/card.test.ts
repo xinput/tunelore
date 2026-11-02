@@ -6,6 +6,7 @@ import {
   concertFileName,
   concertNumber,
   countdown,
+  fanSince,
   setlistTeaser,
   upcomingNumber,
 } from "./card";
@@ -188,5 +189,17 @@ describe("upcomingNumber", () => {
 
   it("is null for a show the user has not added", () => {
     expect(upcomingNumber({ past, upcoming: [] }, "soon")).toBeNull();
+  });
+});
+
+describe("fanSince", () => {
+  it("counts the years from the first play to the show", () => {
+    expect(fanSince("2015-03-03T20:00:00Z", "2026-11-14")).toBe(
+      "11 years later, live.",
+    );
+    expect(fanSince("2025-06-01T20:00:00Z", "2026-11-14")).toBe(
+      "A year later, live.",
+    );
+    expect(fanSince("2026-02-01T20:00:00Z", "2026-11-14")).toBe("Now, live.");
   });
 });

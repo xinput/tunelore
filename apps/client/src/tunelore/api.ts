@@ -9,6 +9,7 @@ import type {
   ConcertListItemDto,
   ConcertSearchDto,
   ConcertStatsDto,
+  FanStatsDto,
   LiveDto,
   ImportSummaryDto,
   PosterCandidateDto,
@@ -149,6 +150,8 @@ export const concertsApi = {
     axios.delete(`/tunelore/concerts/entries/${id}`),
   detail: (key: string): Promise<{ data: ConcertDetailDto }> =>
     axios.get(concertEvent(key)),
+  fan: (key: string): Promise<{ data: { fan: FanStatsDto | null } }> =>
+    axios.get(`${concertEvent(key)}/fan`),
   refresh: (key: string): Promise<{ data: { result: string } }> =>
     axios.post(`${concertEvent(key)}/refresh`),
   hideStage: (key: string, venueId: string): Promise<{ data: void }> =>

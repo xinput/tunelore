@@ -15,7 +15,9 @@ import {
   authCookie,
   eventFixture,
   jsonResponse,
+  knownTrack,
   makeUser,
+  playTrack,
   stubFetch,
   useMemoryMongo,
 } from "../helpers";
@@ -160,6 +162,33 @@ describe("concert routes", () => {
       (
         await request(app)
           .get("/tunelore/concerts/events/eventim:2")
+          .set("Cookie", cookie)
+      ).status,
+    ).toBe(404);
+  });
+
+  it("GET /events/:key/fan returns the listening story or 404", async () => {
+    const { user, cookie } = await login();
+    await ConcertEventModel.create(
+      eventDoc("eventim:1", {
+        artists: [{ name: "Paleface Swiss", mbid: "", headliner: true }],
+      }),
+    );
+    await knownTrack("t1", "Hatred", "a1", "Paleface Swiss");
+    await playTrack(
+      user._id,
+      "t1",
+      "a1",
+      [1, 2, 3, 4, 5].map((d) => new Date(Date.UTC(2024, 0, d))),
+    );
+    const ok = await request(app)
+      .get("/tunelore/concerts/events/eventim:1/fan")
+      .set("Cookie", cookie);
+    expect(ok.body.fan).toMatchObject({ artist: "Paleface Swiss", plays: 5 });
+    expect(
+      (
+        await request(app)
+          .get("/tunelore/concerts/events/eventim:2/fan")
           .set("Cookie", cookie)
       ).status,
     ).toBe(404);
