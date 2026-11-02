@@ -14,9 +14,7 @@ import type { ConcertEventDto } from "../types";
 import {
   type Countdown,
   type GoingStyle,
-  type Marquee,
   POSTER_BOX,
-  runningOrder,
   type SetlistTeaser,
 } from "./card";
 
@@ -34,7 +32,6 @@ interface ConcertCardProps {
   artwork: Artwork | null;
   onPosterLoad: () => void;
   countdown: Countdown;
-  marquee: Marquee;
   /** Out of 10. */
   score: number | null;
   /** "Concert #42"; on the "going" card the number this show will get. */
@@ -53,7 +50,6 @@ export default function ConcertCard({
   artwork,
   onPosterLoad,
   countdown,
-  marquee,
   score,
   number,
   teaser,
@@ -128,15 +124,6 @@ export default function ConcertCard({
       {variant === "going" ? (
         look === "ticket" ? (
           <TicketLook event={event} poster={poster} number={number} />
-        ) : look === "marquee" ? (
-          <MarqueeLook
-            event={event}
-            poster={poster}
-            countdown={countdown}
-            marquee={marquee}
-          />
-        ) : look === "lineup" ? (
-          <LineupLook event={event} poster={poster} number={number} />
         ) : (
           <div className={s.going}>
             <span className={s.kicker}>I'm going</span>
@@ -231,7 +218,6 @@ function TicketLook({
   number,
 }: LookProps & { number: number | null }) {
   const date = parseLocalDate(event.date.slice(0, 10));
-  const support = event.artists.filter((a) => !a.headliner).map((a) => a.name);
   const fields = [
     ["Date", date ? DateFormatter.toWeekdayDayMonth(date, true) : event.date],
     ["Show", event.time],
@@ -247,9 +233,6 @@ function TicketLook({
         </div>
         {poster}
         <div className={s.ticketTitle}>{event.title}</div>
-        {!event.isFestival && support.length > 0 && (
-          <div className={s.ticketWith}>with {support.join(", ")}</div>
-        )}
         <dl className={s.ticketFields}>
           {fields.map(([label, value]) => (
             <div key={label}>
@@ -275,108 +258,6 @@ function TicketLook({
       </div>
       <div className={s.footer}>
         <span className={s.number}>See you in the crowd</span>
-        <Brand />
-      </div>
-    </div>
-  );
-}
-
-/** A lit venue sign with the bill in letters, the poster hanging below. */
-function MarqueeLook({
-  event,
-  poster,
-  countdown,
-  marquee,
-}: LookProps & { countdown: Countdown; marquee: Marquee }) {
-  const out =
-    countdown.value === null
-      ? countdown.label
-      : `${countdown.value} ${countdown.value === "1" ? "day" : "days"} out`;
-  return (
-    <div className={s.marqueeLook}>
-      <div className={s.sign}>
-        <div className={s.letters}>
-          <div className={s.signDay}>{marquee.day}</div>
-          <hr />
-          <div className={s.signHeadline} style={{ fontSize: marquee.size }}>
-            {marquee.headline}
-          </div>
-          {marquee.support.length > 0 && (
-            <>
-              <hr />
-              <div className={s.signSupport}>
-                + {marquee.support.join(" + ")}
-              </div>
-            </>
-          )}
-        </div>
-        {event.venueName && (
-          <div className={s.signVenue}>{event.venueName}</div>
-        )}
-      </div>
-      <div className={s.signPost} />
-      {poster}
-      <div className={s.marqueeLine}>
-        {event.time ? `Show at ${event.time}.` : "See you there."}
-        <span>Save me a spot.</span>
-      </div>
-      <div className={s.meta}>
-        {[event.city, out].filter(Boolean).join(" · ")}
-      </div>
-      <div className={song.spacer} />
-      <Brand />
-    </div>
-  );
-}
-
-/** The bill as a record's tracklist: support on side A, headliners on side B. */
-function LineupLook({
-  event,
-  poster,
-  number,
-}: LookProps & { number: number | null }) {
-  const acts = runningOrder(event) ?? [];
-  let a = 0;
-  let b = 0;
-  return (
-    <div className={s.lineupLook}>
-      <div className={s.sleeve}>
-        {poster}
-        <div className={s.vinyl} aria-hidden>
-          <i />
-        </div>
-      </div>
-      <div className={s.lineupHead}>
-        <span>Running order</span>
-        <span>{event.date.slice(0, 10).split("-").reverse().join(".")}</span>
-      </div>
-      <ol className={s.lineup}>
-        {acts.map((act, i) => (
-          <li key={i} className={act.headliner ? s.headliner : ""}>
-            <span className={s.side}>
-              {act.headliner ? `B${++b}` : `A${++a}`}
-            </span>
-            <span className={s.act}>{act.name}</span>
-            <span className={s.actNote}>
-              {i === 0 && event.time
-                ? event.time
-                : act.headliner
-                  ? "headliner"
-                  : "support"}
-            </span>
-          </li>
-        ))}
-        <li className={s.encore}>
-          <span className={s.side}>B{b + 1}</span>
-          <span className={s.act}>Encore — ???</span>
-          <span className={s.actNote}>hidden track</span>
-        </li>
-      </ol>
-      <div className={song.spacer} />
-      <div className={s.footer}>
-        <span className={s.number}>
-          {number !== null ? `Concert #${number}` : ""}
-        </span>
         <Brand />
       </div>
     </div>

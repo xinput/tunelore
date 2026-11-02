@@ -1,6 +1,4 @@
-import { DateFormatter } from "../../services/date";
 import { daysUntil } from "../concerts/status";
-import { parseLocalDate } from "../dates";
 import { slug } from "../shareSong/song";
 import type { ConcertEventDto, ConcertListItemDto } from "../types";
 
@@ -84,44 +82,12 @@ export function upcomingNumber(
 }
 
 /** Looks of the "I'm going" card; the dialog offers the ones the event fits. */
-export type GoingStyle = "countdown" | "ticket" | "marquee" | "lineup";
+export type GoingStyle = "countdown" | "ticket";
 
 export const GOING_STYLES: { value: GoingStyle; label: string }[] = [
   { value: "countdown", label: "Countdown" },
   { value: "ticket", label: "Ticket" },
-  { value: "marquee", label: "Marquee" },
-  { value: "lineup", label: "Running order" },
 ];
-
-/** Longest bill the running order lists; festivals have their own lineups. */
-const LINEUP_MAX = 4;
-
-export interface LineupAct {
-  name: string;
-  headliner: boolean;
-}
-
-/** Support acts first, then the headliners; null when it would not fit. */
-export function runningOrder(
-  e: Pick<ConcertEventDto, "isFestival" | "artists">,
-): LineupAct[] | null {
-  if (e.isFestival || e.artists.length === 0) return null;
-  if (e.artists.length > LINEUP_MAX) return null;
-  const acts = e.artists.map((a) => ({ name: a.name, headliner: a.headliner }));
-  if (!acts.some((a) => a.headliner)) acts.at(-1)!.headliner = true;
-  return [
-    ...acts.filter((a) => !a.headliner),
-    ...acts.filter((a) => a.headliner),
-  ];
-}
-
-export function goingStyles(
-  e: Pick<ConcertEventDto, "isFestival" | "artists">,
-): GoingStyle[] {
-  return GOING_STYLES.map((o) => o.value).filter(
-    (v) => v !== "lineup" || runningOrder(e) !== null,
-  );
-}
 
 // Per device, like the link browser: the last look picked opens next time.
 const STYLE_KEY = "tunelore.concertCardStyle";
@@ -144,56 +110,6 @@ export function saveGoingStyle(style: GoingStyle): void {
   }
 }
 
-export interface Marquee {
-  /** "Tonight", "Tomorrow" or "Sat, 14 Nov". */
-  day: string;
-  headline: string;
-  /** Font size that keeps the longest word of the headline on one line. */
-  size: number;
-  support: string[];
-}
-
-/** Inner width of the sign's letter board on the 360px card. */
-const SIGN_WIDTH = 262;
-
-export function signSize(headline: string): number {
-  const longest = Math.max(...headline.split(/\s+/).map((w) => w.length));
-  const fit = Math.floor(SIGN_WIDTH / (longest * 0.72));
-  const size = headline.length > 16 ? Math.min(fit, 32) : Math.min(fit, 42);
-  return Math.max(18, size);
-}
-
-/** The letters on the venue sign: who plays and when. */
-export function marquee(
-  e: Pick<ConcertEventDto, "title" | "date" | "isFestival" | "artists">,
-  now: Date,
-): Marquee {
-  const days = daysUntil(e, now);
-  const date = parseLocalDate(e.date.slice(0, 10));
-  const day =
-    days <= 0
-      ? "Tonight"
-      : days === 1
-        ? "Tomorrow"
-        : date
-          ? DateFormatter.toWeekdayDayMonth(date)
-          : e.date;
-  if (e.isFestival) {
-    return { day, headline: e.title, size: signSize(e.title), support: [] };
-  }
-  const headliners = e.artists.filter((a) => a.headliner).map((a) => a.name);
-  const headline = headliners.join(" & ") || e.title;
-  return {
-    day,
-    headline,
-    size: signSize(headline),
-    support: e.artists
-      .filter((a) => !a.headliner)
-      .map((a) => a.name)
-      .slice(0, 2),
-  };
-}
-
 export function concertFileName(title: string): string {
   return `tunelore-concert-${slug(title) || "show"}.png`;
 }
@@ -204,7 +120,5 @@ export type CardLayout = GoingStyle | "went";
 export const POSTER_BOX = {
   countdown: { width: 240, height: 260, radius: 12 },
   ticket: { width: 264, height: 236, radius: 8 },
-  marquee: { width: 190, height: 200, radius: 10 },
-  lineup: { width: 220, height: 220, radius: 6 },
   went: { width: 140, height: 160, radius: 10 },
 } as const satisfies Record<CardLayout, unknown>;
