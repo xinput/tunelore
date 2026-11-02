@@ -1,6 +1,7 @@
 import { IosShare } from "@mui/icons-material";
 import {
   Button,
+  Chip,
   Dialog,
   DialogContent,
   FormControlLabel,
@@ -19,8 +20,15 @@ import {
   concertFileName,
   concertNumber,
   countdown,
+  GOING_STYLES,
+  type GoingStyle,
+  goingStyles,
+  loadGoingStyle,
+  marquee,
   POSTER_BOX,
+  saveGoingStyle,
   setlistTeaser,
+  upcomingNumber,
 } from "./card";
 import ConcertCard from "./ConcertCard";
 
@@ -59,6 +67,8 @@ export default function ShareConcertDialog({
 
 /** Height of the "Show setlist" row under the preview. */
 const OPTION_HEIGHT = 52;
+/** Height of the look chips under the "going" preview. */
+const LOOKS_HEIGHT = 44;
 
 function ShareConcert({
   concert,
@@ -72,14 +82,26 @@ function ShareConcert({
   const variant = isPast(event, now) ? "went" : "going";
   const teaser = variant === "went" ? setlistTeaser(event) : null;
   const { data: mine } = useTuneloreFeed(concertsApi.mine);
-  const number = mine ? concertNumber(mine.past, event.key) : null;
+  const number = !mine
+    ? null
+    : variant === "went"
+      ? concertNumber(mine.past, event.key)
+      : upcomingNumber(mine, event.key);
+  const looks = variant === "going" ? goingStyles(event) : [];
+  const [look, setLook] = useState<GoingStyle>(() => {
+    const saved = loadGoingStyle();
+    return looks.includes(saved) ? saved : "countdown";
+  });
+  const box = POSTER_BOX[variant === "went" ? "went" : look];
 
   const cardRef = useRef<HTMLDivElement>(null);
   const [artwork, setArtwork] = useState<Artwork | null>(null);
   const [artworkDone, setArtworkDone] = useState(false);
   const [posterDone, setPosterDone] = useState(false);
   const [showSetlist, setShowSetlist] = useState(true);
-  const scale = usePreviewScale(teaser ? OPTION_HEIGHT : 0);
+  const scale = usePreviewScale(
+    (teaser ? OPTION_HEIGHT : 0) + (looks.length > 1 ? LOOKS_HEIGHT : 0),
+  );
   const { share, sharing, reset } = useShareImage(onClose);
 
   useEffect(() => {
@@ -89,14 +111,18 @@ function ShareConcert({
       return;
     }
     let live = true;
-    loadArtwork(posterUrl, POSTER_BOX[variant], true)
+    // Each look has its own poster box: bake the poster again.
+    setArtwork(null);
+    setArtworkDone(false);
+    setPosterDone(false);
+    loadArtwork(posterUrl, box, true)
       .then((a) => live && setArtwork(a))
       .catch(console.error)
       .finally(() => live && setArtworkDone(true));
     return () => {
       live = false;
     };
-  }, [posterUrl, variant]);
+  }, [posterUrl, box]);
 
   // The <img> unmounts once the baked poster is in, maybe before it loaded.
   const canShare = artworkDone && (artwork !== null || posterDone);
@@ -109,17 +135,37 @@ function ShareConcert({
         <ConcertCard
           ref={cardRef}
           variant={variant}
+          look={look}
           event={event}
           posterUrl={posterUrl}
           artwork={artwork}
           onPosterLoad={() => setPosterDone(true)}
           countdown={countdown(event, now)}
+          marquee={marquee(event, now)}
           score={score}
           number={number}
           teaser={showSetlist ? teaser : null}
           style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
         />
       </div>
+      {looks.length > 1 && (
+        <div className={s.looks} role="group" aria-label="Card look">
+          {GOING_STYLES.filter((o) => looks.includes(o.value)).map((o) => (
+            <Chip
+              key={o.value}
+              label={o.label}
+              color={o.value === look ? "primary" : "default"}
+              variant={o.value === look ? "filled" : "outlined"}
+              aria-pressed={o.value === look}
+              onClick={() => {
+                setLook(o.value);
+                saveGoingStyle(o.value);
+                reset();
+              }}
+            />
+          ))}
+        </div>
+      )}
       {teaser && (
         <FormControlLabel
           className={s.option}
