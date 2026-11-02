@@ -1,4 +1,5 @@
 import Axios from "axios";
+import { gzipFile } from "../../tunelore/gzipFile";
 import { markLeavingPage } from "../../tunelore/session";
 import { AdminAccount } from "../redux/modules/admin/reducer";
 import { ImporterState } from "../redux/modules/import/types";
@@ -294,18 +295,20 @@ export const api = {
       }[]
     >("/spotify/top/albums", { start, end, nb, offset }),
   getImports: () => get<ImporterState[]>("/imports"),
-  doImportPrivacy: (files: File[]) => {
+  doImportPrivacy: async (files: File[]) => {
     const formData = new FormData();
-    files.forEach((file) => {
+    const packed = await Promise.all(files.map(gzipFile));
+    packed.forEach((file) => {
       formData.append("imports", file);
     });
     return axios.post("/import/privacy", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  doImportFullPrivacy: (files: File[]) => {
+  doImportFullPrivacy: async (files: File[]) => {
     const formData = new FormData();
-    files.forEach((file) => {
+    const packed = await Promise.all(files.map(gzipFile));
+    packed.forEach((file) => {
       formData.append("imports", file);
     });
     return axios.post("/import/full-privacy", formData, {

@@ -3,6 +3,7 @@ import { myAsyncThunk } from "../../tools";
 import { alertMessage } from "../message/reducer";
 import { selectImportStates } from "./selector";
 import { ImporterState } from "./types";
+import { uploadFailedMessage } from "../../../../tunelore/importErrors";
 
 export const getImports = myAsyncThunk<
   ImporterState[] | null,
@@ -54,6 +55,8 @@ export const startImportPrivacy = myAsyncThunk<
             "The initialization failed, maybe your files are wrongly formatted",
         }),
       );
+    } else {
+      tapi.dispatch(alertMessage(uploadFailedMessage(e)));
     }
     console.error(e);
   }
@@ -95,6 +98,8 @@ export const startImportFullPrivacy = myAsyncThunk<
             "The initialization failed, maybe your files are wrongly formatted",
         }),
       );
+    } else {
+      tapi.dispatch(alertMessage(uploadFailedMessage(e)));
     }
     console.error(e);
   }
