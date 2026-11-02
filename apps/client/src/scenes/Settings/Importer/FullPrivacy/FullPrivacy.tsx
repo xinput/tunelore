@@ -7,26 +7,29 @@ import s from "./index.module.css";
 
 export default function FullPrivacy() {
   const dispatch = useAppDispatch();
-  const [files, setFiles] = useState<FileList | null>(null);
+  const [files, setFiles] = useState<File[] | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // Streaming_History_Video_* holds video podcasts only; the importer would skip every row.
+  const videoFiles = files?.filter((f) =>
+    f.name.startsWith("Streaming_History_Video"),
+  );
+  const audioFiles = files?.filter(
+    (f) => !f.name.startsWith("Streaming_History_Video"),
+  );
 
   const onImport = async () => {
     setLoading(true);
-    if (!files) {
+    if (!audioFiles) {
       return;
     }
-    await dispatch(startImportFullPrivacy({ files }));
+    await dispatch(startImportFullPrivacy({ files: audioFiles }));
     setLoading(false);
   };
 
-  const wrongFiles = (() => {
-    if (!files) {
-      return false;
-    }
-    return Array.from(Array(files.length).keys()).some(
-      (i) => !files.item(i)?.name.startsWith("Streaming_History_Audio"),
-    );
-  })();
+  const wrongFiles = (audioFiles ?? []).some(
+    (f) => !f.name.startsWith("Streaming_History_Audio"),
+  );
 
   return (
     <div>
@@ -53,30 +56,38 @@ export default function FullPrivacy() {
           multiple
           type="file"
           style={{ display: "none" }}
-          onChange={(ev) => setFiles(ev.target.files)}
+          onChange={(ev) =>
+            setFiles(ev.target.files ? Array.from(ev.target.files) : null)
+          }
         />
         <Button component="span">
           Select your Streaming_History_Audio.json files
         </Button>
       </label>
-      {files &&
-        Array.from(Array(files.length).keys()).map((i) => (
-          <Text key={i} element="div" size="normal">
-            {files.item(i)?.name}
-          </Text>
-        ))}
+      {audioFiles?.map((f) => (
+        <Text key={f.name} element="div" size="normal">
+          {f.name}
+        </Text>
+      ))}
+      {videoFiles && videoFiles.length > 0 && (
+        <Text className={s.noalert} size="normal">
+          Skipping {videoFiles.length} <code>Streaming_History_Video</code>{" "}
+          {videoFiles.length === 1 ? "file" : "files"}: video podcasts are not
+          imported
+        </Text>
+      )}
       {wrongFiles && (
         <Text className={s.alert} size="normal">
           Some file do not being with <code>Streaming_History_Audio</code>,
           import might not work
         </Text>
       )}
-      {files && !wrongFiles && (
+      {audioFiles && audioFiles.length > 0 && !wrongFiles && (
         <Text className={s.noalert} size="normal">
           Everything looks fine for the import to work
         </Text>
       )}
-      {files && (
+      {audioFiles && audioFiles.length > 0 && (
         <div className={s.importButton}>
           {!loading && (
             <Button variant="contained" onClick={() => onImport()}>

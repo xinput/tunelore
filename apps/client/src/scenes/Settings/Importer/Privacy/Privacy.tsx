@@ -3,9 +3,14 @@ import { Button, CircularProgress } from "@mui/material";
 import { startImportPrivacy } from "../../../../services/redux/modules/import/thunk";
 import Text from "../../../../components/Text";
 import { useAppDispatch } from "../../../../services/redux/tools";
+import { ImporterStateType } from "../../../../services/redux/modules/import/types";
 import s from "./index.module.css";
 
-export default function Privacy() {
+interface PrivacyProps {
+  onSwitchType: (type: ImporterStateType) => void;
+}
+
+export default function Privacy({ onSwitchType }: PrivacyProps) {
   const dispatch = useAppDispatch();
   const [files, setFiles] = useState<FileList | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,6 +30,16 @@ export default function Privacy() {
     }
     return Array.from(Array(files.length).keys()).some(
       (i) => !files.item(i)?.name.startsWith("StreamingHistory"),
+    );
+  })();
+
+  // Extended streaming history files (Streaming_History_Audio_*) picked in the wrong importer.
+  const extendedFiles = (() => {
+    if (!files) {
+      return false;
+    }
+    return Array.from(Array(files.length).keys()).some((i) =>
+      files.item(i)?.name.startsWith("Streaming_History_"),
     );
   })();
 
@@ -61,7 +76,22 @@ export default function Privacy() {
             {files.item(i)?.name}
           </Text>
         ))}
-      {wrongFiles && (
+      {extendedFiles && (
+        <div className={s.alert}>
+          <Text size="normal">
+            These look like <b>Extended streaming history</b> files. Switch the
+            import type and select only the{" "}
+            <code>Streaming_History_Audio</code> files.
+          </Text>
+          <Button
+            variant="contained"
+            style={{ marginTop: 8 }}
+            onClick={() => onSwitchType(ImporterStateType.fullPrivacy)}>
+            Switch to Extended streaming history
+          </Button>
+        </div>
+      )}
+      {wrongFiles && !extendedFiles && (
         <Text className={s.alert} size="normal">
           Some file do not being with <code>StreamingHistory</code>, import
           might not work
@@ -72,7 +102,7 @@ export default function Privacy() {
           Everything looks fine for the import to work
         </Text>
       )}
-      {files && (
+      {files && !extendedFiles && (
         <div className={s.importButton}>
           {!loading && (
             <Button variant="contained" onClick={() => onImport()}>
