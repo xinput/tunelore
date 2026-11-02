@@ -17,8 +17,9 @@ import {
 } from "../../spotify/dbTools";
 import { SpotifyAPI } from "../apis/spotifyApi";
 import { logger } from "../logger";
+import { lookupTracks } from "../../tunelore/importLookup";
 import { readImportFile } from "../../tunelore/importFile";
-import { minOfArray, retryPromise } from "../misc";
+import { minOfArray } from "../misc";
 import { Unpack } from "../types";
 import { getFromCacheString, setToCacheString } from "./cache";
 import { FullPrivacyImporterState, HistoryImporter } from "./types";
@@ -60,18 +61,18 @@ export class FullPrivacyImporter implements HistoryImporter<"full-privacy"> {
     if (spotifyIds.length === 0) {
       return [];
     }
-    const res = await retryPromise(
-      () => this.spotifyApi.getTracks(spotifyIds),
-      10,
-      30,
-    );
-    return res;
+    return lookupTracks(spotifyIds, {
+      lookup: (id) => this.spotifyApi.lookupTrack(id),
+      progress: () => `${this.currentItem}/${this.elements?.length ?? 0}`,
+    });
   };
 
   storeItems = async (userId: string, items: RecentlyPlayedTrack[]) => {
+    // The tracks were just looked up: do not ask Spotify for them a second time.
     const { tracks, albums, artists } = await getTracksAlbumsArtists(
       userId,
       items.map((it) => it.track),
+      false,
     );
     await storeTrackAlbumArtist({ tracks, albums, artists });
     const finalInfos: Omit<Infos, "owner">[] = [];

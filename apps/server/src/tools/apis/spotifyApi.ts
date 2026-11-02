@@ -157,6 +157,24 @@ export class SpotifyAPI {
     }
   }
 
+  /**
+   * Tunelore: one track for bulk imports, at low priority. Null only when
+   * Spotify says the track does not exist (400/404); a 429 or any other error
+   * is thrown, so the caller can wait instead of dropping the plays.
+   */
+  async lookupTrack(id: string): Promise<SpotifyTrack | null> {
+    const client = await this.checkToken();
+    try {
+      const res = await client.get(`/tracks/${id}`, { priority: "low" });
+      return res.data as SpotifyTrack;
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 400 || e.status === 404)) {
+        return null;
+      }
+      throw e;
+    }
+  }
+
   async getTracks(spotifyIds: string[]) {
     const tracks: (SpotifyTrack | undefined)[] = [];
     for (const id of spotifyIds) {

@@ -1,4 +1,9 @@
-export type RequestPriority = "normal" | "high";
+import { logger } from "../logger";
+
+// Tunelore: "low" is for bulk work (history imports). It runs only when nothing
+// else waits, and a 429 is handed back to the caller instead of sleeping the
+// shared queue.
+export type RequestPriority = "low" | "normal" | "high";
 
 interface HttpClientRequestConfig {
   method: string;
@@ -28,6 +33,7 @@ interface QueueItem<T = any> {
 interface QueueState {
   highPriorityQueue: QueueItem<any>[];
   normalPriorityQueue: QueueItem<any>[];
+  lowPriorityQueue: QueueItem<any>[];
   isProcessingQueue: boolean;
 }
 
@@ -35,14 +41,22 @@ export class HttpError extends Error {
   public readonly status: number;
   public readonly statusText: string;
   public readonly body: string;
+  /** Tunelore: the Retry-After of a 429 handed back to a low-priority caller. */
+  public readonly retryAfterMs?: number;
 
-  constructor(options: { status: number; statusText: string; body: string }) {
+  constructor(options: {
+    status: number;
+    statusText: string;
+    body: string;
+    retryAfterMs?: number;
+  }) {
     super(
       `HTTP error! status: ${options.status}, statusText: ${options.statusText}, body: ${options.body}`,
     );
     this.status = options.status;
     this.statusText = options.statusText;
     this.body = options.body;
+    this.retryAfterMs = options.retryAfterMs;
   }
 }
 
@@ -56,6 +70,7 @@ function createQueueState(): QueueState {
   return {
     highPriorityQueue: [],
     normalPriorityQueue: [],
+    lowPriorityQueue: [],
     isProcessingQueue: false,
   };
 }
@@ -194,6 +209,18 @@ export class QueuedHttpClient {
         });
       }
 
+      const retryAfterMs = this.parseRetryAfterHeader(response);
+      const path = new URL(queueItem.config.url).pathname;
+
+      if (queueItem.config.priority === "low") {
+        throw new HttpError({
+          status: response.status,
+          statusText: response.statusText,
+          body: text,
+          retryAfterMs,
+        });
+      }
+
       const maxAttempts =
         queueItem.config.retry429MaxAttempts ?? DEFAULT_RETRY_429_MAX_ATTEMPTS;
 
@@ -208,7 +235,9 @@ export class QueuedHttpClient {
       queueItem.retry429AttemptCount += 1;
       this.requeue(queueItem);
 
-      const retryAfterMs = this.parseRetryAfterHeader(response);
+      logger.warn(
+        `[spotify] 429 on ${path}, all Spotify calls wait ${Math.ceil(retryAfterMs / 1000)} s (attempt ${queueItem.retry429AttemptCount}/${maxAttempts})`,
+      );
       await this.sleep(retryAfterMs);
       // Tunelore: the requeued item is resolved by its next attempt. Going on
       // would read the consumed body again and reject the caller.
@@ -225,27 +254,29 @@ export class QueuedHttpClient {
     });
   }
 
-  private requeue(queueItem: QueueItem<any>) {
+  private queueOf(queueItem: QueueItem<any>) {
     if (queueItem.config.priority === "high") {
-      this.queueState.highPriorityQueue.unshift(queueItem);
-      return;
+      return this.queueState.highPriorityQueue;
     }
-    this.queueState.normalPriorityQueue.unshift(queueItem);
+    if (queueItem.config.priority === "low") {
+      return this.queueState.lowPriorityQueue;
+    }
+    return this.queueState.normalPriorityQueue;
+  }
+
+  private requeue(queueItem: QueueItem<any>) {
+    this.queueOf(queueItem).unshift(queueItem);
   }
 
   private enqueue(queueItem: QueueItem<any>) {
-    if (queueItem.config.priority === "high") {
-      this.queueState.highPriorityQueue.push(queueItem);
-      return;
-    }
-
-    this.queueState.normalPriorityQueue.push(queueItem);
+    this.queueOf(queueItem).push(queueItem);
   }
 
   private dequeueNext() {
     return (
       this.queueState.highPriorityQueue.shift() ??
-      this.queueState.normalPriorityQueue.shift()
+      this.queueState.normalPriorityQueue.shift() ??
+      this.queueState.lowPriorityQueue.shift()
     );
   }
 

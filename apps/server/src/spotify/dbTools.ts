@@ -17,20 +17,22 @@ import { Metrics } from "../tools/metrics";
 import { minOfArray, uniqBy } from "../tools/misc";
 import { compact } from "../tools/utils";
 
+const toTrack = (track: SpotifyTrack): Track => {
+  logger.info(
+    `Storing non existing track ${track.name} by ${track.artists[0]?.name}`,
+  );
+  return {
+    ...track,
+    album: track.album.id,
+    artists: track.artists.map((e) => e.id),
+  };
+};
+
 export const getTracks = async (userId: string, ids: string[]) => {
   const client = new SpotifyAPI(userId);
   const spotifyTracks = compact(await client.getTracks(ids));
 
-  const tracks = spotifyTracks.map<Track>((track) => {
-    logger.info(
-      `Storing non existing track ${track.name} by ${track.artists[0]?.name}`,
-    );
-    return {
-      ...track,
-      album: track.album.id,
-      artists: track.artists.map((e) => e.id),
-    };
-  });
+  const tracks = spotifyTracks.map<Track>(toTrack);
   Metrics.ingestedTracksTotal.inc({ user: userId }, tracks.length);
 
   return tracks;
@@ -65,22 +67,22 @@ export const getArtists = async (userId: string, ids: string[]) => {
   return spotifyArtists;
 };
 
+const relatedOf = (tracks: Track[]) => ({
+  tracks,
+  artists: [...new Set(tracks.flatMap((e) => e.artists)).values()],
+  albums: [...new Set(tracks.map((e) => e.album)).values()],
+});
+
 const getTracksAndRelatedAlbumArtists = async (
   userId: string,
   ids: string[],
-) => {
-  const tracks = await getTracks(userId, ids);
-
-  return {
-    tracks,
-    artists: [...new Set(tracks.flatMap((e) => e.artists)).values()],
-    albums: [...new Set(tracks.map((e) => e.album)).values()],
-  };
-};
+) => relatedOf(await getTracks(userId, ids));
 
 export const getTracksAlbumsArtists = async (
   userId: string,
   spotifyTracks: SpotifyTrack[],
+  // Tunelore: false uses the given full track objects instead of fetching them again.
+  refetch = true,
 ) => {
   const ids = spotifyTracks.map((track) => track.id);
   const storedTracks: Track[] = await TrackModel.find({ id: { $in: ids } });
@@ -98,7 +100,14 @@ export const getTracksAlbumsArtists = async (
     tracks,
     artists: relatedArtists,
     albums: relatedAlbums,
-  } = await getTracksAndRelatedAlbumArtists(userId, missingTrackIds);
+  } = refetch
+    ? await getTracksAndRelatedAlbumArtists(userId, missingTrackIds)
+    : relatedOf(
+        uniqBy(
+          spotifyTracks.filter((t) => missingTrackIds.includes(t.id)),
+          (t) => t.id,
+        ).map(toTrack),
+      );
 
   const storedAlbums: Album[] = await AlbumModel.find({
     id: { $in: relatedAlbums },

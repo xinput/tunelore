@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { QueuedHttpClient } from "../../src/tools/apis/queueHttpClient";
+import {
+  HttpError,
+  QueuedHttpClient,
+} from "../../src/tools/apis/queueHttpClient";
 import { jsonResponse, stubFetch } from "./helpers";
 
 afterEach(() => {
@@ -93,5 +96,39 @@ describe("QueuedHttpClient 429 handling", () => {
     await new QueuedHttpClient("https://api.test", {}).get("/x");
     const init = fetch.mock.calls[0]![1] as RequestInit;
     expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe("QueuedHttpClient low priority", () => {
+  it("hands a 429 back with its Retry-After instead of sleeping the queue", async () => {
+    stubFetch(
+      () =>
+        new Response("slow down", {
+          status: 429,
+          headers: { "retry-after": "120" },
+        }),
+    );
+    const client = new QueuedHttpClient("https://api.test", {});
+    const err = await client
+      .get("/tracks/t1", { priority: "low" })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(HttpError);
+    expect(err.status).toBe(429);
+    expect(err.retryAfterMs).toBe(120_000);
+  });
+
+  it("runs after waiting normal requests", async () => {
+    const order: string[] = [];
+    stubFetch((url) => {
+      order.push(url.pathname);
+      return jsonResponse({});
+    });
+    const client = new QueuedHttpClient("https://api.test", {});
+    await Promise.all([
+      client.get("/first"),
+      client.get("/low", { priority: "low" }),
+      client.get("/normal"),
+    ]);
+    expect(order).toEqual(["/first", "/normal", "/low"]);
   });
 });
