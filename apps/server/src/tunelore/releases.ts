@@ -1,8 +1,10 @@
 import type { Types } from "mongoose";
 
 import { getAllUsers } from "../database/queries/user";
+import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
 import { SpotifyAPI, type SpotifyAlbumItem } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
+import { wait } from "../tools/misc";
 import { deliverNew, type Notifier } from "./alerts";
 import {
   GlobalModel,
@@ -16,6 +18,11 @@ import { getSettings, isIntervalDue, setReleasesSyncedAt } from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * Pause between two artists (2 requests each). A burst of a few hundred artists
+ * earned a day-long 429 for the whole app on 2026-11-02.
+ */
+export const RELEASE_PACE_MS = 3000;
 
 export type ReleaseSpotify = Pick<
   SpotifyAPI,
@@ -26,12 +33,18 @@ export type ReleaseSyncDeps = {
   spotifyFor: (userId: string) => ReleaseSpotify;
   notifier: Notifier;
   now: () => Date;
+  /** Waits between two artists. */
+  pause: () => Promise<unknown>;
+  /** True while a long 429 blocks every Spotify call. */
+  blocked: () => boolean;
 };
 
 export const defaultDeps: ReleaseSyncDeps = {
   spotifyFor: (userId) => new SpotifyAPI(userId),
   notifier: notify,
   now: () => new Date(),
+  pause: () => wait(RELEASE_PACE_MS),
+  blocked: () => spotifyHttpClientFactory.blockedForMs() > 0,
 };
 
 export function toRelease(
@@ -145,7 +158,16 @@ export async function runReleaseSync(
     `[tunelore] release sync: ${artists.size} artists for ${watched.size} users`,
   );
   let fetched = 0;
+  let asked = 0;
   for (const [id, { name, userId, since }] of artists) {
+    if (deps.blocked()) {
+      logger.warn(
+        `[tunelore] release sync: Spotify blocks all calls, stopping after ${asked} of ${artists.size} artists`,
+      );
+      break;
+    }
+    if (asked > 0) await deps.pause();
+    asked += 1;
     try {
       const albums = await deps.spotifyFor(userId).artistAlbums(id);
       fetched += 1;
