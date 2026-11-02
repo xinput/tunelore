@@ -1,6 +1,6 @@
 {
   "name": "@tunelore/root",
-  "version": "0.1.63",
+  "version": "0.1.64",
   "repository": "git@github.com:xinput/tunelore.git",
   "author": "Timothee <timothee.boussus@gmail.com>",
   "private": true,
