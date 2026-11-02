@@ -1,0 +1,299 @@
+/**
+ * History imports without Spotify lookups. Spotify dropped the batch track
+ * endpoint for development-mode apps, so every unknown track costs one request
+ * (plus its album and artists), and a large history runs into the daily quota,
+ * which blocks the whole app for up to a day.
+ *
+ * The import therefore stores plays of known tracks at once and parks the rest
+ * as pending plays. enrichPendingPlays then looks those tracks up, most-played
+ * first, only while the Spotify requests of the last hour stay below 1/24 of
+ * IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429.
+ */
+import { Types } from "mongoose";
+
+import {
+  addTrackIdsToUser,
+  getCloseTrackId,
+  storeFirstListenedAtIfLess,
+} from "../database";
+import { TrackModel } from "../database/Models";
+import type { Infos } from "../database/schemas/info";
+import type { SpotifyTrack } from "../database/schemas/track";
+import {
+  getTracksAlbumsArtists,
+  storeTrackAlbumArtist,
+} from "../spotify/dbTools";
+import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
+import { HttpError } from "../tools/apis/queueHttpClient";
+import { SpotifyAPI } from "../tools/apis/spotifyApi";
+import { logger } from "../tools/logger";
+import { wait } from "../tools/misc";
+import { getTuneloreEnv } from "./env";
+import { PendingPlayModel } from "./models";
+
+export type ImportedPlay = {
+  trackId: string;
+  playedAt: Date;
+  trackName: string;
+  artistName: string;
+};
+
+/** What a play needs from its track. */
+type PlayTrack = {
+  id: string;
+  album: string;
+  artists: string[];
+  duration_ms: number;
+};
+
+/** Plays of the same track this close together count as one. */
+const DUPLICATE_WINDOW_S = 60;
+/** Requests one track can cost: the track, its album, its artist. */
+export const REQUESTS_PER_TRACK = 3;
+/** Pause between two track lookups of one run. */
+export const LOOKUP_PACE_MS = 2000;
+const HOUR_MS = 60 * 60 * 1000;
+/** Tracks looked at per run; the hourly budget usually stops a run earlier. */
+const TRACKS_PER_RUN = 200;
+
+export type StoreResult = {
+  stored: number;
+  waiting: number;
+  duplicates: number;
+};
+
+async function toInfos(
+  owner: string,
+  plays: ImportedPlay[],
+  tracks: Map<string, PlayTrack>,
+) {
+  const infos: Omit<Infos, "owner">[] = [];
+  const unknown: ImportedPlay[] = [];
+  let duplicates = 0;
+  for (const play of plays) {
+    const track = tracks.get(play.trackId);
+    if (!track) {
+      unknown.push(play);
+      continue;
+    }
+    const [primaryArtistId] = track.artists;
+    if (!primaryArtistId) continue;
+    const t = play.playedAt.getTime();
+    const close =
+      infos.some(
+        (i) =>
+          i.id === track.id &&
+          Math.abs(i.played_at.getTime() - t) <= DUPLICATE_WINDOW_S * 1000,
+      ) ||
+      (
+        await getCloseTrackId(
+          owner,
+          track.id,
+          play.playedAt,
+          DUPLICATE_WINDOW_S,
+        )
+      ).length > 0;
+    if (close) {
+      duplicates += 1;
+      continue;
+    }
+    infos.push({
+      played_at: play.playedAt,
+      id: track.id,
+      primaryArtistId,
+      albumId: track.album,
+      artistIds: track.artists,
+      durationMs: track.duration_ms,
+    });
+  }
+  return { infos, unknown, duplicates };
+}
+
+async function addInfos(owner: string, infos: Omit<Infos, "owner">[]) {
+  if (infos.length === 0) return;
+  await addTrackIdsToUser(owner, infos);
+  const first = infos.reduce((a, b) => (b.played_at < a.played_at ? b : a));
+  await storeFirstListenedAtIfLess(owner, first.played_at);
+}
+
+/** Pending plays already parked (a re-upload) are skipped by the unique index. */
+async function park(owner: string, plays: ImportedPlay[]) {
+  if (plays.length === 0) return;
+  try {
+    await PendingPlayModel.insertMany(
+      plays.map((p) => ({ ...p, owner: new Types.ObjectId(owner) })),
+      { ordered: false },
+    );
+  } catch (e) {
+    if ((e as { code?: number }).code !== 11000) throw e;
+  }
+}
+
+/**
+ * Stores plays of tracks the database knows and parks the others as pending.
+ * Asks Spotify nothing.
+ */
+export async function storePlays(
+  owner: string,
+  plays: ImportedPlay[],
+): Promise<StoreResult> {
+  const ids = [...new Set(plays.map((p) => p.trackId))];
+  const stored = await TrackModel.find({ id: { $in: ids } }).lean();
+  const tracks = new Map<string, PlayTrack>(stored.map((t) => [t.id, t]));
+  const { infos, unknown, duplicates } = await toInfos(owner, plays, tracks);
+  await addInfos(owner, infos);
+  await park(owner, unknown);
+  return { stored: infos.length, waiting: unknown.length, duplicates };
+}
+
+export type EnrichDeps = {
+  /** null when Spotify does not have the track anymore. */
+  lookup: (owner: string, trackId: string) => Promise<SpotifyTrack | null>;
+  /** Stores the track with its album and artists. */
+  storeTrack: (owner: string, track: SpotifyTrack) => Promise<void>;
+  /** Requests left this hour, and ms until a long 429 ends. */
+  budget: () => { left: number; blockedMs: number };
+  sleep?: (ms: number) => Promise<unknown>;
+};
+
+export function defaultEnrichDeps(): EnrichDeps {
+  const perHour = Math.ceil(
+    getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY / 24,
+  );
+  return {
+    lookup: (owner, trackId) => new SpotifyAPI(owner).lookupTrack(trackId),
+    storeTrack: async (owner, track) => {
+      const related = await getTracksAlbumsArtists(owner, [track], false);
+      // getAlbum/getArtist swallow errors: a 429 on them would store the
+      // track without its album or artist. Keep the plays pending instead.
+      const blockedMs = spotifyHttpClientFactory.blockedForMs();
+      if (blockedMs > 0) {
+        throw new HttpError({
+          status: 429,
+          statusText: "Too Many Requests",
+          body: "",
+          retryAfterMs: blockedMs,
+        });
+      }
+      await storeTrackAlbumArtist(related);
+    },
+    budget: () => ({
+      left: perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS),
+      blockedMs: spotifyHttpClientFactory.blockedForMs(),
+    }),
+  };
+}
+
+export type EnrichResult = {
+  looked: number;
+  added: number;
+  gone: number;
+  waiting: number;
+  stoppedBy: "done" | "budget" | "rate limit";
+};
+
+/** Turns the pending plays of one looked-up track into plays, for every owner. */
+async function resolveTrack(trackId: string, track: SpotifyTrack) {
+  const pending = await PendingPlayModel.find({ trackId }).lean();
+  const playTrack: PlayTrack = {
+    id: track.id,
+    album: track.album.id,
+    artists: track.artists.map((a) => a.id),
+    duration_ms: track.duration_ms,
+  };
+  const byOwner = new Map<string, ImportedPlay[]>();
+  for (const p of pending) {
+    const owner = p.owner.toString();
+    byOwner.set(owner, [...(byOwner.get(owner) ?? []), p]);
+  }
+  let added = 0;
+  for (const [owner, plays] of byOwner) {
+    const { infos } = await toInfos(
+      owner,
+      plays,
+      new Map([[trackId, playTrack]]),
+    );
+    await addInfos(owner, infos);
+    added += infos.length;
+  }
+  await PendingPlayModel.deleteMany({
+    _id: { $in: pending.map((p) => p._id) },
+  });
+  return added;
+}
+
+/**
+ * Looks up the tracks of pending plays, most-played first, while the hourly
+ * budget lasts. Stops at a 429; the next run continues.
+ */
+export async function enrichPendingPlays(
+  deps: EnrichDeps = defaultEnrichDeps(),
+): Promise<EnrichResult> {
+  const sleep = deps.sleep ?? wait;
+  const result: EnrichResult = {
+    looked: 0,
+    added: 0,
+    gone: 0,
+    waiting: 0,
+    stoppedBy: "done",
+  };
+  const next = await PendingPlayModel.aggregate<{
+    _id: string;
+    owner: Types.ObjectId;
+  }>([
+    {
+      $group: {
+        _id: "$trackId",
+        plays: { $sum: 1 },
+        owner: { $first: "$owner" },
+      },
+    },
+    { $sort: { plays: -1, _id: 1 } },
+    { $limit: TRACKS_PER_RUN },
+  ]).allowDiskUse(true);
+  if (next.length === 0) return result;
+
+  for (const { _id: trackId, owner } of next) {
+    const { left, blockedMs } = deps.budget();
+    if (blockedMs > 0) {
+      result.stoppedBy = "rate limit";
+      break;
+    }
+    if (left < REQUESTS_PER_TRACK) {
+      result.stoppedBy = "budget";
+      break;
+    }
+    if (result.looked + result.gone > 0) await sleep(LOOKUP_PACE_MS);
+    try {
+      const track = await deps.lookup(owner.toString(), trackId);
+      if (!track) {
+        await PendingPlayModel.deleteMany({ trackId });
+        result.gone += 1;
+        continue;
+      }
+      await deps.storeTrack(owner.toString(), track);
+      result.looked += 1;
+      result.added += await resolveTrack(trackId, track);
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 429) {
+        result.stoppedBy = "rate limit";
+        break;
+      }
+      logger.warn(
+        `[import] Track info for ${trackId} failed, trying again later`,
+        e,
+      );
+    }
+  }
+
+  result.waiting = await PendingPlayModel.countDocuments();
+  logger.info(
+    `[import] Track info: ${result.looked} tracks from Spotify, ${result.added} plays added, ${result.gone} tracks gone, ${result.waiting} plays still waiting (stopped: ${result.stoppedBy})`,
+  );
+  return result;
+}
+
+/** Pending plays of one user, for the import screen. */
+export function pendingPlayCount(owner: Types.ObjectId | string) {
+  return PendingPlayModel.countDocuments({ owner: new Types.ObjectId(owner) });
+}

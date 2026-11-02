@@ -37,6 +37,7 @@ import {
   type WrappedPlaylist,
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
+import { pendingPlayCount } from "./pendingPlays";
 import { ntfyUrlError } from "./publicUrl";
 import { triggerSync, triggerWeeklyBuild } from "./scheduler";
 import {
@@ -129,6 +130,11 @@ router.get("/events", logged, async (req, res) => {
 router.get("/artist/:id/radar", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.status(200).send(await artistRadar(user._id, req.params.id));
+});
+
+router.get("/import/pending", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  res.status(200).send({ plays: await pendingPlayCount(user._id) });
 });
 
 router.get("/settings", logged, async (req, res) => {
