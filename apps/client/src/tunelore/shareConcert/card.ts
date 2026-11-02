@@ -82,12 +82,22 @@ export function upcomingNumber(
 }
 
 /** Looks of the "I'm going" card; the dialog offers the ones the event fits. */
-export type GoingStyle = "countdown" | "ticket";
+export type GoingStyle = "countdown" | "ticket" | "firstPlay";
 
 export const GOING_STYLES: { value: GoingStyle; label: string }[] = [
   { value: "countdown", label: "Countdown" },
   { value: "ticket", label: "Ticket" },
+  { value: "firstPlay", label: "First play" },
 ];
+
+/** The last stop of the "First play" timeline: how long the wait was. */
+export function fanSince(firstPlay: string, eventDate: string): string {
+  const years =
+    Number(eventDate.slice(0, 4)) - new Date(firstPlay).getFullYear();
+  if (years >= 2) return `${years} years later, live.`;
+  if (years === 1) return "A year later, live.";
+  return "Now, live.";
+}
 
 // Per device, like the link browser: the last look picked opens next time.
 const STYLE_KEY = "tunelore.concertCardStyle";
@@ -120,5 +130,6 @@ export type CardLayout = GoingStyle | "went";
 export const POSTER_BOX = {
   countdown: { width: 240, height: 260, radius: 12 },
   ticket: { width: 264, height: 236, radius: 8 },
+  firstPlay: { width: 128, height: 140, radius: 10 },
   went: { width: 140, height: 160, radius: 10 },
 } as const satisfies Record<CardLayout, unknown>;

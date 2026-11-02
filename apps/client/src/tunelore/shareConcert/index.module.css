@@ -365,6 +365,154 @@
   letter-spacing: -0.02em;
 }
 
+/* ---------- first play ---------- */
+
+.fanLook {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 34px 28px 24px;
+  box-sizing: border-box;
+  color: var(--sc-title);
+}
+
+.fanTop {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.fanHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.fanTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: 800 22px/1.1 var(--tl-font-display);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.fanMeta {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.fanPlays {
+  margin-top: 48px;
+  color: var(--sc-accent);
+  font: 800 76px/0.9 var(--tl-font-display);
+  letter-spacing: -0.04em;
+}
+
+.fanPlaysLabel {
+  overflow: hidden;
+  margin-top: 6px;
+  font: 700 13px var(--tl-font-body);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 40px 0 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+
+.timeline::before {
+  position: absolute;
+  top: 8px;
+  bottom: 30px;
+  left: 5px;
+  width: 2px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.25),
+    var(--sc-accent)
+  );
+  content: "";
+}
+
+.timeline li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.timeline li::before {
+  position: absolute;
+  top: 3px;
+  left: -22px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+  background: rgb(var(--sc-base));
+  box-sizing: border-box;
+  content: "";
+}
+
+.timeline li.timelineNow::before {
+  top: 1px;
+  left: -24px;
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: var(--sc-accent);
+  box-shadow: 0 0 0 5px rgba(var(--sc-glow), 0.35);
+}
+
+.timelineLabel {
+  font: 700 10px var(--tl-font-body);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.timelineNow .timelineLabel {
+  color: var(--sc-accent);
+  opacity: 1;
+}
+
+.timelineText {
+  overflow: hidden;
+  font: 600 15px var(--tl-font-body);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.timelineRow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.timelineCount {
+  flex: none;
+  font: 600 15px var(--tl-font-body);
+  opacity: 0.7;
+}
+
+.timelineNowText {
+  font: 800 17px var(--tl-font-display);
+}
+
 /* ---------- dialog ---------- */
 
 .option {

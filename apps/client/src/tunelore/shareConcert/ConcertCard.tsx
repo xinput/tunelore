@@ -10,9 +10,10 @@ import {
   bakedSize,
 } from "../shareSong/artwork";
 import { FALLBACK_PALETTE } from "../shareSong/palette";
-import type { ConcertEventDto } from "../types";
+import type { ConcertEventDto, FanStatsDto } from "../types";
 import {
   type Countdown,
+  fanSince,
   type GoingStyle,
   POSTER_BOX,
   type SetlistTeaser,
@@ -32,6 +33,8 @@ interface ConcertCardProps {
   artwork: Artwork | null;
   onPosterLoad: () => void;
   countdown: Countdown;
+  /** Null hides the "First play" look's data; the dialog only offers it with data. */
+  fan: FanStatsDto | null;
   /** Out of 10. */
   score: number | null;
   /** "Concert #42"; on the "going" card the number this show will get. */
@@ -50,6 +53,7 @@ export default function ConcertCard({
   artwork,
   onPosterLoad,
   countdown,
+  fan,
   score,
   number,
   teaser,
@@ -122,7 +126,14 @@ export default function ConcertCard({
       />
       <div className={song.shade} />
       {variant === "going" ? (
-        look === "ticket" ? (
+        look === "firstPlay" && fan ? (
+          <FirstPlayLook
+            event={event}
+            poster={poster}
+            place={place}
+            fan={fan}
+          />
+        ) : look === "ticket" ? (
           <TicketLook event={event} poster={poster} number={number} />
         ) : (
           <div className={s.going}>
@@ -258,6 +269,77 @@ function TicketLook({
       </div>
       <div className={s.footer}>
         <span className={s.number}>See you in the crowd</span>
+        <Brand />
+      </div>
+    </div>
+  );
+}
+
+const FIRST_PLAY_DATE = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
+/** From the first play to the show: the user's history with the act. */
+function FirstPlayLook({
+  event,
+  poster,
+  place,
+  fan,
+}: LookProps & { place: string; fan: FanStatsDto }) {
+  return (
+    <div className={s.fanLook}>
+      <div className={s.fanTop}>
+        {poster}
+        <div className={s.fanHead}>
+          <div className={s.fanTitle}>{event.title}</div>
+          <div className={s.fanMeta}>
+            {[formatEventDateTime(event.date.slice(0, 10)), place]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+      </div>
+      <div className={s.fanPlays}>{fan.plays.toLocaleString("en-US")}</div>
+      <div className={s.fanPlaysLabel}>
+        {fan.plays === 1 ? "play" : "plays"} of {fan.artist}
+      </div>
+      <ol className={s.timeline}>
+        <li>
+          <span className={s.timelineLabel}>
+            First play · {FIRST_PLAY_DATE.format(new Date(fan.firstPlay.date))}
+          </span>
+          <span className={s.timelineText}>“{fan.firstPlay.track}”</span>
+        </li>
+        <li>
+          <span className={s.timelineLabel}>Most played</span>
+          <span className={s.timelineRow}>
+            <span className={s.timelineText}>“{fan.topTrack.name}”</span>
+            <span className={s.timelineCount}>
+              {fan.topTrack.plays.toLocaleString("en-US")}×
+            </span>
+          </span>
+        </li>
+        <li className={s.timelineNow}>
+          <span className={s.timelineLabel}>
+            {FIRST_PLAY_DATE.format(
+              new Date(
+                +event.date.slice(0, 4),
+                +event.date.slice(5, 7) - 1,
+                +event.date.slice(8, 10),
+              ),
+            )}{" "}
+            · Live
+          </span>
+          <span className={s.timelineNowText}>
+            {fanSince(fan.firstPlay.date, event.date)}
+          </span>
+        </li>
+      </ol>
+      <div className={song.spacer} />
+      <div className={s.footer}>
+        <span className={s.number} />
         <Brand />
       </div>
     </div>
