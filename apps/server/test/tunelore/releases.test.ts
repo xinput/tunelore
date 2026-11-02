@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
+// RELEASE_PACE_MS between artists would slow every sync test down.
+vi.mock("../../src/tools/misc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/tools/misc")>()),
+  wait: async () => {},
+}));
+
 import {
   SpotifyAPI,
   type SpotifyAlbumItem,
@@ -408,5 +414,50 @@ describe("release interval", () => {
       now: () => NOW,
     });
     expect(await ReleaseModel.distinct("id")).toEqual(["recent"]);
+  });
+});
+
+describe("runReleaseSync pacing", () => {
+  it("stops asking Spotify once a long 429 blocks it", async () => {
+    await makeUser();
+    const artistAlbums = vi.fn(async (_id: string) => [album("x")]);
+    let blocked = false;
+    await runReleaseSync({
+      spotifyFor: () =>
+        ({
+          followedArtists: async () => [
+            { id: "a", name: "A" },
+            { id: "b", name: "B" },
+            { id: "c", name: "C" },
+          ],
+          artistAlbums: vi.fn(async (id: string) => {
+            blocked = true;
+            return artistAlbums(id);
+          }),
+        }) as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+      blocked: () => blocked,
+    });
+    expect(artistAlbums).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses between artists", async () => {
+    await makeUser();
+    const pause = vi.fn(async () => {});
+    await runReleaseSync({
+      spotifyFor: () =>
+        ({
+          followedArtists: async () => [
+            { id: "a", name: "A" },
+            { id: "b", name: "B" },
+          ],
+          artistAlbums: async () => [],
+        }) as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+      pause,
+    });
+    expect(pause).toHaveBeenCalledTimes(1);
   });
 });
