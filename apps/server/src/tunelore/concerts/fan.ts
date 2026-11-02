@@ -6,7 +6,7 @@
 import type { Types } from "mongoose";
 
 import { ArtistModel, InfosModel, TrackModel } from "../../database/Models";
-import { nameKey } from "./live";
+import { liveForArtist, nameKey } from "./live";
 import type { ConcertEvent } from "./types";
 
 /** Fewer plays than this make no story worth sharing. */
@@ -15,6 +15,8 @@ export const MIN_FAN_PLAYS = 5;
 export type FanStats = {
   artist: string;
   plays: number;
+  /** Concerts of the act the user already went to. */
+  seenLive: number;
   firstPlay: { date: string; track: string };
   topTrack: { name: string; plays: number };
 };
@@ -35,10 +37,13 @@ async function billArtists(
     .map((a) => ({ id: a.id, name: a.name }));
 }
 
-export async function fanStats(
+export type BillFavourite = { id: string; name: string; plays: number };
+
+/** The act on the bill with the most plays, or null below MIN_FAN_PLAYS. */
+export async function billFavourite(
   userId: Types.ObjectId,
   event: Pick<ConcertEvent, "artists">,
-): Promise<FanStats | null> {
+): Promise<BillFavourite | null> {
   const artists = await billArtists(event);
   if (artists.length === 0) return null;
   const counts: { _id: string; plays: number }[] = await InfosModel.aggregate([
@@ -54,7 +59,17 @@ export async function fanStats(
   ]);
   const best = counts[0];
   if (!best || best.plays < MIN_FAN_PLAYS) return null;
-  const match = { owner: userId, primaryArtistId: best._id };
+  const name = artists.find((a) => a.id === best._id)!.name;
+  return { id: best._id, name, plays: best.plays };
+}
+
+export async function fanStats(
+  userId: Types.ObjectId,
+  event: Pick<ConcertEvent, "artists">,
+): Promise<FanStats | null> {
+  const best = await billFavourite(userId, event);
+  if (!best) return null;
+  const match = { owner: userId, primaryArtistId: best.id };
 
   const first = await InfosModel.findOne(match, { id: 1, played_at: 1 }).sort({
     played_at: 1,
@@ -76,8 +91,9 @@ export async function fanStats(
   if (!firstName || !topName) return null;
 
   return {
-    artist: artists.find((a) => a.id === best._id)!.name,
+    artist: best.name,
     plays: best.plays,
+    seenLive: (await liveForArtist(userId, best.name)).count,
     firstPlay: { date: first.played_at.toISOString(), track: firstName },
     topTrack: { name: topName, plays: top.plays },
   };

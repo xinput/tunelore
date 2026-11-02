@@ -10,9 +10,10 @@ import {
   bakedSize,
 } from "../shareSong/artwork";
 import { FALLBACK_PALETTE } from "../shareSong/palette";
-import type { ConcertEventDto, FanStatsDto } from "../types";
+import type { ConcertEventDto, FanStatsDto, ForecastDto } from "../types";
 import {
   type Countdown,
+  chance,
   fanSince,
   type GoingStyle,
   POSTER_BOX,
@@ -35,6 +36,8 @@ interface ConcertCardProps {
   countdown: Countdown;
   /** Null hides the "First play" look's data; the dialog only offers it with data. */
   fan: FanStatsDto | null;
+  /** Null hides the "Forecast" look's data; the dialog only offers it with data. */
+  forecast: ForecastDto | null;
   /** Out of 10. */
   score: number | null;
   /** "Concert #42"; on the "going" card the number this show will get. */
@@ -54,6 +57,7 @@ export default function ConcertCard({
   onPosterLoad,
   countdown,
   fan,
+  forecast,
   score,
   number,
   teaser,
@@ -126,7 +130,14 @@ export default function ConcertCard({
       />
       <div className={song.shade} />
       {variant === "going" ? (
-        look === "firstPlay" && fan ? (
+        look === "forecast" && forecast ? (
+          <ForecastLook
+            event={event}
+            poster={poster}
+            place={place}
+            forecast={forecast}
+          />
+        ) : look === "firstPlay" && fan ? (
           <FirstPlayLook
             event={event}
             poster={poster}
@@ -333,13 +344,79 @@ function FirstPlayLook({
             · Live
           </span>
           <span className={s.timelineNowText}>
-            {fanSince(fan.firstPlay.date, event.date)}
+            {fanSince(fan.firstPlay.date, event.date, fan.seenLive)}
           </span>
         </li>
       </ol>
       <div className={song.spacer} />
       <div className={s.footer}>
         <span className={s.number} />
+        <Brand />
+      </div>
+    </div>
+  );
+}
+
+/** What the act has been playing lately, and how much of it the user knows. */
+function ForecastLook({
+  event,
+  poster,
+  place,
+  forecast,
+}: LookProps & { place: string; forecast: ForecastDto }) {
+  const rest = forecast.setLength - forecast.known;
+  return (
+    <div className={s.fanLook}>
+      <div className={s.fanTop}>
+        {poster}
+        <div className={s.fanHead}>
+          <div className={s.fanTitle}>{event.title}</div>
+          <div className={s.fanMeta}>
+            {[formatEventDateTime(event.date.slice(0, 10)), place]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+        </div>
+      </div>
+      <div
+        className={s.forecastHead}
+        style={
+          forecast.headline.name.length > 24 ? { fontSize: 22 } : undefined
+        }>
+        Forecast:
+        <span>
+          {chance(forecast.headline.played, forecast.shows)} chance of
+        </span>
+        “{forecast.headline.name}”
+      </div>
+      <div className={s.setlist}>
+        <div className={s.setlistHead}>
+          <span>{forecast.artist}</span>
+          <span>Last {forecast.shows} shows</span>
+        </div>
+        {forecast.top.map((track, i) => (
+          <div key={i} className={s.odds}>
+            <div className={s.oddsRow}>
+              <span>{track.name}</span>
+              <span>
+                {track.played}/{forecast.shows}
+              </span>
+            </div>
+            <div className={s.oddsBar}>
+              <i style={{ width: chance(track.played, forecast.shows) }} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className={s.forecastKnown}>
+        <b>
+          I know {forecast.known} of ~{forecast.setLength} songs.
+        </b>{" "}
+        {rest > 0 ? `Bring on the other ${rest}.` : "Every single one."}
+      </div>
+      <div className={song.spacer} />
+      <div className={s.footer}>
+        <span className={s.number}>Data: setlist.fm</span>
         <Brand />
       </div>
     </div>

@@ -2,7 +2,9 @@ import { Types } from "mongoose";
 import { describe, expect, it } from "vitest";
 
 import { fanStats } from "../../../src/tunelore/concerts/fan";
+import { ConcertEventModel, ConcertModel } from "../../../src/tunelore/models";
 import { knownTrack, playTrack, useMemoryMongo } from "../helpers";
+import { eventDoc } from "./fixtures";
 
 useMemoryMongo();
 
@@ -26,6 +28,7 @@ describe("fanStats", () => {
     ).toEqual({
       artist: "Ghost Harbor",
       plays: 6,
+      seenLive: 0,
       firstPlay: { date: day(3).toISOString(), track: "Low Tide" },
       topTrack: { name: "Northern Lights", plays: 4 },
     });
@@ -55,5 +58,27 @@ describe("fanStats", () => {
     await playTrack(new Types.ObjectId(), "t1", "a1", [1, 2, 3, 4, 5].map(day));
 
     expect(await fanStats(owner, bill("Ghost Harbor"))).toBeNull();
+  });
+});
+
+describe("fanStats seenLive", () => {
+  it("counts the concerts of the act the user went to", async () => {
+    const owner = new Types.ObjectId();
+    await knownTrack("t1", "Low Tide", "a1", "Ghost Harbor");
+    await playTrack(owner, "t1", "a1", [1, 2, 3, 4, 5].map(day));
+    for (const [key, status] of [
+      ["eventim:1", "completed"],
+      ["eventim:2", "completed"],
+      ["eventim:3", "dropped"],
+    ] as const) {
+      await ConcertEventModel.create(
+        eventDoc(key, {
+          artists: [{ name: "Ghost Harbor", mbid: "", headliner: true }],
+        }),
+      );
+      await ConcertModel.create({ userId: owner, eventKey: key, status });
+    }
+
+    expect((await fanStats(owner, bill("Ghost Harbor")))?.seenLive).toBe(2);
   });
 });

@@ -194,6 +194,22 @@ describe("concert routes", () => {
     ).toBe(404);
   });
 
+  it("GET /events/:key/forecast is null without a favourite act, 404 unknown", async () => {
+    const { cookie } = await login();
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    const ok = await request(app)
+      .get("/tunelore/concerts/events/eventim:1/forecast")
+      .set("Cookie", cookie);
+    expect(ok.body).toEqual({ forecast: null });
+    expect(
+      (
+        await request(app)
+          .get("/tunelore/concerts/events/eventim:2/forecast")
+          .set("Cookie", cookie)
+      ).status,
+    ).toBe(404);
+  });
+
   it("refresh returns 429 within 5 minutes", async () => {
     const { cookie } = await login();
     await ConcertEventModel.create(

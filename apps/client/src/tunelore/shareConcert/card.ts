@@ -82,21 +82,47 @@ export function upcomingNumber(
 }
 
 /** Looks of the "I'm going" card; the dialog offers the ones the event fits. */
-export type GoingStyle = "countdown" | "ticket" | "firstPlay";
+export type GoingStyle = "countdown" | "ticket" | "firstPlay" | "forecast";
 
 export const GOING_STYLES: { value: GoingStyle; label: string }[] = [
   { value: "countdown", label: "Countdown" },
   { value: "ticket", label: "Ticket" },
   { value: "firstPlay", label: "First play" },
+  { value: "forecast", label: "Forecast" },
 ];
 
-/** The last stop of the "First play" timeline: how long the wait was. */
-export function fanSince(firstPlay: string, eventDate: string): string {
+/** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
+export function ordinal(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+/**
+ * The last stop of the "First play" timeline: how long the wait was, and
+ * which time live this is when the user saw the act before.
+ */
+export function fanSince(
+  firstPlay: string,
+  eventDate: string,
+  seenLive = 0,
+): string {
   const years =
     Number(eventDate.slice(0, 4)) - new Date(firstPlay).getFullYear();
-  if (years >= 2) return `${years} years later, live.`;
-  if (years === 1) return "A year later, live.";
-  return "Now, live.";
+  if (seenLive === 0) {
+    if (years >= 2) return `${years} years later, live.`;
+    if (years === 1) return "A year later, live.";
+    return "Now, live.";
+  }
+  const time = `${ordinal(seenLive + 1)} time live.`;
+  if (years >= 2) return `${years} years in, ${time}`;
+  if (years === 1) return `A year in, ${time}`;
+  return time.charAt(0).toUpperCase() + time.slice(1);
+}
+
+/** "90%": the odds a song gets played, from the recent shows. */
+export function chance(played: number, shows: number): string {
+  return `${Math.round((played / shows) * 100)}%`;
 }
 
 // Per device, like the link browser: the last look picked opens next time.
@@ -131,5 +157,6 @@ export const POSTER_BOX = {
   countdown: { width: 240, height: 260, radius: 12 },
   ticket: { width: 264, height: 236, radius: 8 },
   firstPlay: { width: 128, height: 140, radius: 10 },
+  forecast: { width: 96, height: 104, radius: 9 },
   went: { width: 140, height: 160, radius: 10 },
 } as const satisfies Record<CardLayout, unknown>;

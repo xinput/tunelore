@@ -6,7 +6,9 @@ import {
   concertFileName,
   concertNumber,
   countdown,
+  chance,
   fanSince,
+  ordinal,
   setlistTeaser,
   upcomingNumber,
 } from "./card";
@@ -201,5 +203,44 @@ describe("fanSince", () => {
       "A year later, live.",
     );
     expect(fanSince("2026-02-01T20:00:00Z", "2026-11-14")).toBe("Now, live.");
+  });
+});
+
+describe("fanSince with concerts seen", () => {
+  it("counts up the times live", () => {
+    expect(fanSince("2015-03-03T20:00:00Z", "2026-11-14", 3)).toBe(
+      "11 years in, 4th time live.",
+    );
+    expect(fanSince("2025-06-01T20:00:00Z", "2026-11-14", 1)).toBe(
+      "A year in, 2nd time live.",
+    );
+    expect(fanSince("2026-02-01T20:00:00Z", "2026-11-14", 2)).toBe(
+      "3rd time live.",
+    );
+  });
+});
+
+describe("ordinal", () => {
+  it("picks the English suffix", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual([
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "11th",
+      "12th",
+      "13th",
+      "21st",
+      "22nd",
+      "101st",
+      "111th",
+    ]);
+  });
+});
+
+describe("chance", () => {
+  it("rounds the share of shows to a percentage", () => {
+    expect(chance(9, 10)).toBe("90%");
+    expect(chance(2, 3)).toBe("67%");
   });
 });

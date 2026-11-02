@@ -10,6 +10,7 @@ import type {
   ConcertSearchDto,
   ConcertStatsDto,
   FanStatsDto,
+  ForecastDto,
   LiveDto,
   ImportSummaryDto,
   PosterCandidateDto,
@@ -152,6 +153,10 @@ export const concertsApi = {
     axios.get(concertEvent(key)),
   fan: (key: string): Promise<{ data: { fan: FanStatsDto | null } }> =>
     axios.get(`${concertEvent(key)}/fan`),
+  forecast: (
+    key: string,
+  ): Promise<{ data: { forecast: ForecastDto | null } }> =>
+    axios.get(`${concertEvent(key)}/forecast`),
   refresh: (key: string): Promise<{ data: { result: string } }> =>
     axios.post(`${concertEvent(key)}/refresh`),
   hideStage: (key: string, venueId: string): Promise<{ data: void }> =>

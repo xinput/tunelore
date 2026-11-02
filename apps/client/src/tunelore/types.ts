@@ -288,8 +288,20 @@ export interface ConcertListItemDto {
 export interface FanStatsDto {
   artist: string;
   plays: number;
+  /** Concerts of the act the user already went to. */
+  seenLive: number;
   firstPlay: { date: string; track: string };
   topTrack: { name: string; plays: number };
+}
+
+/** What the act the user played most has been playing lately (setlist.fm). */
+export interface ForecastDto {
+  artist: string;
+  shows: number;
+  headline: { name: string; played: number };
+  top: { name: string; played: number }[];
+  setLength: number;
+  known: number;
 }
 
 export interface ConcertDetailDto {
