@@ -18,6 +18,7 @@ import ImportHistory from "./ImportHistory";
 import s from "./index.module.css";
 import Privacy from "./Privacy";
 import FullPrivacy from "./FullPrivacy";
+import PendingPlays from "../../../tunelore/settings/PendingPlays";
 
 const ImportTypeToComponent: Record<ImporterStateType, any> = {
   privacy: { label: "Account data", component: Privacy },
@@ -112,6 +113,7 @@ export default function Importer() {
           {Component && <Component onSwitchType={setImportType} />}
         </div>
       )}
+      <PendingPlays />
       {imports.length > 0 && <ImportHistory />}
     </TitleCard>
   );

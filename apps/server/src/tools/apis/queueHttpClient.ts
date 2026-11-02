@@ -3,6 +3,9 @@ import { logger } from "../logger";
 // Tunelore: "low" is for bulk work (history imports). It runs only when nothing
 // else waits, and a 429 is handed back to the caller instead of sleeping the
 // shared queue.
+// A 429 with a long Retry-After (Spotify's daily quota answers with up to a day)
+// blocks the client: every request fails at once until it ends, instead of the
+// queue sleeping and every caller hanging.
 export type RequestPriority = "low" | "normal" | "high";
 
 interface HttpClientRequestConfig {
@@ -35,6 +38,10 @@ interface QueueState {
   normalPriorityQueue: QueueItem<any>[];
   lowPriorityQueue: QueueItem<any>[];
   isProcessingQueue: boolean;
+  /** Tunelore: epoch ms until which a long 429 blocks every request. */
+  blockedUntil: number;
+  /** Tunelore: send times of the last 24 hours, oldest first. */
+  sentAt: number[];
 }
 
 export class HttpError extends Error {
@@ -65,6 +72,9 @@ const DEFAULT_RETRY_AFTER_MS = 1000;
 // Tunelore: the queue is shared by every user, so one hung request would
 // stall all Spotify calls.
 const REQUEST_TIMEOUT_MS = 30_000;
+// Tunelore: longer Retry-After values block the client instead of sleeping the queue.
+export const MAX_QUEUE_WAIT_MS = 60_000;
+const SENT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 function createQueueState(): QueueState {
   return {
@@ -72,7 +82,23 @@ function createQueueState(): QueueState {
     normalPriorityQueue: [],
     lowPriorityQueue: [],
     isProcessingQueue: false,
+    blockedUntil: 0,
+    sentAt: [],
   };
+}
+
+function pruneSent(state: QueueState, now: number) {
+  const from = now - SENT_WINDOW_MS;
+  let drop = 0;
+  while (drop < state.sentAt.length && state.sentAt[drop]! <= from) drop += 1;
+  if (drop > 0) state.sentAt.splice(0, drop);
+}
+
+/** Tunelore: requests sent within the last `windowMs` (at most 24 hours). */
+function sentWithin(state: QueueState, windowMs: number, now = Date.now()) {
+  pruneSent(state, now);
+  const from = now - windowMs;
+  return state.sentAt.filter((t) => t > from).length;
 }
 
 export class QueuedHttpClientFactory {
@@ -93,6 +119,16 @@ export class QueuedHttpClientFactory {
       this.queueState,
     );
   }
+
+  /** Tunelore: requests this provider sent within the last `windowMs`. */
+  sentWithin(windowMs: number) {
+    return sentWithin(this.queueState, windowMs);
+  }
+
+  /** Tunelore: ms until a long 429 stops blocking requests; 0 when not blocked. */
+  blockedForMs() {
+    return Math.max(0, this.queueState.blockedUntil - Date.now());
+  }
 }
 
 export class QueuedHttpClient {
@@ -101,6 +137,11 @@ export class QueuedHttpClient {
     private readonly headers: Record<string, string>,
     private readonly queueState: QueueState = createQueueState(),
   ) {}
+
+  /** Tunelore: requests this client's queue sent within the last `windowMs`. */
+  sentWithin(windowMs: number) {
+    return sentWithin(this.queueState, windowMs);
+  }
 
   request<T = any>(
     config: HttpClientRequestConfig,
@@ -196,6 +237,17 @@ export class QueuedHttpClient {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     };
 
+    const blockedMs = this.queueState.blockedUntil - Date.now();
+    if (blockedMs > 0) {
+      throw new HttpError({
+        status: 429,
+        statusText: "Too Many Requests",
+        body: "blocked by an earlier 429",
+        retryAfterMs: blockedMs,
+      });
+    }
+
+    this.queueState.sentAt.push(Date.now());
     const response = await fetch(url, payload);
 
     if (!response.ok) {
@@ -211,6 +263,22 @@ export class QueuedHttpClient {
 
       const retryAfterMs = this.parseRetryAfterHeader(response);
       const path = new URL(queueItem.config.url).pathname;
+
+      if (retryAfterMs > MAX_QUEUE_WAIT_MS) {
+        this.queueState.blockedUntil = Math.max(
+          this.queueState.blockedUntil,
+          Date.now() + retryAfterMs,
+        );
+        logger.warn(
+          `[spotify] 429 on ${path}, all Spotify calls fail for ${Math.ceil(retryAfterMs / 1000)} s (until ${new Date(this.queueState.blockedUntil).toISOString()})`,
+        );
+        throw new HttpError({
+          status: response.status,
+          statusText: response.statusText,
+          body: text,
+          retryAfterMs,
+        });
+      }
 
       if (queueItem.config.priority === "low") {
         throw new HttpError({

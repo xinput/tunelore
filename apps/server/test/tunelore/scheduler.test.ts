@@ -190,6 +190,7 @@ describe("startTunelore", () => {
       "0 4 * * *",
       "30 4 * * *",
       "45 4 * * *",
+      "*/10 * * * *",
     ]);
 
     await (calls[0]![1] as () => Promise<void>)();
@@ -241,7 +242,7 @@ describe("startTunelore", () => {
       "Tunelore: init failed",
       expect.any(Error),
     );
-    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(6);
+    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(7);
   });
 });
 

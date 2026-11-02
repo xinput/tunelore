@@ -497,7 +497,39 @@ export const ConcertPosterModel = model(
   "tl_concert_posters",
 );
 
+/**
+ * An imported play whose track Spotify has not been asked about yet. The import
+ * stores these instead of looking the track up; enrichPendingPlays turns them
+ * into plays later, within the Spotify request budget.
+ */
+export interface TlPendingPlay {
+  owner: Types.ObjectId;
+  trackId: string;
+  playedAt: Date;
+  trackName: string;
+  artistName: string;
+}
+
+const pendingPlaySchema = new Schema<TlPendingPlay>({
+  owner: { type: Schema.Types.ObjectId, required: true },
+  trackId: { type: String, required: true, index: true },
+  playedAt: { type: Date, required: true },
+  trackName: { type: String, default: "" },
+  artistName: { type: String, default: "" },
+});
+pendingPlaySchema.index(
+  { owner: 1, trackId: 1, playedAt: 1 },
+  { unique: true },
+);
+
+export const PendingPlayModel = model(
+  "TlPendingPlay",
+  pendingPlaySchema,
+  "tl_pending_plays",
+);
+
 export const tuneloreModels = [
+  PendingPlayModel,
   ReleaseModel,
   EventModel,
   GlobalModel,

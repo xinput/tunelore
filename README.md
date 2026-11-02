@@ -166,6 +166,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `SETLISTFM_API_KEY` (or `SETLISTFM_API_KEY_FILE`) | no | [setlist.fm API key](https://www.setlist.fm/settings/api) (non-commercial use). Past concerts, setlists and the setlist.fm import. Without it, concert tracking uses Eventim only. |
 | `DEGOOG_URL` | no | Base URL of a degoog instance, for example `https://search.example.com`. Enables the poster search. Without it, posters come from Eventim, Deezer or your uploads. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
+| `IMPORT_SPOTIFY_REQUESTS_PER_DAY` | no | Spotify requests per day that history imports may use to look up unknown tracks (counted over all Spotify calls, spread as 1/24 per hour). Plays of unknown tracks wait until then. Default `2000`. |
 | `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations. Without it, Deezer (no key needed) is the only recommendation source. |
 | `TZ` | no | Server timezone, for example `Europe/Berlin`. The weekly playlist is rebuilt at the day and hour set in Settings → Radar in this timezone. Default `UTC`. |
 | `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HttpError,
   QueuedHttpClient,
+  QueuedHttpClientFactory,
 } from "../../src/tools/apis/queueHttpClient";
 import { jsonResponse, stubFetch } from "./helpers";
 
@@ -130,5 +131,56 @@ describe("QueuedHttpClient low priority", () => {
       client.get("/normal"),
     ]);
     expect(order).toEqual(["/first", "/normal", "/low"]);
+  });
+});
+
+describe("QueuedHttpClient long 429", () => {
+  const dailyQuota = () =>
+    new Response("slow down", {
+      status: 429,
+      headers: { "retry-after": "83283" },
+    });
+
+  it("fails at once instead of sleeping the queue", async () => {
+    stubFetch(dailyQuota);
+    const client = new QueuedHttpClient("https://api.test", {});
+    const err = await client.get("/me/player/recently-played").catch((e) => e);
+    expect(err).toBeInstanceOf(HttpError);
+    expect(err.status).toBe(429);
+    expect(err.retryAfterMs).toBe(83_283_000);
+  });
+
+  it("blocks every later request without sending it", async () => {
+    const fetch = stubFetch(dailyQuota);
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test",
+      headers: {},
+    });
+    await factory
+      .createClient({})
+      .get("/a")
+      .catch(() => {});
+    const err = await factory
+      .createClient({})
+      .get("/b", { priority: "high" })
+      .catch((e) => e);
+    expect(err.status).toBe(429);
+    expect(err.retryAfterMs).toBeGreaterThan(83_000_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(factory.blockedForMs()).toBeGreaterThan(83_000_000);
+  });
+});
+
+describe("QueuedHttpClientFactory sentWithin", () => {
+  it("counts the requests sent by all its clients", async () => {
+    stubFetch(() => jsonResponse({}));
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test",
+      headers: {},
+    });
+    await factory.createClient({}).get("/a");
+    await factory.createClient({}).get("/b");
+    expect(factory.sentWithin(60_000)).toBe(2);
+    expect(factory.blockedForMs()).toBe(0);
   });
 });

@@ -9,6 +9,7 @@ import { runSetlistSync } from "./concerts/setlists";
 import { runEventSync, syncUserEvents } from "./events/sync";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
+import { enrichPendingPlays } from "./pendingPlays";
 import { runReleaseSync } from "./releases";
 import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
 import { ensureWrappedIndexes } from "./wrapped/indexes";
@@ -22,6 +23,8 @@ const WEEKLY_TICK = "15 * * * *";
 const SETLIST_TICK = "0 4 * * *";
 const POSTER_TICK = "30 4 * * *";
 const SETLISTFM_IMPORT_TICK = "45 4 * * *";
+// Imported plays waiting for track info; each run stays in the hourly budget.
+const PENDING_PLAYS_TICK = "*/10 * * * *";
 
 const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");
@@ -29,6 +32,7 @@ const weeklyLock = new Lock("Tunelore_WeeklyBuild");
 const setlistLock = new Lock("Tunelore_SetlistSync");
 const posterLock = new Lock("Tunelore_PosterSearch");
 const setlistfmImportLock = new Lock("Tunelore_SetlistfmImport");
+const pendingPlaysLock = new Lock("Tunelore_PendingPlays");
 
 /**
  * Skips (instead of queueing) a run while the previous run of the same
@@ -75,6 +79,15 @@ export function triggerPosterJob(): Promise<void> {
 const setlistfmImportJob = withLock(setlistfmImportLock, () =>
   runScheduledSetlistfmImports(),
 );
+
+const pendingPlaysJob = withLock(pendingPlaysLock, async () => {
+  await enrichPendingPlays();
+});
+
+/** Track info for imported plays right after an import; skipped while a run is busy. */
+export function triggerPendingPlays(): Promise<void> {
+  return pendingPlaysJob();
+}
 
 /** The weekly build's release sync shares the release lock with the hourly sync. */
 function weeklyDeps() {
@@ -163,6 +176,7 @@ export async function startTunelore(): Promise<void> {
   cron.schedule(SETLIST_TICK, setlistJob);
   cron.schedule(POSTER_TICK, posterJob);
   cron.schedule(SETLISTFM_IMPORT_TICK, setlistfmImportJob);
+  cron.schedule(PENDING_PLAYS_TICK, pendingPlaysJob);
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {

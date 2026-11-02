@@ -1,0 +1,170 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { InfosModel, TrackModel } from "../../src/database/Models";
+import type { SpotifyTrack } from "../../src/database/schemas/track";
+import { HttpError } from "../../src/tools/apis/queueHttpClient";
+import { PendingPlayModel } from "../../src/tunelore/models";
+import {
+  type EnrichDeps,
+  enrichPendingPlays,
+  type ImportedPlay,
+  REQUESTS_PER_TRACK,
+  storePlays,
+} from "../../src/tunelore/pendingPlays";
+import { makeUser, playTrack } from "./helpers";
+import { useMemoryMongo } from "./helpers";
+
+useMemoryMongo();
+
+const play = (trackId: string, at: string): ImportedPlay => ({
+  trackId,
+  playedAt: new Date(at),
+  trackName: trackId,
+  artistName: "A",
+});
+
+const spotifyTrack = (id: string) =>
+  ({
+    id,
+    name: id,
+    duration_ms: 200_000,
+    album: { id: `al-${id}` },
+    artists: [{ id: `ar-${id}`, name: "A" }],
+  }) as unknown as SpotifyTrack;
+
+async function storedTrack(id: string) {
+  await TrackModel.create({
+    id,
+    name: id,
+    album: `al-${id}`,
+    artists: [`ar-${id}`],
+    duration_ms: 200_000,
+  });
+}
+
+function deps(overrides: Partial<EnrichDeps> = {}): EnrichDeps {
+  return {
+    lookup: vi.fn(async (_owner: string, id: string) => spotifyTrack(id)),
+    storeTrack: vi.fn(async (_owner: string, t: SpotifyTrack) => {
+      await storedTrack(t.id);
+    }),
+    budget: () => ({ left: 100, blockedMs: 0 }),
+    sleep: async () => {},
+    ...overrides,
+  };
+}
+
+describe("storePlays", () => {
+  it("stores known tracks at once and parks the rest", async () => {
+    const user = await makeUser();
+    await storedTrack("known");
+    const r = await storePlays(user._id.toString(), [
+      play("known", "2020-01-01T10:00:00Z"),
+      play("new", "2020-01-01T10:05:00Z"),
+    ]);
+    expect(r).toEqual({ stored: 1, waiting: 1, duplicates: 0 });
+    const infos = await InfosModel.find({ owner: user._id }).lean();
+    expect(infos.map((i) => [i.id, i.albumId, i.primaryArtistId])).toEqual([
+      ["known", "al-known", "ar-known"],
+    ]);
+    expect(
+      (await PendingPlayModel.find().lean()).map((p) => p.trackId),
+    ).toEqual(["new"]);
+  });
+
+  it("skips plays already stored and parks a re-upload only once", async () => {
+    const user = await makeUser();
+    await storedTrack("known");
+    await playTrack(user._id, "known", "ar-known", [
+      new Date("2020-01-01T10:00:30Z"),
+    ]);
+    const plays = [
+      play("known", "2020-01-01T10:00:00Z"),
+      play("new", "2020-01-01T11:00:00Z"),
+    ];
+    const first = await storePlays(user._id.toString(), plays);
+    await storePlays(user._id.toString(), plays);
+    expect(first.duplicates).toBe(1);
+    expect(await InfosModel.countDocuments()).toBe(1);
+    expect(await PendingPlayModel.countDocuments()).toBe(1);
+  });
+});
+
+describe("enrichPendingPlays", () => {
+  it("looks up the most-played track first and turns its plays into plays", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("once", "2020-01-01T09:00:00Z"),
+      play("twice", "2020-01-01T10:00:00Z"),
+      play("twice", "2020-01-02T10:00:00Z"),
+    ]);
+    const d = deps();
+    const r = await enrichPendingPlays(d);
+    expect((d.lookup as any).mock.calls.map((c: string[]) => c[1])).toEqual([
+      "twice",
+      "once",
+    ]);
+    expect(r).toMatchObject({
+      looked: 2,
+      added: 3,
+      waiting: 0,
+      stoppedBy: "done",
+    });
+    expect(await InfosModel.countDocuments({ owner: user._id })).toBe(3);
+    expect(await PendingPlayModel.countDocuments()).toBe(0);
+  });
+
+  it("stops when the hourly budget cannot pay for another track", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("a", "2020-01-01T09:00:00Z"),
+      play("b", "2020-01-01T10:00:00Z"),
+    ]);
+    let left = REQUESTS_PER_TRACK;
+    const d = deps({
+      budget: () => ({ left, blockedMs: 0 }),
+      storeTrack: async (_o, t) => {
+        left -= REQUESTS_PER_TRACK;
+        await storedTrack(t.id);
+      },
+    });
+    const r = await enrichPendingPlays(d);
+    expect(r).toMatchObject({ looked: 1, waiting: 1, stoppedBy: "budget" });
+  });
+
+  it("stops at a 429 and keeps the plays pending", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [play("a", "2020-01-01T09:00:00Z")]);
+    const d = deps({
+      lookup: async () => {
+        throw new HttpError({
+          status: 429,
+          statusText: "",
+          body: "",
+          retryAfterMs: 83_283_000,
+        });
+      },
+    });
+    const r = await enrichPendingPlays(d);
+    expect(r).toMatchObject({ looked: 0, waiting: 1, stoppedBy: "rate limit" });
+  });
+
+  it("does not ask Spotify while a long 429 blocks the client", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [play("a", "2020-01-01T09:00:00Z")]);
+    const d = deps({ budget: () => ({ left: 100, blockedMs: 60_000 }) });
+    const r = await enrichPendingPlays(d);
+    expect(d.lookup).not.toHaveBeenCalled();
+    expect(r.stoppedBy).toBe("rate limit");
+  });
+
+  it("drops plays of a track Spotify no longer has", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("gone", "2020-01-01T09:00:00Z"),
+    ]);
+    const r = await enrichPendingPlays(deps({ lookup: async () => null }));
+    expect(r).toMatchObject({ gone: 1, waiting: 0 });
+    expect(await InfosModel.countDocuments()).toBe(0);
+  });
+});
