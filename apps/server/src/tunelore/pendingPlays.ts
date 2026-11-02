@@ -7,16 +7,14 @@
  * The import therefore stores plays of known tracks at once and parks the rest
  * as pending plays. enrichPendingPlays then looks those tracks up, most-played
  * first, only while the Spotify requests of the last hour stay below 1/24 of
- * IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429.
+ * IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Plays from the
+ * account-data export have no track id; theirs is a search key (nameMatch.ts)
+ * and Spotify is searched instead.
  */
 import { Types } from "mongoose";
 
-import {
-  addTrackIdsToUser,
-  getCloseTrackId,
-  storeFirstListenedAtIfLess,
-} from "../database";
-import { TrackModel } from "../database/Models";
+import { addTrackIdsToUser, storeFirstListenedAtIfLess } from "../database";
+import { InfosModel, TrackModel } from "../database/Models";
 import type { Infos } from "../database/schemas/info";
 import type { SpotifyTrack } from "../database/schemas/track";
 import {
@@ -27,15 +25,18 @@ import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.provide
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
-import { wait } from "../tools/misc";
+import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
 import { getTuneloreEnv } from "./env";
 import { PendingPlayModel } from "./models";
+import { isSearchKey } from "./nameMatch";
 
 export type ImportedPlay = {
   trackId: string;
   playedAt: Date;
   trackName: string;
   artistName: string;
+  /** Other versions of the track; a stored play of one is a duplicate. */
+  sameAs?: string[];
 };
 
 /** What a play needs from its track. */
@@ -50,6 +51,8 @@ type PlayTrack = {
 const DUPLICATE_WINDOW_S = 60;
 /** Requests one track can cost: the track, its album, its artist. */
 export const REQUESTS_PER_TRACK = 3;
+/** A searched track: up to two searches, its album, its artist. */
+export const REQUESTS_PER_SEARCH = 4;
 /** Pause between two track lookups of one run. */
 export const LOOKUP_PACE_MS = 2000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -79,20 +82,18 @@ async function toInfos(
     const [primaryArtistId] = track.artists;
     if (!primaryArtistId) continue;
     const t = play.playedAt.getTime();
+    const window = DUPLICATE_WINDOW_S * 1000;
+    const ids = [track.id, ...(play.sameAs ?? [])];
     const close =
       infos.some(
         (i) =>
-          i.id === track.id &&
-          Math.abs(i.played_at.getTime() - t) <= DUPLICATE_WINDOW_S * 1000,
+          ids.includes(i.id) && Math.abs(i.played_at.getTime() - t) <= window,
       ) ||
-      (
-        await getCloseTrackId(
-          owner,
-          track.id,
-          play.playedAt,
-          DUPLICATE_WINDOW_S,
-        )
-      ).length > 0;
+      (await InfosModel.exists({
+        owner: new Types.ObjectId(owner),
+        id: { $in: ids },
+        played_at: { $gt: new Date(t - window), $lt: new Date(t + window) },
+      })) !== null;
     if (close) {
       duplicates += 1;
       continue;
@@ -149,6 +150,12 @@ export async function storePlays(
 export type EnrichDeps = {
   /** null when Spotify does not have the track anymore. */
   lookup: (owner: string, trackId: string) => Promise<SpotifyTrack | null>;
+  /** The best match for the names; null when Spotify finds nothing. */
+  search: (
+    owner: string,
+    trackName: string,
+    artistName: string,
+  ) => Promise<SpotifyTrack | null>;
   /** Stores the track with its album and artists. */
   storeTrack: (owner: string, track: SpotifyTrack) => Promise<void>;
   /** Requests left this hour, and ms until a long 429 ends. */
@@ -162,6 +169,18 @@ export function defaultEnrichDeps(): EnrichDeps {
   );
   return {
     lookup: (owner, trackId) => new SpotifyAPI(owner).lookupTrack(trackId),
+    search: async (owner, trackName, artistName) => {
+      const api = new SpotifyAPI(owner);
+      const track = removeDiacritics(trackName);
+      const artist = removeDiacritics(artistName);
+      const found = await api.searchTrack(track, artist);
+      if (found) return found;
+      // The upstream importer's second try: without "(feat. …)" and the like.
+      const shortTrack = removeDiacritics(beforeParenthesis(trackName));
+      const shortArtist = removeDiacritics(beforeParenthesis(artistName));
+      if (shortTrack === track && shortArtist === artist) return null;
+      return api.searchTrack(shortTrack, shortArtist);
+    },
     storeTrack: async (owner, track) => {
       const related = await getTracksAlbumsArtists(owner, [track], false);
       // getAlbum/getArtist swallow errors: a 429 on them would store the
@@ -240,12 +259,16 @@ export async function enrichPendingPlays(
   const next = await PendingPlayModel.aggregate<{
     _id: string;
     owner: Types.ObjectId;
+    trackName: string;
+    artistName: string;
   }>([
     {
       $group: {
         _id: "$trackId",
         plays: { $sum: 1 },
         owner: { $first: "$owner" },
+        trackName: { $first: "$trackName" },
+        artistName: { $first: "$artistName" },
       },
     },
     { $sort: { plays: -1, _id: 1 } },
@@ -253,19 +276,22 @@ export async function enrichPendingPlays(
   ]).allowDiskUse(true);
   if (next.length === 0) return result;
 
-  for (const { _id: trackId, owner } of next) {
+  for (const { _id: trackId, owner, trackName, artistName } of next) {
+    const search = isSearchKey(trackId);
     const { left, blockedMs } = deps.budget();
     if (blockedMs > 0) {
       result.stoppedBy = "rate limit";
       break;
     }
-    if (left < REQUESTS_PER_TRACK) {
+    if (left < (search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK)) {
       result.stoppedBy = "budget";
       break;
     }
     if (result.looked + result.gone > 0) await sleep(LOOKUP_PACE_MS);
     try {
-      const track = await deps.lookup(owner.toString(), trackId);
+      const track = search
+        ? await deps.search(owner.toString(), trackName, artistName)
+        : await deps.lookup(owner.toString(), trackId);
       if (!track) {
         await PendingPlayModel.deleteMany({ trackId });
         result.gone += 1;

@@ -4,6 +4,7 @@ import { InfosModel, TrackModel } from "../../src/database/Models";
 import type { SpotifyTrack } from "../../src/database/schemas/track";
 import { HttpError } from "../../src/tools/apis/queueHttpClient";
 import { PendingPlayModel } from "../../src/tunelore/models";
+import { searchKey } from "../../src/tunelore/nameMatch";
 import {
   type EnrichDeps,
   enrichPendingPlays,
@@ -45,6 +46,7 @@ async function storedTrack(id: string) {
 function deps(overrides: Partial<EnrichDeps> = {}): EnrichDeps {
   return {
     lookup: vi.fn(async (_owner: string, id: string) => spotifyTrack(id)),
+    search: vi.fn(async () => null),
     storeTrack: vi.fn(async (_owner: string, t: SpotifyTrack) => {
       await storedTrack(t.id);
     }),
@@ -166,5 +168,44 @@ describe("enrichPendingPlays", () => {
     const r = await enrichPendingPlays(deps({ lookup: async () => null }));
     expect(r).toMatchObject({ gone: 1, waiting: 0 });
     expect(await InfosModel.countDocuments()).toBe(0);
+  });
+});
+
+describe("enrichPendingPlays search keys", () => {
+  it("searches Spotify for plays without a track id", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      {
+        trackId: searchKey("Song", "Band"),
+        playedAt: new Date("2020-01-01T09:00:00Z"),
+        trackName: "Song",
+        artistName: "Band",
+      },
+    ]);
+    const d = deps({ search: vi.fn(async () => spotifyTrack("found")) });
+    const r = await enrichPendingPlays(d);
+    expect(d.search).toHaveBeenCalledWith(user._id.toString(), "Song", "Band");
+    expect(d.lookup).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ looked: 1, added: 1, waiting: 0 });
+    expect((await InfosModel.findOne({ owner: user._id }).lean())?.id).toBe(
+      "found",
+    );
+  });
+});
+
+describe("storePlays sameAs", () => {
+  it("counts a stored play of another version as duplicate", async () => {
+    const user = await makeUser();
+    await storedTrack("single");
+    await playTrack(user._id, "album", "ar-album", [
+      new Date("2020-01-01T10:00:20Z"),
+    ]);
+    const r = await storePlays(user._id.toString(), [
+      {
+        ...play("single", "2020-01-01T10:00:00Z"),
+        sameAs: ["single", "album"],
+      },
+    ]);
+    expect(r).toEqual({ stored: 0, waiting: 0, duplicates: 1 });
   });
 });
