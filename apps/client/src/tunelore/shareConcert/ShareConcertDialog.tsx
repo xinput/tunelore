@@ -22,9 +22,7 @@ import {
   countdown,
   GOING_STYLES,
   type GoingStyle,
-  goingStyles,
   loadGoingStyle,
-  marquee,
   POSTER_BOX,
   saveGoingStyle,
   setlistTeaser,
@@ -87,7 +85,7 @@ function ShareConcert({
     : variant === "went"
       ? concertNumber(mine.past, event.key)
       : upcomingNumber(mine, event.key);
-  const looks = variant === "going" ? goingStyles(event) : [];
+  const looks = variant === "going" ? GOING_STYLES.map((o) => o.value) : [];
   const [look, setLook] = useState<GoingStyle>(() => {
     const saved = loadGoingStyle();
     return looks.includes(saved) ? saved : "countdown";
@@ -141,7 +139,6 @@ function ShareConcert({
           artwork={artwork}
           onPosterLoad={() => setPosterDone(true)}
           countdown={countdown(event, now)}
-          marquee={marquee(event, now)}
           score={score}
           number={number}
           teaser={showSetlist ? teaser : null}

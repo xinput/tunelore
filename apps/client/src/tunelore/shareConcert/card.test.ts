@@ -6,10 +6,6 @@ import {
   concertFileName,
   concertNumber,
   countdown,
-  goingStyles,
-  signSize,
-  marquee,
-  runningOrder,
   setlistTeaser,
   upcomingNumber,
 } from "./card";
@@ -192,96 +188,5 @@ describe("upcomingNumber", () => {
 
   it("is null for a show the user has not added", () => {
     expect(upcomingNumber({ past, upcoming: [] }, "soon")).toBeNull();
-  });
-});
-
-const artist = (name: string, headliner: boolean) => ({
-  name,
-  mbid: "",
-  headliner,
-});
-
-describe("runningOrder", () => {
-  it("puts the support acts before the headliner", () => {
-    const e = {
-      isFestival: false,
-      artists: [artist("Ghost Harbor", true), artist("Velvet Static", false)],
-    };
-    expect(runningOrder(e)).toEqual([
-      { name: "Velvet Static", headliner: false },
-      { name: "Ghost Harbor", headliner: true },
-    ]);
-  });
-
-  it("makes the last act the headliner when none is marked", () => {
-    const e = {
-      isFestival: false,
-      artists: [artist("One", false), artist("Two", false)],
-    };
-    expect(runningOrder(e)?.map((a) => a.headliner)).toEqual([false, true]);
-  });
-
-  it("skips festivals and long bills", () => {
-    const five = ["a", "b", "c", "d", "e"].map((n) => artist(n, false));
-    expect(
-      runningOrder({ isFestival: true, artists: five.slice(0, 2) }),
-    ).toBeNull();
-    expect(runningOrder({ isFestival: false, artists: five })).toBeNull();
-    expect(runningOrder({ isFestival: false, artists: [] })).toBeNull();
-  });
-});
-
-describe("goingStyles", () => {
-  it("offers the running order only when it fits", () => {
-    const one = [artist("Ghost Harbor", true)];
-    expect(goingStyles({ isFestival: false, artists: one })).toEqual([
-      "countdown",
-      "ticket",
-      "marquee",
-      "lineup",
-    ]);
-    expect(goingStyles({ isFestival: true, artists: one })).not.toContain(
-      "lineup",
-    );
-  });
-});
-
-describe("marquee", () => {
-  const base = {
-    title: "Ghost Harbor – Lowlight Tour",
-    isFestival: false,
-    artists: [
-      artist("Ghost Harbor", true),
-      artist("Velvet Static", false),
-      artist("Paper Moths", false),
-      artist("Late Act", false),
-    ],
-  };
-
-  it("names the headliner and up to two support acts", () => {
-    expect(marquee({ ...base, date: "2026-11-01" }, now)).toEqual({
-      day: "Tonight",
-      headline: "Ghost Harbor",
-      size: 42,
-      support: ["Velvet Static", "Paper Moths"],
-    });
-  });
-
-  it("says Tomorrow the day before", () => {
-    expect(marquee({ ...base, date: "2026-11-02" }, now).day).toBe("Tomorrow");
-  });
-
-  it("uses the festival name without support acts", () => {
-    const m = marquee({ ...base, isFestival: true, date: "2026-11-01" }, now);
-    expect(m.headline).toBe(base.title);
-    expect(m.support).toEqual([]);
-  });
-});
-
-describe("signSize", () => {
-  it("shrinks the letters until the longest word fits", () => {
-    expect(signSize("Ghost Harbor")).toBe(42);
-    expect(signSize("The Extraordinarily Long Named Orchestra")).toBe(24);
-    expect(signSize("Supercalifragilisticexpialidocious")).toBe(18);
   });
 });

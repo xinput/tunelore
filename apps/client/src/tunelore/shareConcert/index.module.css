@@ -238,18 +238,13 @@
 
 /* ---------- ticket ---------- */
 
-.ticketLook,
-.marqueeLook,
-.lineupLook {
+.ticketLook {
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: 20px;
   height: 100%;
   box-sizing: border-box;
-}
-
-.ticketLook {
-  gap: 20px;
   padding: 30px 26px 24px;
 }
 
@@ -287,15 +282,6 @@
   font: 800 24px/1.12 var(--tl-font-display);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
-}
-
-.ticketWith {
-  overflow: hidden;
-  margin: 4px 18px 0;
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  opacity: 0.7;
 }
 
 .ticketFields {
@@ -377,206 +363,6 @@
 .stubNumber span {
   font: 800 22px/1 var(--tl-font-display);
   letter-spacing: -0.02em;
-}
-
-/* ---------- marquee ---------- */
-
-.marqueeLook {
-  align-items: center;
-  padding: 30px 22px 24px;
-  text-align: center;
-}
-
-.sign {
-  width: 100%;
-  padding: 10px;
-  border: 7px dotted var(--sc-accent);
-  border-radius: 14px;
-  background: rgba(var(--sc-base), 0.85);
-  box-shadow: 0 0 36px rgba(var(--sc-glow), 0.45);
-  box-sizing: border-box;
-}
-
-.letters {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 10px;
-  border-radius: 4px;
-  background: #f7f2e7;
-  color: #120d22;
-  font-family: var(--tl-font-display);
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.letters hr {
-  width: 100%;
-  height: 1px;
-  margin: 0;
-  border: 0;
-  background: rgba(18, 13, 34, 0.18);
-}
-
-.signDay {
-  font-size: 14px;
-  letter-spacing: 0.3em;
-}
-
-.signHeadline {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  overflow-wrap: break-word;
-  text-wrap: balance;
-}
-
-.signSupport {
-  overflow: hidden;
-  font-size: 15px;
-  letter-spacing: 0.16em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.signVenue {
-  overflow: hidden;
-  margin-top: 8px;
-  color: var(--sc-accent);
-  font: 800 11px var(--tl-font-display);
-  letter-spacing: 0.36em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.signPost {
-  flex: none;
-  width: 6px;
-  height: 18px;
-  background: rgba(var(--sc-base), 0.85);
-}
-
-.marqueeLine {
-  display: flex;
-  flex-direction: column;
-  margin-top: 20px;
-  color: var(--sc-title);
-  font: 800 21px/1.15 var(--tl-font-display);
-  letter-spacing: -0.01em;
-}
-
-.marqueeLine span {
-  color: var(--sc-accent);
-}
-
-/* ---------- running order ---------- */
-
-.lineupLook {
-  padding: 34px 28px 24px;
-}
-
-/* The record slides out from under the sleeve's right edge. */
-.sleeve {
-  display: flex;
-  flex: none;
-  align-items: center;
-}
-
-.sleeve .poster {
-  z-index: 1;
-}
-
-.vinyl {
-  position: relative;
-  flex: none;
-  width: 196px;
-  height: 196px;
-  margin-left: -92px;
-  border-radius: 50%;
-  background: repeating-radial-gradient(circle, #0b0814 0 2px, #17112a 2px 4px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-}
-
-.vinyl i {
-  position: absolute;
-  inset: 64px;
-  border-radius: 50%;
-  background: var(--sc-accent);
-}
-
-.lineupHead {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 26px;
-  color: var(--sc-accent);
-  font: 700 11px var(--tl-font-body);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-}
-
-.lineupHead span:last-child {
-  color: var(--sc-title);
-  letter-spacing: 0.06em;
-  opacity: 0.6;
-}
-
-.lineup {
-  margin: 14px 0 0;
-  padding: 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  list-style: none;
-  color: var(--sc-title);
-}
-
-.lineup li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 11px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.side {
-  flex: none;
-  width: 24px;
-  color: var(--sc-accent);
-  font: 700 12px var(--tl-font-body);
-}
-
-.act {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font: 600 15px var(--tl-font-body);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.headliner .act {
-  font: 800 19px var(--tl-font-display);
-  letter-spacing: -0.01em;
-}
-
-.actNote {
-  flex: none;
-  font: 600 12px var(--tl-font-body);
-  opacity: 0.6;
-}
-
-.encore {
-  opacity: 0.6;
-}
-
-.encore .side {
-  color: inherit;
-}
-
-.encore .act {
-  font-style: italic;
 }
 
 /* ---------- dialog ---------- */
