@@ -90,13 +90,23 @@ function ShareConcert({
     [event.key],
   );
   const fan = fanData?.fan ?? null;
+  const { data: forecastData } = useTuneloreFeed(
+    () =>
+      variant === "going"
+        ? concertsApi.forecast(event.key)
+        : Promise.resolve({ data: { forecast: null } }),
+    [event.key, variant],
+  );
+  const forecast = forecastData?.forecast ?? null;
   const looks =
     variant === "going"
       ? GOING_STYLES.map((o) => o.value).filter(
-          (v) => v !== "firstPlay" || fan !== null,
+          (v) =>
+            (v !== "firstPlay" || fan !== null) &&
+            (v !== "forecast" || forecast !== null),
         )
       : [];
-  // A saved "First play" waits for the listening data, then shows.
+  // A saved data look waits for its data, then shows.
   const [picked, setLook] = useState<GoingStyle>(loadGoingStyle);
   const look = looks.includes(picked) ? picked : "countdown";
   const box = POSTER_BOX[variant === "went" ? "went" : look];
@@ -149,6 +159,7 @@ function ShareConcert({
           onPosterLoad={() => setPosterDone(true)}
           countdown={countdown(event, now)}
           fan={fan}
+          forecast={forecast}
           score={score}
           number={number}
           teaser={showSetlist ? teaser : null}

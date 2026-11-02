@@ -10,6 +10,7 @@ import multer from "multer";
 import { z } from "zod";
 
 import { ArtistModel, TrackModel } from "../../database/Models";
+import { logger } from "../../tools/logger";
 import { logged, validate } from "../../tools/middleware";
 import type { LoggedRequest } from "../../tools/types";
 import {
@@ -23,6 +24,7 @@ import { userTimezone } from "../wrapped/period";
 import { inBackground } from "./background";
 import { concertsEnv } from "./env";
 import { fanStats } from "./fan";
+import { forecast } from "./forecast";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
 import { linkStats, liveForArtist, liveForSong } from "./live";
@@ -232,6 +234,28 @@ router.get("/events/:key/fan", logged, async (req, res) => {
     return;
   }
   res.send({ fan: await fanStats(user._id, event) });
+});
+
+/** What the act the user played most has been playing lately (setlist.fm). */
+router.get("/events/:key/forecast", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const key = eventKey(req, res);
+  if (!key) return;
+  const event = await ConcertEventModel.findOne(
+    { key },
+    { artists: 1, date: 1 },
+  ).lean();
+  if (!event) {
+    res.status(404).end();
+    return;
+  }
+  try {
+    res.send({ forecast: await forecast(user._id, event) });
+  } catch (e) {
+    // A setlist.fm outage or rate limit only hides the look.
+    logger.warn(`[tunelore] Setlist forecast for ${key} failed`, e);
+    res.send({ forecast: null });
+  }
 });
 
 router.post("/events/:key/refresh", logged, async (req, res) => {
