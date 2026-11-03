@@ -7,6 +7,7 @@ import {
   getUserFromField,
   storeInUser,
 } from "../database";
+import { HttpError } from "../tools/apis/queueHttpClient";
 import { SpotifyMe } from "../tools/apis/spotifyApi";
 import { get } from "../tools/env";
 import { logger } from "../tools/logger";
@@ -50,6 +51,7 @@ const spotifyCallback = z.object({ code: z.string(), state: z.string() });
 router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
   const { query, globalPreferences } = req as GlobalPreferencesRequest;
   const { code, state } = validate(query, spotifyCallback);
+  let target = get("CLIENT_ENDPOINT");
 
   try {
     const cookie = spotifyCallbackOAuthCookie.parse(
@@ -65,6 +67,8 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
     const client = spotifyProvider.getHttpClient(infos.accessToken);
     const { data: spotifyMe } = await client.get<SpotifyMe>("/me", {
       priority: "high",
+      // Tunelore: log in even while a long 429 blocks other Spotify calls.
+      ignoreBlock: true,
     });
     let user = await getUserFromField("spotifyId", spotifyMe.id, false);
     if (!user) {
@@ -82,10 +86,19 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
     await issueSession(req, res, user._id.toString());
   } catch (e) {
     logger.error(e);
+    // Tunelore: tell the user Spotify is limiting the app instead of silently
+    // landing back on the login page.
+    if (e instanceof HttpError && e.status === 429) {
+      target = `${get("CLIENT_ENDPOINT")}/spotify-busy`;
+      if (e.retryAfterMs) {
+        const until = new Date(Date.now() + e.retryAfterMs).toISOString();
+        target += `?until=${encodeURIComponent(until)}`;
+      }
+    }
   } finally {
     res.clearCookie(OAUTH_COOKIE_NAME);
   }
-  return res.redirect(get("CLIENT_ENDPOINT"));
+  return res.redirect(target);
 });
 
 router.get("/spotify/me", logged, withHttpClient, async (req, res) => {

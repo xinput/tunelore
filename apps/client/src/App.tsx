@@ -18,6 +18,7 @@ import CollaborativeSongs from "./scenes/Collaborative/Affinity/Songs";
 import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
 import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
 import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
+import SpotifyBusy from "./tunelore/SpotifyBusy";
 import Affinity from "./scenes/Collaborative/Affinity";
 import { useTheme } from "./services/theme";
 import PlaylistDialog from "./components/PlaylistDialog";
@@ -87,6 +88,7 @@ function App() {
                   path="/registrations-disabled"
                   element={<RegistrationsDisabled />}
                 />
+                <Route path="/spotify-busy" element={<SpotifyBusy />} />
                 <Route
                   path="/oauth/spotify" // Error page when someone accidentally configures their API_ENDPOINT to point to the frontend instead of the backend
                   element={<ApiEndpointSetToFronted />}
