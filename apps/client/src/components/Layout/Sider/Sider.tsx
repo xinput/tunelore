@@ -75,6 +75,7 @@ export default function Sider({ className, releaseBadge }: SiderProps) {
       </nav>
       <ProfileCard
         username={user.username}
+        avatarUrl={user.avatarUrl}
         accountLinks={accountLinks}
         toCopy={toCopy}
         onCopy={onCopy}

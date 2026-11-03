@@ -23,6 +23,8 @@ export interface User {
   };
   publicToken: string | null;
   firstListenedAt: string;
+  /** Tunelore: Spotify profile picture. */
+  avatarUrl?: string | null;
   isGuest: boolean;
 }
 

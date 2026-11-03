@@ -19,6 +19,7 @@ import {
 } from "../tools/middleware";
 import { spotifyProvider } from "../tools/oauth/Provider";
 import { GlobalPreferencesRequest, SpotifyRequest } from "../tools/types";
+import { avatarUrlOf } from "../tunelore/avatars";
 import { issueSession } from "../tunelore/session";
 
 export const router = Router();
@@ -82,7 +83,11 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
         nbUsers === 0,
       );
     }
-    await storeInUser("_id", user._id, infos);
+    await storeInUser("_id", user._id, {
+      ...infos,
+      // Tunelore: keep the avatar current with every login.
+      avatarUrl: avatarUrlOf(spotifyMe),
+    });
     await issueSession(req, res, user._id.toString());
   } catch (e) {
     logger.error(e);

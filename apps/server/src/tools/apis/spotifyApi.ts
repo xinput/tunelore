@@ -12,6 +12,8 @@ import { HttpError } from "./queueHttpClient";
 export interface SpotifyMe {
   id: string;
   display_name: string;
+  // Tunelore: the profile pictures, for avatars.
+  images?: { url: string; width: number | null; height: number | null }[];
 }
 
 interface SpotifyPlaylist {

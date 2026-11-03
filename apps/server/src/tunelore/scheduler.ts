@@ -3,6 +3,7 @@ import cron from "node-cron";
 
 import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
+import { backfillAvatars } from "./avatars";
 import { runScheduledSetlistfmImports } from "./concerts/importSetlistfm";
 import { runPosterJob } from "./concerts/posters/search";
 import { runSetlistSync } from "./concerts/setlists";
@@ -177,6 +178,7 @@ export async function startTunelore(): Promise<void> {
   cron.schedule(POSTER_TICK, posterJob);
   cron.schedule(SETLISTFM_IMPORT_TICK, setlistfmImportJob);
   cron.schedule(PENDING_PLAYS_TICK, pendingPlaysJob);
+  void backfillAvatars();
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {

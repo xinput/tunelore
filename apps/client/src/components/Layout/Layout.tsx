@@ -83,6 +83,7 @@ export default function Layout({ children }: LayoutProps) {
               onClose={() => setMoreOpen(false)}
               items={more}
               username={user.username}
+              avatarUrl={user.avatarUrl}
             />
           </>
         )}
