@@ -6,8 +6,10 @@
  *
  * The import therefore stores plays of known tracks at once and parks the rest
  * as pending plays. enrichPendingPlays then looks those tracks up, most-played
- * first, only while the Spotify requests of the last hour stay below 1/24 of
- * IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Plays from the
+ * first, only while its own Spotify requests of the last hour stay below 1/24
+ * of IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Other
+ * traffic (polling, release radar) does not count: it would leave the import
+ * nothing, and it goes first in the queue anyway. Plays from the
  * account-data export have no track id; theirs is a search key (nameMatch.ts)
  * and Spotify is searched instead.
  */
@@ -22,7 +24,7 @@ import {
   storeTrackAlbumArtist,
 } from "../spotify/dbTools";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
-import { HttpError } from "../tools/apis/queueHttpClient";
+import { HttpError, requestBudget } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
@@ -164,49 +166,67 @@ export type EnrichDeps = {
   ) => Promise<SpotifyTrack | null>;
   /** Stores the track with its album and artists. */
   storeTrack: (owner: string, track: SpotifyTrack) => Promise<void>;
-  /** Requests left this hour, and ms until a long 429 ends. */
+  /** Import requests left this hour, and ms until a long 429 ends. */
   budget: () => { left: number; blockedMs: number };
   sleep?: (ms: number) => Promise<unknown>;
 };
+
+/** requestBudget name of the import's Spotify requests. */
+export const IMPORT_BUDGET = "import";
+
+/** Runs `fn` with its Spotify requests counted toward the import budget. */
+const asImport = <T>(fn: () => Promise<T>) =>
+  requestBudget.run(IMPORT_BUDGET, fn);
 
 export function defaultEnrichDeps(): EnrichDeps {
   const perHour = Math.ceil(
     getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY / 24,
   );
   return {
-    lookup: (owner, trackId) => new SpotifyAPI(owner).lookupTrack(trackId),
-    search: async (owner, trackName, artistName) => {
-      const api = new SpotifyAPI(owner);
-      const track = removeDiacritics(trackName);
-      const artist = removeDiacritics(artistName);
-      const found = await api.searchTrack(track, artist);
-      if (found) return found;
-      // The upstream importer's second try: without "(feat. …)" and the like.
-      const shortTrack = removeDiacritics(beforeParenthesis(trackName));
-      const shortArtist = removeDiacritics(beforeParenthesis(artistName));
-      if (shortTrack === track && shortArtist === artist) return null;
-      return api.searchTrack(shortTrack, shortArtist);
-    },
-    storeTrack: async (owner, track) => {
-      const related = await getTracksAlbumsArtists(owner, [track], false);
-      // getAlbum/getArtist swallow errors: a 429 on them would store the
-      // track without its album or artist. Keep the plays pending instead.
-      const blockedMs = spotifyHttpClientFactory.blockedForMs();
-      if (blockedMs > 0) {
-        throw new HttpError({
-          status: 429,
-          statusText: "Too Many Requests",
-          body: "",
-          retryAfterMs: blockedMs,
-        });
-      }
-      await storeTrackAlbumArtist(related);
-    },
+    lookup: (owner, trackId) =>
+      asImport(() => new SpotifyAPI(owner).lookupTrack(trackId)),
+    search: (owner, trackName, artistName) =>
+      asImport(() => searchTrack(owner, trackName, artistName)),
+    storeTrack: (owner, track) => asImport(() => storeTrack(owner, track)),
     budget: () => ({
-      left: perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS),
+      left:
+        perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
       blockedMs: spotifyHttpClientFactory.blockedForMs(),
     }),
   };
+}
+
+async function searchTrack(
+  owner: string,
+  trackName: string,
+  artistName: string,
+): Promise<SpotifyTrack | null> {
+  const api = new SpotifyAPI(owner);
+  const track = removeDiacritics(trackName);
+  const artist = removeDiacritics(artistName);
+  const found = await api.searchTrack(track, artist);
+  if (found) return found;
+  // The upstream importer's second try: without "(feat. …)" and the like.
+  const shortTrack = removeDiacritics(beforeParenthesis(trackName));
+  const shortArtist = removeDiacritics(beforeParenthesis(artistName));
+  if (shortTrack === track && shortArtist === artist) return null;
+  return api.searchTrack(shortTrack, shortArtist);
+}
+
+async function storeTrack(owner: string, track: SpotifyTrack) {
+  const related = await getTracksAlbumsArtists(owner, [track], false);
+  // getAlbum/getArtist swallow errors: a 429 on them would store the
+  // track without its album or artist. Keep the plays pending instead.
+  const blockedMs = spotifyHttpClientFactory.blockedForMs();
+  if (blockedMs > 0) {
+    throw new HttpError({
+      status: 429,
+      statusText: "Too Many Requests",
+      body: "",
+      retryAfterMs: blockedMs,
+    });
+  }
+  await storeTrackAlbumArtist(related);
 }
 
 export type EnrichResult = {

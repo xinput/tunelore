@@ -4,6 +4,7 @@ import {
   HttpError,
   QueuedHttpClient,
   QueuedHttpClientFactory,
+  requestBudget,
 } from "../../src/tools/apis/queueHttpClient";
 import { jsonResponse, stubFetch } from "./helpers";
 
@@ -202,5 +203,22 @@ describe("QueuedHttpClientFactory sentWithin", () => {
     await factory.createClient({}).get("/b");
     expect(factory.sentWithin(60_000)).toBe(2);
     expect(factory.blockedForMs()).toBe(0);
+  });
+
+  it("counts a budget's requests apart, token refreshes on the way included", async () => {
+    stubFetch(() => jsonResponse({}));
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test",
+      headers: {},
+    });
+    const client = factory.createClient({});
+    await client.get("/me/player/recently-played");
+    await requestBudget.run("import", async () => {
+      await client.post("https://accounts.test/api/token");
+      await client.get("/tracks/t1", { priority: "low" });
+    });
+    await client.get("/artists/a1/albums");
+    expect(factory.sentWithin(60_000)).toBe(4);
+    expect(factory.sentWithin(60_000, "import")).toBe(2);
   });
 });

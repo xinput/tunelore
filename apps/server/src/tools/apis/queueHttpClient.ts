@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { logger } from "../logger";
 
 // Tunelore: "low" is for bulk work (history imports). It runs only when nothing
@@ -7,6 +9,14 @@ import { logger } from "../logger";
 // blocks the client: every request fails at once until it ends, instead of the
 // queue sleeping and every caller hanging.
 export type RequestPriority = "low" | "normal" | "high";
+
+/**
+ * Tunelore: names the budget the requests made inside `run` count toward, so a
+ * job can count only its own requests (the history import has its own hourly
+ * budget). The name is read when a request is queued; token refreshes and
+ * album/artist lookups made on the way count too.
+ */
+export const requestBudget = new AsyncLocalStorage<string>();
 
 interface HttpClientRequestConfig {
   method: string;
@@ -33,6 +43,8 @@ interface HttpClientResponse<T> {
 
 interface QueueItem<T = any> {
   config: HttpClientRequestConfig;
+  /** Tunelore: the requestBudget this request was queued under. */
+  budget?: string;
   resolve: (value: HttpClientResponse<T>) => void;
   reject: (reason?: unknown) => void;
   retry429AttemptCount: number;
@@ -45,8 +57,8 @@ interface QueueState {
   isProcessingQueue: boolean;
   /** Tunelore: epoch ms until which a long 429 blocks every request. */
   blockedUntil: number;
-  /** Tunelore: send times of the last 24 hours, oldest first. */
-  sentAt: number[];
+  /** Tunelore: requests sent in the last 24 hours, oldest first. */
+  sentAt: { at: number; budget?: string }[];
 }
 
 export class HttpError extends Error {
@@ -95,15 +107,27 @@ function createQueueState(): QueueState {
 function pruneSent(state: QueueState, now: number) {
   const from = now - SENT_WINDOW_MS;
   let drop = 0;
-  while (drop < state.sentAt.length && state.sentAt[drop]! <= from) drop += 1;
+  while (drop < state.sentAt.length && state.sentAt[drop]!.at <= from) {
+    drop += 1;
+  }
   if (drop > 0) state.sentAt.splice(0, drop);
 }
 
-/** Tunelore: requests sent within the last `windowMs` (at most 24 hours). */
-function sentWithin(state: QueueState, windowMs: number, now = Date.now()) {
+/**
+ * Tunelore: requests sent within the last `windowMs` (at most 24 hours); with
+ * `budget`, only those queued under that requestBudget.
+ */
+function sentWithin(
+  state: QueueState,
+  windowMs: number,
+  budget?: string,
+  now = Date.now(),
+) {
   pruneSent(state, now);
   const from = now - windowMs;
-  return state.sentAt.filter((t) => t > from).length;
+  return state.sentAt.filter(
+    (s) => s.at > from && (budget === undefined || s.budget === budget),
+  ).length;
 }
 
 export class QueuedHttpClientFactory {
@@ -126,8 +150,8 @@ export class QueuedHttpClientFactory {
   }
 
   /** Tunelore: requests this provider sent within the last `windowMs`. */
-  sentWithin(windowMs: number) {
-    return sentWithin(this.queueState, windowMs);
+  sentWithin(windowMs: number, budget?: string) {
+    return sentWithin(this.queueState, windowMs, budget);
   }
 
   /** Tunelore: ms until a long 429 stops blocking requests; 0 when not blocked. */
@@ -144,8 +168,8 @@ export class QueuedHttpClient {
   ) {}
 
   /** Tunelore: requests this client's queue sent within the last `windowMs`. */
-  sentWithin(windowMs: number) {
-    return sentWithin(this.queueState, windowMs);
+  sentWithin(windowMs: number, budget?: string) {
+    return sentWithin(this.queueState, windowMs, budget);
   }
 
   request<T = any>(
@@ -160,6 +184,7 @@ export class QueuedHttpClient {
             ? config.url
             : this.baseURL + config.url,
         },
+        budget: requestBudget.getStore(),
         resolve,
         reject,
         retry429AttemptCount: 0,
@@ -252,7 +277,7 @@ export class QueuedHttpClient {
       });
     }
 
-    this.queueState.sentAt.push(Date.now());
+    this.queueState.sentAt.push({ at: Date.now(), budget: queueItem.budget });
     const response = await fetch(url, payload);
 
     if (!response.ok) {
