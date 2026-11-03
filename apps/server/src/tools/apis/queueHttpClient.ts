@@ -18,6 +18,11 @@ interface HttpClientRequestConfig {
   headers?: Record<string, string>;
   priority?: RequestPriority;
   retry429MaxAttempts?: number;
+  /**
+   * Tunelore: send even while a long 429 blocks the client. For the login's
+   * GET /me: a refused login costs one request, a blocked one locks people out.
+   */
+  ignoreBlock?: boolean;
 }
 
 interface HttpClientResponse<T> {
@@ -238,7 +243,7 @@ export class QueuedHttpClient {
     };
 
     const blockedMs = this.queueState.blockedUntil - Date.now();
-    if (blockedMs > 0) {
+    if (blockedMs > 0 && !queueItem.config.ignoreBlock) {
       throw new HttpError({
         status: 429,
         statusText: "Too Many Requests",

@@ -169,6 +169,26 @@ describe("QueuedHttpClient long 429", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(factory.blockedForMs()).toBeGreaterThan(83_000_000);
   });
+
+  it("still sends a request that ignores the block", async () => {
+    let calls = 0;
+    const fetch = stubFetch(() =>
+      calls++ === 0 ? dailyQuota() : jsonResponse({ id: "u1" }),
+    );
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test",
+      headers: {},
+    });
+    await factory
+      .createClient({})
+      .get("/a")
+      .catch(() => {});
+    const res = await factory
+      .createClient({})
+      .get("/me", { priority: "high", ignoreBlock: true });
+    expect(res.data).toEqual({ id: "u1" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("QueuedHttpClientFactory sentWithin", () => {
