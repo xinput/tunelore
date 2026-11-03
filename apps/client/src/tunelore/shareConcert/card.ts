@@ -56,26 +56,38 @@ export function setlistTeaser(
   };
 }
 
-/** "Concert #42": where this one falls among the concerts the user went to. */
+const year = (i: ConcertListItemDto) => i.event.date.slice(0, 4);
+
+/**
+ * "Concert #4 of 2026": where this one falls among the concerts the user went
+ * to that year. Scoped to the year because older concert history is patchy.
+ */
 export function concertNumber(
   past: ConcertListItemDto[],
   key: string,
 ): number | null {
+  const target = past.find((i) => i.event.key === key);
+  if (!target) return null;
   const went = past
-    .filter((i) => i.entry.status === "completed")
+    .filter((i) => i.entry.status === "completed" && year(i) === year(target))
     .sort((a, b) => a.event.date.localeCompare(b.event.date));
   const index = went.findIndex((i) => i.event.key === key);
   return index < 0 ? null : index + 1;
 }
 
-/** The number this one will get, counting the shows still ahead of it. */
+/** The number this one will get that year, counting the shows still ahead of it. */
 export function upcomingNumber(
   mine: { past: ConcertListItemDto[]; upcoming: ConcertListItemDto[] },
   key: string,
 ): number | null {
-  const went = mine.past.filter((i) => i.entry.status === "completed").length;
+  const target = mine.upcoming.find((i) => i.event.key === key);
+  if (!target) return null;
+  const sameYear = (i: ConcertListItemDto) => year(i) === year(target);
+  const went = mine.past.filter(
+    (i) => i.entry.status === "completed" && sameYear(i),
+  ).length;
   const ahead = mine.upcoming
-    .filter((i) => i.entry.status !== "dropped")
+    .filter((i) => i.entry.status !== "dropped" && sameYear(i))
     .sort((a, b) => a.event.date.localeCompare(b.event.date));
   const index = ahead.findIndex((i) => i.event.key === key);
   return index < 0 ? null : went + index + 1;
