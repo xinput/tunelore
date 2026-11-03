@@ -9,6 +9,7 @@ import {
   type EnrichDeps,
   enrichPendingPlays,
   type ImportedPlay,
+  MAX_FAILURES_IN_A_ROW,
   REQUESTS_PER_TRACK,
   storePlays,
 } from "../../src/tunelore/pendingPlays";
@@ -158,6 +159,43 @@ describe("enrichPendingPlays", () => {
     const r = await enrichPendingPlays(d);
     expect(d.lookup).not.toHaveBeenCalled();
     expect(r.stoppedBy).toBe("rate limit");
+  });
+
+  it("stops after failed lookups in a row and waits between them", async () => {
+    const user = await makeUser();
+    await storePlays(
+      user._id.toString(),
+      ["a", "b", "c", "d", "e"].map((id) => play(id, "2020-01-01T09:00:00Z")),
+    );
+    const sleep = vi.fn(async () => {});
+    const lookup = vi.fn(async () => {
+      throw new HttpError({
+        status: 400,
+        statusText: "Bad Request",
+        body: '{"error":"invalid_client"}',
+      });
+    });
+    const r = await enrichPendingPlays(deps({ lookup, sleep }));
+    expect(lookup).toHaveBeenCalledTimes(MAX_FAILURES_IN_A_ROW);
+    expect(sleep).toHaveBeenCalledTimes(MAX_FAILURES_IN_A_ROW - 1);
+    expect(r).toMatchObject({ looked: 0, waiting: 5, stoppedBy: "errors" });
+  });
+
+  it("keeps going when a failure is followed by a success", async () => {
+    const user = await makeUser();
+    await storePlays(
+      user._id.toString(),
+      ["a", "b", "c", "d"].map((id) => play(id, "2020-01-01T09:00:00Z")),
+    );
+    let calls = 0;
+    const lookup = vi.fn(async (_owner: string, id: string) => {
+      calls += 1;
+      if (calls % 2 === 1) throw new Error("flaky");
+      return spotifyTrack(id);
+    });
+    const r = await enrichPendingPlays(deps({ lookup }));
+    expect(lookup).toHaveBeenCalledTimes(4);
+    expect(r).toMatchObject({ looked: 2, stoppedBy: "done" });
   });
 
   it("drops plays of a track Spotify no longer has", async () => {

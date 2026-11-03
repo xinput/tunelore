@@ -58,6 +58,12 @@ export const LOOKUP_PACE_MS = 2000;
 const HOUR_MS = 60 * 60 * 1000;
 /** Tracks looked at per run; the hourly budget usually stops a run earlier. */
 const TRACKS_PER_RUN = 200;
+/**
+ * Failed lookups in a row that end a run. A broken token (e.g. invalid_client
+ * after a Spotify app change) fails every lookup; without this the run burnt
+ * the hourly budget on failed token refreshes in seconds.
+ */
+export const MAX_FAILURES_IN_A_ROW = 3;
 
 export type StoreResult = {
   stored: number;
@@ -208,7 +214,7 @@ export type EnrichResult = {
   added: number;
   gone: number;
   waiting: number;
-  stoppedBy: "done" | "budget" | "rate limit";
+  stoppedBy: "done" | "budget" | "rate limit" | "errors";
 };
 
 /** Turns the pending plays of one looked-up track into plays, for every owner. */
@@ -276,6 +282,8 @@ export async function enrichPendingPlays(
   ]).allowDiskUse(true);
   if (next.length === 0) return result;
 
+  let tried = 0;
+  let failuresInARow = 0;
   for (const { _id: trackId, owner, trackName, artistName } of next) {
     const search = isSearchKey(trackId);
     const { left, blockedMs } = deps.budget();
@@ -287,7 +295,8 @@ export async function enrichPendingPlays(
       result.stoppedBy = "budget";
       break;
     }
-    if (result.looked + result.gone > 0) await sleep(LOOKUP_PACE_MS);
+    if (tried > 0) await sleep(LOOKUP_PACE_MS);
+    tried += 1;
     try {
       const track = search
         ? await deps.search(owner.toString(), trackName, artistName)
@@ -295,11 +304,13 @@ export async function enrichPendingPlays(
       if (!track) {
         await PendingPlayModel.deleteMany({ trackId });
         result.gone += 1;
+        failuresInARow = 0;
         continue;
       }
       await deps.storeTrack(owner.toString(), track);
       result.looked += 1;
       result.added += await resolveTrack(trackId, track);
+      failuresInARow = 0;
     } catch (e) {
       if (e instanceof HttpError && e.status === 429) {
         result.stoppedBy = "rate limit";
@@ -309,6 +320,11 @@ export async function enrichPendingPlays(
         `[import] Track info for ${trackId} failed, trying again later`,
         e,
       );
+      failuresInARow += 1;
+      if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {
+        result.stoppedBy = "errors";
+        break;
+      }
     }
   }
 
