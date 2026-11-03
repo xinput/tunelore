@@ -115,14 +115,15 @@ describe("concertNumber", () => {
     status: ConcertListItemDto["entry"]["status"] = "completed",
   ) => ({ entry: { status }, event: { key, date } }) as ConcertListItemDto;
 
-  it("counts the concerts the user went to, oldest first", () => {
+  it("counts the concerts the user went to that year, oldest first", () => {
     const past = [
       item("c", "2026-10-02"),
       item("x", "2026-09-01", "dropped"),
-      item("b", "2025-05-01"),
-      item("a", "2024-01-01"),
+      item("b", "2026-05-01"),
+      item("a", "2025-12-30"),
     ];
-    expect(concertNumber(past, "c")).toBe(3);
+    expect(concertNumber(past, "c")).toBe(2);
+    expect(concertNumber(past, "b")).toBe(1);
     expect(concertNumber(past, "a")).toBe(1);
   });
 
@@ -174,19 +175,22 @@ describe("upcomingNumber", () => {
     status: ConcertListItemDto["entry"]["status"] = "planning",
   ) => ({ entry: { status }, event: { key, date } }) as ConcertListItemDto;
   const past = [
-    item("a", "2025-01-01", "completed"),
-    item("b", "2025-06-01", "completed"),
-    item("x", "2025-09-01", "dropped"),
+    item("old", "2025-06-01", "completed"),
+    item("a", "2026-01-01", "completed"),
+    item("b", "2026-06-01", "completed"),
+    item("x", "2026-09-01", "dropped"),
   ];
 
-  it("counts the shows gone to and the ones ahead of it", () => {
+  it("counts the shows gone to and the ones ahead of it that year", () => {
     const upcoming = [
-      item("late", "2027-03-01"),
+      item("late", "2026-12-20"),
       item("skip", "2026-12-01", "dropped"),
       item("soon", "2026-11-14"),
+      item("next", "2027-03-01"),
     ];
     expect(upcomingNumber({ past, upcoming }, "soon")).toBe(3);
     expect(upcomingNumber({ past, upcoming }, "late")).toBe(4);
+    expect(upcomingNumber({ past, upcoming }, "next")).toBe(1);
   });
 
   it("is null for a show the user has not added", () => {

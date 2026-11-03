@@ -40,7 +40,7 @@ interface ConcertCardProps {
   forecast: ForecastDto | null;
   /** Out of 10. */
   score: number | null;
-  /** "Concert #42"; on the "going" card the number this show will get. */
+  /** "Concert #4 of 2026"; on the "going" card the number this show will get. */
   number: number | null;
   teaser: SetlistTeaser | null;
   style?: CSSProperties;
@@ -218,7 +218,9 @@ export default function ConcertCard({
           <div className={song.spacer} />
           <div className={s.footer}>
             <span className={s.number}>
-              {number !== null ? `Concert #${number}` : ""}
+              {number !== null
+                ? `Concert #${number} of ${event.date.slice(0, 4)}`
+                : ""}
             </span>
             <Brand />
           </div>
@@ -233,7 +235,7 @@ interface LookProps {
   poster: ReactNode;
 }
 
-/** A paper ticket with a tear-off stub; the number is the show's place in the list. */
+/** A paper ticket with a tear-off stub; the number is the show's place in its year. */
 function TicketLook({
   event,
   poster,
@@ -272,7 +274,7 @@ function TicketLook({
           <div className={s.barcode} aria-hidden />
           {number !== null && (
             <div className={s.stubNumber}>
-              Concert
+              Concert {event.date.slice(0, 4)}
               <span>#{number}</span>
             </div>
           )}
