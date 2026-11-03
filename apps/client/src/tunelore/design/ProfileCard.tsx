@@ -16,11 +16,13 @@ import {
   selectUpdateAvailable,
   selectVersion,
 } from "../../services/redux/modules/settings/selector";
+import Avatar from "./Avatar";
 
 import s from "./ProfileCard.module.css";
 
 interface ProfileCardProps {
   username: string;
+  avatarUrl?: string | null;
   accountLinks: SiderLink[];
   toCopy: string;
   onCopy: () => void;
@@ -29,6 +31,7 @@ interface ProfileCardProps {
 /** Sider footer: who is signed in, the app version, and the account menu. */
 export default function ProfileCard({
   username,
+  avatarUrl,
   accountLinks,
   toCopy,
   onCopy,
@@ -40,9 +43,11 @@ export default function ProfileCard({
 
   return (
     <div className={s.root}>
-      <div className={s.avatar} aria-hidden>
-        {username.charAt(0).toUpperCase()}
-      </div>
+      <Avatar
+        className={s.avatar}
+        url={avatarUrl}
+        initials={username.charAt(0).toUpperCase()}
+      />
       <div className={s.texts}>
         <div className={s.name}>{username}</div>
         <div className={s.meta}>

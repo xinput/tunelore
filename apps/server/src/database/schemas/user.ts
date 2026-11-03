@@ -25,6 +25,8 @@ export interface User {
   lastImport: string | null;
   publicToken: string | null;
   firstListenedAt?: Date;
+  /** Tunelore: Spotify profile picture; null when there is none. */
+  avatarUrl?: string | null;
 }
 
 export const UserSchema = new Schema<User>(
@@ -63,6 +65,7 @@ export const UserSchema = new Schema<User>(
     lastImport: { type: String, default: null },
     publicToken: { type: String, default: null, index: true },
     firstListenedAt: { type: Date },
+    avatarUrl: { type: String },
   },
   { toJSON: { virtuals: true }, toObject: { virtuals: true } },
 );

@@ -100,6 +100,7 @@ router.get("/accounts", isLoggedOrGuest, async (_, res) => {
         username: user.username,
         admin: user.admin,
         firstListenedAt: user.firstListenedAt,
+        avatarUrl: user.avatarUrl ?? null,
       })),
     );
 });

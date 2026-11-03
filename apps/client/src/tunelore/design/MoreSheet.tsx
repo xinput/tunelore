@@ -4,6 +4,7 @@ import { CopyToClipboard } from "react-copy-to-clipboard";
 import { Link } from "react-router-dom";
 
 import type { SiderLink } from "../../components/Layout/Sider/types";
+import Avatar from "./Avatar";
 import { useShareCopy } from "./useShareCopy";
 
 import s from "./MoreSheet.module.css";
@@ -13,6 +14,7 @@ interface MoreSheetProps {
   onClose: () => void;
   items: SiderLink[];
   username: string;
+  avatarUrl?: string | null;
 }
 
 /** Mobile bottom sheet holding every page that is not in the tab bar. */
@@ -21,6 +23,7 @@ export default function MoreSheet({
   onClose,
   items,
   username,
+  avatarUrl,
 }: MoreSheetProps) {
   const { toCopy, onCopy } = useShareCopy();
   const firstAccount = items.findIndex((i) => i.section === "account");
@@ -36,9 +39,11 @@ export default function MoreSheet({
       slotProps={{ paper: { className: s.paper } }}>
       <div className={s.handle} aria-hidden />
       <div className={s.profile}>
-        <div className={s.avatar} aria-hidden>
-          {username.charAt(0).toUpperCase()}
-        </div>
+        <Avatar
+          className={s.avatar}
+          url={avatarUrl}
+          initials={username.charAt(0).toUpperCase()}
+        />
         <div className={s.name}>{username}</div>
       </div>
       <nav aria-label="More">

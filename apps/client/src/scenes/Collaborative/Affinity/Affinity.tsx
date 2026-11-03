@@ -18,6 +18,7 @@ import { AFFINITY_PREFIX } from "./types";
 import s from "./index.module.css";
 import { ITooltip } from "../../../components/iTooltip/iTooltip";
 import AffinityPlaylistsCard from "../../../tunelore/affinityPlaylists/AffinityPlaylistsCard";
+import Avatar from "../../../tunelore/design/Avatar";
 
 export default function Affinity() {
   const navigate = useNavigateAndSearch();
@@ -102,9 +103,11 @@ export default function Affinity() {
                     aria-pressed={on}
                     disabled={self}
                     onClick={() => add(account)}>
-                    <span className={s.avatar} aria-hidden>
-                      {account.username.slice(0, 2).toUpperCase()}
-                    </span>
+                    <Avatar
+                      className={s.avatar}
+                      url={account.avatarUrl}
+                      initials={account.username.slice(0, 2).toUpperCase()}
+                    />
                     {self ? `${account.username} (you)` : account.username}
                   </button>
                 );

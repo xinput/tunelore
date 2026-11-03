@@ -6,6 +6,8 @@ export interface AdminAccount {
   username: string;
   admin: boolean;
   firstListenedAt: string;
+  /** Tunelore: Spotify profile picture. */
+  avatarUrl?: string | null;
 }
 
 interface SettingsReducer {
