@@ -9,6 +9,7 @@ import {
 } from "../database/queries/album";
 import { isLoggedOrGuest, validate } from "../tools/middleware";
 import { LoggedRequest } from "../tools/types";
+import { bestPeriodOfAlbum } from "../tunelore/albumStats";
 
 export const router = Router();
 
@@ -39,9 +40,27 @@ router.get("/:id/stats", isLoggedOrGuest, async (req, res) => {
     getAlbumSongs(user, id),
     getArtists(album.artists),
     // getTotalListeningOfAlbum(user, id),
+    bestPeriodOfAlbum(user, id),
   ];
-  const [firstLast, tracks, artists] = await Promise.all(promises);
-  res.status(200).send({ album, artists, firstLast, tracks });
+  const [firstLast, tracks, artists, bestPeriod] = await Promise.all(promises);
+  // Tunelore: the album page needs total and bestPeriod; without plays it
+  // crashed on the missing firstLast instead of saying "never listened".
+  if (!firstLast || tracks.length === 0) {
+    res.status(200).send({ code: "NEVER_LISTENED" });
+    return;
+  }
+  const count = (tracks as { count: number }[]).reduce(
+    (sum, t) => sum + t.count,
+    0,
+  );
+  res.status(200).send({
+    album,
+    artists,
+    firstLast,
+    tracks,
+    bestPeriod,
+    total: { count },
+  });
 });
 
 router.get("/:id/rank", isLoggedOrGuest, async (req, res) => {
