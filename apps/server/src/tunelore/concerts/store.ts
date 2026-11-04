@@ -2,9 +2,16 @@
 import type { Types } from "mongoose";
 
 import { ConcertEventModel, ConcertModel } from "../models";
+import type { ManualEdit } from "./manual";
 import { isStageName } from "./setlistfm";
-import { defaultEntry, lastDay, localDate, type Snapshot } from "./snapshot";
-import type { ConcertEntry, ConcertEvent } from "./types";
+import {
+  defaultEntry,
+  fromManual,
+  lastDay,
+  localDate,
+  type Snapshot,
+} from "./snapshot";
+import type { ConcertEntry, ConcertEvent, Setlists } from "./types";
 
 export type ConcertListItem = {
   entry: ConcertEntry;
@@ -179,4 +186,62 @@ export async function unnameFestival(
     },
     { new: true, lean: true },
   ) as Promise<ConcertEvent | null>;
+}
+
+/** Probable setlists for acts of the event that have no setlist yet. */
+export async function addProbableSetlists(
+  key: string,
+  setlists: Setlists,
+): Promise<void> {
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (!event) return;
+  const added = Object.entries(setlists).filter(
+    ([act]) => !event.setlists[act],
+  );
+  if (added.length === 0) return;
+  await ConcertEventModel.updateOne(
+    { key },
+    { $set: { setlists: { ...event.setlists, ...Object.fromEntries(added) } } },
+  );
+}
+
+/**
+ * New details for a manual event. Probable setlists of removed acts go;
+ * a changed date or venue makes the setlist sync search setlist.fm again.
+ */
+export async function editManualEvent(
+  key: string,
+  input: ManualEdit,
+): Promise<ConcertEvent | "not-found" | "not-manual"> {
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (!event) return "not-found";
+  if (event.source !== "manual") return "not-manual";
+  const next = fromManual(input, key);
+  const acts = new Set(next.artists.map((a) => a.name));
+  const setlists = Object.fromEntries(
+    Object.entries(event.setlists).filter(
+      ([act, s]) => !s.probable || acts.has(act),
+    ),
+  );
+  const moved =
+    next.date !== event.date ||
+    next.endDate !== event.endDate ||
+    next.venueName !== event.venueName;
+  return (await ConcertEventModel.findOneAndUpdate(
+    { key },
+    {
+      $set: {
+        title: next.title,
+        date: next.date,
+        endDate: next.endDate,
+        venueName: next.venueName,
+        city: next.city,
+        isFestival: next.isFestival,
+        artists: next.artists,
+        setlists,
+        ...(moved ? { setlistfmVenueId: "" } : {}),
+      },
+    },
+    { new: true, lean: true },
+  )) as ConcertEvent;
 }

@@ -426,7 +426,11 @@ export const WrappedPlaylistModel = model(
 const concertEventSchema = new Schema<ConcertEvent>(
   {
     key: { type: String, required: true, unique: true },
-    source: { type: String, enum: ["eventim", "setlistfm"], required: true },
+    source: {
+      type: String,
+      enum: ["eventim", "setlistfm", "manual"],
+      required: true,
+    },
     sourceId: { type: String, required: true },
     title: { type: String, required: true },
     originalTitle: { type: String, default: null },
@@ -455,6 +459,7 @@ const concertEventSchema = new Schema<ConcertEvent>(
     setlists: { type: Schema.Types.Mixed, default: {} },
     setlistsCheckedAt: { type: Date, default: null },
     setlistsLastUpdated: { type: Date, default: null },
+    sourceUrl: { type: String, default: "" },
   },
   { minimize: false },
 );

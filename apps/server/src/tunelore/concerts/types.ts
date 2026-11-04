@@ -1,6 +1,6 @@
 import type { Types } from "mongoose";
 
-export type ConcertSource = "eventim" | "setlistfm";
+export type ConcertSource = "eventim" | "setlistfm" | "manual";
 export type ConcertStatus = "planning" | "completed" | "dropped";
 
 export interface ConcertArtist {
@@ -32,6 +32,8 @@ export interface ParsedSetlist {
   /** setlist.fm lastUpdated, e.g. "2026-01-30T10:00:00.000+0000" */
   last_updated: string;
   sets: { name: string; encore: number; songs: SetlistSong[] }[];
+  /** The closest setlist of another show (concertarchives); absent = real. */
+  probable?: boolean;
 }
 
 /** Keyed by act name; an act on a second festival day gets "Name · YYYY-MM-DD". */
@@ -39,7 +41,7 @@ export type Setlists = Record<string, ParsedSetlist>;
 
 /** Shared event snapshot, one per event for all users (`tl_concert_events`). */
 export interface ConcertEvent {
-  /** `eventim:<productId>` or `setlistfm:<id>`; never changes source. */
+  /** `eventim:<productId>`, `setlistfm:<id>` or `manual:<id>`; never changes source. */
   key: string;
   source: ConcertSource;
   sourceId: string;
@@ -71,6 +73,8 @@ export interface ConcertEvent {
   setlists: Setlists;
   setlistsCheckedAt: Date | null;
   setlistsLastUpdated: Date | null;
+  /** concertarchives page a manual event was filled from, or "". */
+  sourceUrl: string;
 }
 
 /** A user's own concert entry (`tl_concerts`); repeats are separate rows. */

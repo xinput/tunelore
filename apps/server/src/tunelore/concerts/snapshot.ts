@@ -6,6 +6,7 @@
 import { normName } from "../events/eventim";
 import type { TlEvent } from "../models";
 import { offsetAt } from "../wrapped/period";
+import { type ManualInput, probableSetlist } from "./manual";
 import { parseSetlist, toIsoDate, type SfmSetlist } from "./setlistfm";
 import { concertTitle } from "./text";
 import type {
@@ -56,6 +57,7 @@ function base(): Omit<
     posterSourceUrl: "",
     posterUrl: null,
     setlists: {},
+    sourceUrl: "",
   };
 }
 
@@ -236,6 +238,36 @@ export function fromTlEvent(e: TlEvent): Snapshot | null {
     ticketUrl: e.ticketUrl ?? "",
     posterSourceUrl: e.thumbUrl ?? "",
     posterUrl: e.thumbUrl,
+  };
+}
+
+/** Snapshot of a concert entered by hand; exactly one act is headliner. */
+export function fromManual(input: ManualInput, key: string): Snapshot {
+  const marked = input.artists.findIndex((a) => a.headliner);
+  const head = marked === -1 ? 0 : marked;
+  const setlists: Setlists = {};
+  for (const p of input.probableSetlists ?? [])
+    setlists[p.act] ??= probableSetlist(p);
+  return {
+    ...base(),
+    key,
+    source: "manual",
+    sourceId: key.slice("manual:".length),
+    title: input.title,
+    date: input.date,
+    endDate:
+      input.endDate && input.endDate !== input.date ? input.endDate : null,
+    isFestival: input.isFestival,
+    venueName: input.venueName,
+    city: input.city,
+    artists: input.artists.map((a, i) => ({
+      name: a.name,
+      mbid: "",
+      headliner: i === head,
+    })),
+    eventimListed: false,
+    sourceUrl: input.sourceUrl ?? "",
+    setlists,
   };
 }
 
