@@ -69,6 +69,18 @@ describe("releaseFeed", () => {
     });
   });
 
+  it("shows a joint release for any watched artist on it, with the best reasons", async () => {
+    const u = await makeUser();
+    await addPlays(u._id, "b", 30, now);
+    await watch(u._id, { followed: ["a"], played: ["b"] });
+    await ReleaseModel.create(
+      releaseFixture("joint", { artistId: "z", artistIds: ["z", "b"] }),
+    );
+    const feed = await releaseFeed(u._id, now);
+    expect(feed.map((r) => r.id)).toEqual(["joint"]);
+    expect(feed[0]!.reasons).toEqual({ followed: false, plays: 30 });
+  });
+
   it("hides releases of artists outside the watchlist", async () => {
     const u = await makeUser();
     await watch(u._id, { followed: ["a"] });
@@ -189,6 +201,15 @@ describe("eventFeed", () => {
 });
 
 describe("artistRadar", () => {
+  it("lists a joint release on the radar of each of its artists", async () => {
+    const u = await makeUser();
+    await ReleaseModel.create(
+      releaseFixture("joint", { artistId: "z", artistIds: ["z", "a"] }),
+    );
+    const radar = await artistRadar(u._id, "a", now);
+    expect(radar.releases.map((r) => r.id)).toEqual(["joint"]);
+  });
+
   it("returns at most 3 of each", async () => {
     const u = await makeUser();
     await updateSettings(u._id, { events: { ...HOME, radiusKm: 100 } });

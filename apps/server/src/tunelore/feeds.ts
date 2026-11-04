@@ -10,6 +10,8 @@ import {
   EventModel,
   ReleaseModel,
   WatchlistModel,
+  releaseArtistIds,
+  releasesBy,
   type Release,
 } from "./models";
 import { getPlayCounts } from "./playCounts";
@@ -51,11 +53,12 @@ function playsFor(scope: Scope, artistId: string | null): number {
 }
 
 function toReleaseItem(scope: Scope, r: Release): ReleaseFeedItem {
+  const ids = releaseArtistIds(r);
   return {
     ...r,
     reasons: {
-      followed: scope.followed.has(r.artistId),
-      plays: playsFor(scope, r.artistId),
+      followed: ids.some((id) => scope.followed.has(id)),
+      plays: Math.max(0, ...ids.map((id) => playsFor(scope, id))),
     },
   };
 }
@@ -88,9 +91,7 @@ export async function releaseFeed(
     return [];
   }
   const scope = await loadScope(userId, now);
-  const releases = await ReleaseModel.find({
-    artistId: { $in: watchedIds(watchlist) },
-  })
+  const releases = await ReleaseModel.find(releasesBy(watchedIds(watchlist)))
     .sort(newestFirst)
     .limit(RELEASE_LIMIT)
     .lean();
@@ -129,7 +130,7 @@ export async function artistRadar(
 ): Promise<{ releases: ReleaseFeedItem[]; events: EventFeedItem[] }> {
   const { events: loc } = await getSettings(userId);
   const scope = await loadScope(userId, now);
-  const releases = await ReleaseModel.find({ artistId })
+  const releases = await ReleaseModel.find(releasesBy([artistId]))
     .sort(newestFirst)
     .limit(RADAR_LIMIT)
     .lean();

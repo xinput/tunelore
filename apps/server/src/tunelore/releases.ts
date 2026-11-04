@@ -10,6 +10,7 @@ import {
   GlobalModel,
   ReleaseModel,
   getGlobal,
+  releasesBy,
   type Release,
   type TlSettings,
 } from "./models";
@@ -52,6 +53,10 @@ export function toRelease(
   artist: { id: string; name: string },
   now = new Date(),
 ): Release {
+  // A joint release is fetched once per watched artist; credit all of them.
+  const credited = item.artists.some((a) => a.id === artist.id)
+    ? item.artists
+    : [artist, ...item.artists];
   const type =
     item.album_type === "single" && item.total_tracks > 2
       ? "ep"
@@ -60,8 +65,9 @@ export function toRelease(
         : "album";
   return {
     id: item.id,
-    artistId: artist.id,
-    artistName: artist.name,
+    artistId: credited[0]!.id,
+    artistIds: credited.map((a) => a.id),
+    artistName: credited.map((a) => a.name).join(", "),
     title: item.name,
     type,
     releaseDate: item.release_date,
@@ -210,7 +216,7 @@ export async function runReleaseSync(
       ) {
         continue;
       }
-      const releases = await ReleaseModel.find({ artistId: { $in: ids } })
+      const releases = await ReleaseModel.find(releasesBy(ids))
         .sort({ releaseDate: -1 })
         .lean();
       const { baseline, sent } = await deliverNew(
