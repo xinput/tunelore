@@ -1,0 +1,47 @@
+{
+  "@context": "http://schema.org",
+  "@type": "MusicEvent",
+  "url": "https://www.concertarchives.org/concerts/underground-festival-2010",
+  "name": "Asking Alexandria / Dance Gavin Dance / Face (US) / In Fear",
+  "image": "https://i.scdn.co/image/ab6761610000e5ebd07f0b3d8b5c9576f15f1fb1",
+  "eventStatus": "https://schema.org/EventScheduled",
+  "endDate": "2010-04-14",
+  "startDate": "2010-04-14",
+  "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+  "location": {
+    "@type": "Place",
+    "name": "Underground",
+    "url": "https://www.concertarchives.org/venues/underground-e2d8279f-b22a-48f7-825f-6d75f6ddbb19",
+    "address": "Cologne, North Rhine-Westphalia, Germany"
+  },
+  "performer": [
+    {
+      "@type": "MusicGroup",
+      "name": "Asking Alexandria",
+      "genre": "rock",
+      "image": "https://i.scdn.co/image/ab6761610000e5ebd07f0b3d8b5c9576f15f1fb1",
+      "url": "https://www.concertarchives.org/bands/asking-alexandria--2"
+    },
+    {
+      "@type": "MusicGroup",
+      "name": "Dance Gavin Dance",
+      "genre": "rock",
+      "image": "https://i.scdn.co/image/ab6761610000e5eb82fc5e0ee0a525bfc037d4d7",
+      "url": "https://www.concertarchives.org/bands/dance-gavin-dance"
+    },
+    {
+      "@type": "MusicGroup",
+      "name": "Face (US)",
+      "genre": "singer-songwriter",
+      "image": "https://i.scdn.co/image/d63030262e9b5452cedecd885c55d4162b839f46",
+      "url": "https://www.concertarchives.org/bands/face-us"
+    },
+    {
+      "@type": "MusicGroup",
+      "name": "In Fear",
+      "genre": "metal",
+      "image": "https://i.scdn.co/image/ab6761610000e5ebc7f254baf780570377385a25",
+      "url": "https://www.concertarchives.org/bands/in-fear"
+    }
+  ]
+}
