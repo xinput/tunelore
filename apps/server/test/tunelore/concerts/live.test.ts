@@ -74,6 +74,26 @@ describe("nameKey and songKey", () => {
   });
 });
 
+describe("probable setlists", () => {
+  it("count the concert but no songs heard or song slots", async () => {
+    const u = new Types.ObjectId();
+    await concert(u, "manual:ca-x", {
+      artists: [{ name: "Asking Alexandria", mbid: "", headliner: true }],
+      setlists: {
+        "Asking Alexandria": {
+          ...setlist([{ songs: ["A Prophecy", "Alerion"] }]),
+          probable: true,
+        },
+      },
+    });
+    const artist = await liveForArtist(u, "Asking Alexandria");
+    expect(artist.count).toBe(1);
+    expect(artist.songsHeard).toBe(0);
+    const song = await liveForSong(u, "Alerion", ["Asking Alexandria"]);
+    expect(song.count).toBe(0);
+  });
+});
+
 describe("liveForArtist", () => {
   it("lists the completed concerts with the act, newest first, and counts songs heard", async () => {
     const u = new Types.ObjectId();

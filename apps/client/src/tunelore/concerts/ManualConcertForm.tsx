@@ -198,7 +198,8 @@ export default function ManualConcertForm({
           <h3 className={s.sectionTitle}>Probable setlists</h3>
           <p className={s.note}>
             No exact setlist exists; these are setlist.fm's closest ones from
-            other shows. A real setlist replaces them when setlist.fm gets one.
+            other shows. They don't count as songs heard live. Refresh the
+            setlists on the concert page if setlist.fm gets the real one.
           </p>
           {d.probableSetlists.map((p) => (
             <div key={p.act} className={s.manualAct}>
