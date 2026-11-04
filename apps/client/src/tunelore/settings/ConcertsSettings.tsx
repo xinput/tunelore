@@ -9,6 +9,7 @@ import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
 import { concertsApi, tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import { bookmarkletHref } from "../concerts/concertArchives";
 import type { ImportSummaryDto } from "../types";
 
 import s from "./index.module.css";
@@ -158,6 +159,23 @@ export default function ConcertsSettings() {
               ))}
             </ul>
           )}
+        </div>
+      </TitleCard>
+      <TitleCard title="Concert Archives bookmarklet">
+        <div className={s.stack}>
+          <Text size="normal">
+            Drag this link to your bookmarks bar, then click it on a
+            concertarchives.org concert page. It opens the concert here, filled
+            in, with setlist.fm's closest setlists.
+          </Text>
+          <a
+            // React blocks javascript: URLs in href, so it is set directly
+            ref={(el) =>
+              el?.setAttribute("href", bookmarkletHref(window.location.origin))
+            }
+            onClick={(e) => e.preventDefault()}>
+            Tunelore: add concert
+          </a>
         </div>
       </TitleCard>
     </Masonry>

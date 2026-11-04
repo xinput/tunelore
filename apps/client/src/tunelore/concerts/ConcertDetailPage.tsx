@@ -1,9 +1,10 @@
 import {
   CalendarMonthOutlined,
   ChevronLeft,
-  FestivalOutlined,
   ConfirmationNumberOutlined,
+  EditOutlined,
   EventOutlined,
+  FestivalOutlined,
   ImageOutlined,
   IosShare,
   PlaceOutlined,
@@ -12,11 +13,16 @@ import {
 import {
   Button,
   Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   IconButton,
   Rating,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
@@ -33,6 +39,7 @@ import { downloadIcs } from "../ics";
 import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto, ConcertStatus } from "../types";
 import FestivalNameDialog from "./FestivalNameDialog";
+import ManualConcertForm from "./ManualConcertForm";
 import PosterPicker from "./PosterPicker";
 import SetlistBlock from "./SetlistBlock";
 import {
@@ -66,6 +73,8 @@ export default function ConcertDetailPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [naming, setNaming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const phone = useMediaQuery("(max-width: 600px)");
   const notify = (level: "info" | "error" | "success", message: string) =>
     dispatch(alertMessage({ level, message }));
 
@@ -184,6 +193,11 @@ export default function ConcertDetailPage() {
                   {place}
                 </span>
               )}
+              {event.sourceUrl && (
+                <a href={event.sourceUrl} target="_blank" rel="noreferrer">
+                  concertarchives.org
+                </a>
+              )}
             </div>
           </section>
           <div className={s.detailActions}>
@@ -219,7 +233,56 @@ export default function ConcertDetailPage() {
                 {event.originalTitle ? "Festival name" : "Festival"}
               </Button>
             )}
+            {tracked && event.source === "manual" && (
+              <Button
+                variant="outlined"
+                onClick={() => setEditing(true)}
+                startIcon={<EditOutlined />}>
+                Edit details
+              </Button>
+            )}
           </div>
+          {editing && (
+            <Dialog
+              open
+              onClose={() => setEditing(false)}
+              fullWidth
+              fullScreen={phone}
+              maxWidth="sm">
+              <DialogTitle>Edit details</DialogTitle>
+              <DialogContent>
+                <ManualConcertForm
+                  initial={{
+                    title: event.title,
+                    date: event.date,
+                    endDate: event.endDate ?? undefined,
+                    venueName: event.venueName,
+                    city: event.city,
+                    isFestival: event.isFestival,
+                    artists: event.artists.map((a) => ({
+                      name: a.name,
+                      headliner: a.headliner,
+                    })),
+                    probableSetlists: [],
+                  }}
+                  showProbable={false}
+                  submitLabel="Save"
+                  onSubmit={async ({
+                    sourceUrl: _s,
+                    probableSetlists: _p,
+                    ...d
+                  }) => {
+                    await concertsApi.editManual(event.key, d);
+                    setEditing(false);
+                    reload();
+                  }}
+                />
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setEditing(false)}>Cancel</Button>
+              </DialogActions>
+            </Dialog>
+          )}
           {naming && (
             <FestivalNameDialog
               event={event}
