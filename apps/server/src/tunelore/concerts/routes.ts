@@ -28,6 +28,7 @@ import { forecast } from "./forecast";
 import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
 import { linkStats, liveForArtist, liveForSong } from "./live";
+import { manualKey } from "./manual";
 import { findPoster, pickerCandidates } from "./posters/search";
 import {
   isAllowedPosterUrl,
@@ -41,10 +42,12 @@ import {
 import { resolveSnapshot, searchConcerts } from "./search";
 import { getSetlistfmClient } from "./setlistfm";
 import { promoteFestival, refreshSetlists, syncEvent } from "./setlists";
-import { fromTlEvent } from "./snapshot";
+import { fromManual, fromTlEvent } from "./snapshot";
 import { concertStats } from "./stats";
 import {
+  addProbableSetlists,
   deleteEntry,
+  editManualEvent,
   getDetail,
   hideStage,
   listMine,
@@ -54,6 +57,7 @@ import {
   unnameFestival,
   updateEntry,
 } from "./store";
+import type { ConcertEvent } from "./types";
 
 export const router = Router();
 
@@ -80,7 +84,7 @@ function single(upload: multer.Multer) {
     });
 }
 
-const keyParam = z.string().regex(/^(eventim|setlistfm):[^\s/]{1,100}$/);
+const keyParam = z.string().regex(/^(eventim|setlistfm|manual):[^\s/]{1,100}$/);
 const searchSchema = z.object({
   query: z.string().trim().min(1).max(100),
   city: z.string().trim().max(100).optional(),
@@ -104,6 +108,60 @@ const entryPatchSchema = z.object({
 const hideStageSchema = z.object({ venueId: z.string().min(1).max(64) });
 const festivalSchema = z.object({ name: z.string().trim().min(1).max(120) });
 const posterPickSchema = z.object({ imageUrl: z.url().max(2000) });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const manualFields = {
+  title: z.string().trim().min(1).max(200),
+  date: isoDate,
+  endDate: isoDate.optional(),
+  venueName: z.string().trim().min(1).max(200),
+  city: z.string().trim().max(100),
+  isFestival: z.boolean(),
+  artists: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(200),
+        headliner: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(100),
+};
+const endNotBefore = (b: { date: string; endDate?: string }) =>
+  !b.endDate || b.endDate >= b.date;
+const manualSchema = z
+  .object({
+    ...manualFields,
+    sourceUrl: z
+      .string()
+      .regex(
+        /^https:\/\/www\.concertarchives\.org\/concerts\/[a-z0-9-]{1,150}$/,
+      )
+      .optional(),
+    probableSetlists: z
+      .array(
+        z.object({
+          act: z.string().trim().min(1).max(200),
+          date: isoDate,
+          url: z
+            .string()
+            .regex(/^https:\/\/www\.setlist\.fm\/setlist\/\S{1,300}\.html$/),
+          songs: z.array(z.string().trim().min(1).max(200)).min(1).max(100),
+        }),
+      )
+      .max(100)
+      .optional(),
+  })
+  .refine(endNotBefore, { message: "End date is before the date" })
+  .refine(
+    (b) =>
+      (b.probableSetlists ?? []).every((p) =>
+        b.artists.some((a) => a.name === p.act),
+      ),
+    { message: "A setlist names an act that is not in the lineup" },
+  );
+const manualEditSchema = z
+  .object(manualFields)
+  .refine(endNotBefore, { message: "End date is before the date" });
 const setlistfmImportSchema = z.object({
   username: z
     .string()
@@ -186,6 +244,20 @@ router.post("/track", logged, async (req, res) => {
   const { key: snapKey, posterUrl: image } = snapshot;
   if (image) inBackground("poster", () => storePosterIfMissing(snapKey, image));
   inBackground("festival", () => promoteFestival(snapKey, now));
+  res.send(entry);
+});
+
+router.post("/manual", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const body = validate(req.body, manualSchema);
+  const key = manualKey(body.sourceUrl);
+  const snapshot = fromManual(body, key);
+  const now = new Date();
+  const entry = await trackConcert(user._id, snapshot, now, tzOf(req));
+  // The event may exist already (another user added it first)
+  await addProbableSetlists(key, snapshot.setlists);
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (event) inBackground("setlists", () => syncEvent(event, now));
   res.send(entry);
 });
 
@@ -309,6 +381,27 @@ router.delete("/events/:key/festival", logged, async (req, res) => {
   const event = await unnameFestival(key);
   if (!event) res.status(404).end();
   else res.send(event);
+});
+
+router.put("/events/:key/manual", logged, async (req, res) => {
+  const key = eventKey(req, res);
+  if (!key) return;
+  const body = validate(req.body, manualEditSchema);
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return;
+  }
+  const event = await editManualEvent(key, body);
+  if (event === "not-found") {
+    res.status(404).end();
+    return;
+  }
+  if (event === "not-manual") {
+    res.status(400).send({ error: "Only manual concerts can be edited" });
+    return;
+  }
+  inBackground("setlists", () => syncEvent(event, new Date()));
+  res.send(event);
 });
 
 router.get("/events/:key/posters", logged, async (req, res) => {
