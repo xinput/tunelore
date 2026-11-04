@@ -60,10 +60,13 @@ function liveConcert(
 const newestFirst = (a: LiveConcert, b: LiveConcert) =>
   b.date.localeCompare(a.date);
 
-/** The act's setlists in a concert (a festival act can have two days). */
+/**
+ * The act's setlists in a concert (a festival act can have two days).
+ * Probable setlists are from another show, so they are left out.
+ */
 function setlistsOf(event: ConcertEvent, artist: string) {
   return Object.entries(event.setlists ?? {})
-    .filter(([key]) => nameKey(actName(key)) === artist)
+    .filter(([key, s]) => !s.probable && nameKey(actName(key)) === artist)
     .map(([, s]) => s);
 }
 

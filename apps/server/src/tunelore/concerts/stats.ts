@@ -129,6 +129,8 @@ export async function concertStats(
     inc(years, e.date.slice(0, 4));
     for (const act of acts(e)) inc(artists, act);
     for (const [key, s] of Object.entries(e.setlists ?? {})) {
+      // A probable setlist is from another show: the act counts, its songs don't
+      if (s.probable) continue;
       for (const set of s.sets ?? []) {
         for (const song of set.songs ?? []) {
           if (song.name && !song.tape)

@@ -20,7 +20,7 @@ export default function SetlistBlock({
   emptyText,
   onHideStage,
 }: Props) {
-  const days = groupSetlists(event.setlists, event.hiddenVenues);
+  const days = groupSetlists(event.setlists, event.hiddenVenues, event.date);
   if (days.length === 0) {
     return (
       <p className={s.note}>
@@ -61,6 +61,15 @@ export default function SetlistBlock({
                       act.name
                     )}
                   </h4>
+                  {act.probable && (
+                    <p className={s.probable}>
+                      Probable setlist · from {act.date} (
+                      <a href={act.url} target="_blank" rel="noreferrer">
+                        setlist.fm
+                      </a>
+                      )
+                    </p>
+                  )}
                   {act.sets.map((set, i) => (
                     <div key={i}>
                       {(set.name || set.encore > 0) && (

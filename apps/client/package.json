@@ -46,6 +46,7 @@
     "@types/react-date-range": "^1.4.10",
     "@types/react-dom": "^19.3.0",
     "@your_spotify/dev": "workspace:*",
+    "happy-dom": "^21.0.4",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",

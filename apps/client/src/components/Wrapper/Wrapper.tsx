@@ -39,8 +39,12 @@ export default function Wrapper() {
       `${GLOBAL_PREFIX}end`,
       `${GLOBAL_PREFIX}name`,
     ];
-    fieldsToDelete.forEach((field) => query.delete(field));
-    setQuery(query);
+    // Navigating drops the #fragment (Tunelore /concerts/new#ca=), so only
+    // rewrite the URL when there is something to remove
+    if (fieldsToDelete.some((field) => query.has(field))) {
+      fieldsToDelete.forEach((field) => query.delete(field));
+      setQuery(query);
+    }
     // Only set the interval on the first render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);

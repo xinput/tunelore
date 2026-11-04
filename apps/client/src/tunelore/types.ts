@@ -241,11 +241,13 @@ export interface ParsedSetlistDto {
   venue_name: string;
   last_updated: string;
   sets: { name: string; encore: number; songs: SetlistSongDto[] }[];
+  /** The closest setlist of another show (concertarchives). */
+  probable?: boolean;
 }
 
 export interface ConcertEventDto {
   key: string;
-  source: "eventim" | "setlistfm";
+  source: "eventim" | "setlistfm" | "manual";
   sourceId: string;
   title: string;
   /** Set while the user named the event as a festival. */
@@ -266,6 +268,8 @@ export interface ConcertEventDto {
   info: string;
   eventimListed: boolean;
   setlists: Record<string, ParsedSetlistDto>;
+  /** concertarchives page a manual concert was filled from, or "". */
+  sourceUrl?: string;
 }
 
 export interface ConcertEntryDto {

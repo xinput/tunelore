@@ -92,6 +92,23 @@ describe("concertStats", () => {
     expect(s.songsHeard).toBe(2);
   });
 
+  it("counts the act of a probable setlist but not its songs", async () => {
+    const u = new Types.ObjectId();
+    await concert(u, "manual:ca-x", {
+      artists: [{ name: "Asking Alexandria", mbid: "", headliner: true }],
+      setlists: {
+        "Asking Alexandria": {
+          ...setlist([{ name: "A Prophecy" }]),
+          probable: true,
+        },
+      },
+    });
+    const s = (await concertStats(u))!;
+    expect(s.topArtists).toEqual([{ name: "Asking Alexandria", count: 1 }]);
+    expect(s.topSongs).toEqual([]);
+    expect(s.songsHeard).toBe(0);
+  });
+
   it("merges venue spellings across providers", async () => {
     const u = new Types.ObjectId();
     await concert(u, "eventim:1", { venueName: "E-Werk Köln", city: "Köln" });

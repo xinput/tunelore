@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import { isAxiosError } from "axios";
 import { FormEvent, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
@@ -46,6 +47,7 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [more, setMore] = useState<SectionName | null>(null);
   const phone = useMediaQuery("(max-width: 600px)");
+  const navigate = useNavigate();
 
   const params = (nextNearby: boolean) => {
     const y = Number(year);
@@ -261,6 +263,17 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
               Past shows need a setlist.fm API key on the server.
             </p>
           ))}
+        <p className={s.note}>
+          Not found?{" "}
+          <Button
+            size="small"
+            onClick={() => {
+              onClose();
+              navigate("/concerts/new");
+            }}>
+            Enter by hand
+          </Button>
+        </p>
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Done</Button>

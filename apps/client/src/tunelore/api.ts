@@ -1,11 +1,16 @@
 import Axios from "axios";
 
 import { api } from "../services/apis/api";
+import type {
+  ManualConcertDraft,
+  ManualConcertEdit,
+} from "./concerts/concertArchives";
 import { markLeavingPage } from "./session";
 import type {
   AffinityPlaylist,
   ConcertDetailDto,
   ConcertEntryDto,
+  ConcertEventDto,
   ConcertListItemDto,
   ConcertSearchDto,
   ConcertStatsDto,
@@ -142,6 +147,13 @@ export const concertsApi = {
     body: { key: string } | { eventId: string },
   ): Promise<{ data: ConcertEntryDto }> =>
     axios.post("/tunelore/concerts/track", body),
+  addManual: (d: ManualConcertDraft): Promise<{ data: ConcertEntryDto }> =>
+    axios.post("/tunelore/concerts/manual", d),
+  editManual: (
+    key: string,
+    d: ManualConcertEdit,
+  ): Promise<{ data: ConcertEventDto }> =>
+    axios.put(`${concertEvent(key)}/manual`, d),
   updateEntry: (
     id: string,
     patch: Partial<Pick<ConcertEntryDto, "status" | "score" | "notes">>,

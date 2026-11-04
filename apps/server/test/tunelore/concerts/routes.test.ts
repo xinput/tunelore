@@ -515,3 +515,123 @@ describe("concert routes", () => {
     ]);
   });
 });
+
+describe("manual concerts", () => {
+  const CA =
+    "https://www.concertarchives.org/concerts/underground-festival-2010";
+  const KEY = "manual:ca-underground-festival-2010";
+  const body = {
+    title: "Asking Alexandria / Dance Gavin Dance / Face / In Fear",
+    date: "2010-04-14",
+    venueName: "Underground",
+    city: "Cologne",
+    isFestival: false,
+    artists: [
+      { name: "Asking Alexandria", headliner: true },
+      { name: "Dance Gavin Dance", headliner: false },
+      { name: "Face", headliner: false },
+      { name: "In Fear", headliner: false },
+    ],
+    sourceUrl: CA,
+    probableSetlists: [
+      {
+        act: "Asking Alexandria",
+        date: "2010-04-27",
+        url: "https://www.setlist.fm/setlist/asking-alexandria/2010/wedgewood-rooms-portsmouth-england-53d17ba9.html",
+        songs: ["A Prophecy", "When Everyday's the Weekend"],
+      },
+      {
+        act: "Dance Gavin Dance",
+        date: "2010-04-16",
+        url: "https://www.setlist.fm/setlist/dance-gavin-dance/2010/live-forum-milan-italy-33d4fc1d.html",
+        songs: ["Carl Barker"],
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    // setlist.fm knows nothing about the show
+    stubFetch(() => new Response("{}", { status: 404 }));
+  });
+
+  function post(cookie: string, b: object) {
+    return request(app)
+      .post("/tunelore/concerts/manual")
+      .set("Cookie", cookie)
+      .send(b);
+  }
+
+  it("POST /manual tracks the concert with probable setlists", async () => {
+    const { cookie } = await login();
+    const res = await post(cookie, body);
+    expect(res.status).toBe(200);
+    expect(res.body.eventKey).toBe(KEY);
+    expect(res.body.status).toBe("completed");
+    const e = await ConcertEventModel.findOne({ key: KEY }).lean();
+    expect(e!.source).toBe("manual");
+    expect(e!.sourceUrl).toBe(CA);
+    expect(e!.setlists["Asking Alexandria"]!.probable).toBe(true);
+    expect(e!.setlists["Dance Gavin Dance"]!.sets[0]!.songs).toHaveLength(1);
+    const detail = await request(app)
+      .get(`/tunelore/concerts/events/${KEY}`)
+      .set("Cookie", cookie);
+    expect(detail.status).toBe(200);
+  });
+
+  it("a second user reuses the event and keeps its details", async () => {
+    const a = await login();
+    const b = await login();
+    await post(a.cookie, body);
+    const res = await post(b.cookie, { ...body, title: "Other" });
+    expect(res.status).toBe(200);
+    expect(await ConcertEventModel.countDocuments()).toBe(1);
+    expect(await ConcertModel.countDocuments({ eventKey: KEY })).toBe(2);
+    const e = await ConcertEventModel.findOne({ key: KEY }).lean();
+    expect(e!.title).toBe(body.title);
+  });
+
+  it("POST /manual rejects bad input", async () => {
+    const { cookie } = await login();
+    expect(
+      (await post(cookie, { ...body, endDate: "2010-04-13" })).status,
+    ).toBe(400);
+    expect(
+      (
+        await post(cookie, {
+          ...body,
+          probableSetlists: [{ ...body.probableSetlists[0], act: "Nobody" }],
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await post(cookie, { ...body, sourceUrl: "https://evil.example/x" }))
+        .status,
+    ).toBe(400);
+    expect((await post(cookie, { ...body, artists: [] })).status).toBe(400);
+  });
+
+  it("PUT /events/:key/manual edits tracked manual events only", async () => {
+    const { user, cookie } = await login();
+    const other = await login();
+    await post(cookie, body);
+    const edit = { ...body, title: "Underground 2010" };
+    delete (edit as Partial<typeof body>).sourceUrl;
+    delete (edit as Partial<typeof body>).probableSetlists;
+    const put = (c: string, key: string) =>
+      request(app)
+        .put(`/tunelore/concerts/events/${key}/manual`)
+        .set("Cookie", c)
+        .send(edit);
+    const ok = await put(cookie, KEY);
+    expect(ok.status).toBe(200);
+    expect(ok.body.title).toBe("Underground 2010");
+    expect((await put(other.cookie, KEY)).status).toBe(404);
+    await ConcertEventModel.create(eventDoc("setlistfm:v_2010-04-14"));
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "setlistfm:v_2010-04-14",
+      status: "completed",
+    });
+    expect((await put(cookie, "setlistfm:v_2010-04-14")).status).toBe(400);
+  });
+});
