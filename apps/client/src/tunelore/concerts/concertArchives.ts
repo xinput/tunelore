@@ -30,6 +30,12 @@ export type ManualConcertDraft = {
   probableSetlists: ProbableSetlist[];
 };
 
+/** What an edit of a saved manual concert sends. */
+export type ManualConcertEdit = Omit<
+  ManualConcertDraft,
+  "sourceUrl" | "probableSetlists"
+>;
+
 /** The concert from the page's JSON-LD blocks, or null when there is none. */
 export function parseConcertArchives(
   jsonLd: string[],

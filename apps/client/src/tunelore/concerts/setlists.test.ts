@@ -70,4 +70,30 @@ describe("groupSetlists", () => {
       "ABÉLARD",
     ]);
   });
+
+  it("shows probable setlists on the event's day, marked", () => {
+    const real = sl("2010-04-14", "v1", "Underground", ["Real"]);
+    const groups = groupSetlists(
+      {
+        "Asking Alexandria": {
+          ...sl("2010-04-27", "", "", ["A Prophecy"]),
+          probable: true,
+        },
+        "Dance Gavin Dance": {
+          ...sl("2010-04-16", "", "", ["Carl Barker"]),
+          probable: true,
+        },
+        "In Fear": real,
+      },
+      [],
+      "2010-04-14",
+    );
+    expect(groups.map((g) => g.day)).toEqual(["2010-04-14"]);
+    const acts = groups[0]!.stages.flatMap((st) => st.acts);
+    expect(acts.map((a) => [a.name, a.probable, a.date]).sort()).toEqual([
+      ["Asking Alexandria", true, "2010-04-27"],
+      ["Dance Gavin Dance", true, "2010-04-16"],
+      ["In Fear", false, "2010-04-14"],
+    ]);
+  });
 });
