@@ -15,7 +15,11 @@ export type AlertKind = "release" | "event";
 
 export interface Release {
   id: string;
+  /** First credited artist. */
   artistId: string;
+  /** Every credited artist; missing on releases stored before 2026-11-04. */
+  artistIds?: string[];
+  /** Credited artists' names, comma-joined. */
   artistName: string;
   title: string;
   type: ReleaseType;
@@ -182,6 +186,7 @@ export interface AffinityPlaylist {
 const releaseSchema = new Schema<Release>({
   id: { type: String, required: true, unique: true },
   artistId: { type: String, required: true, index: true },
+  artistIds: { type: [String], default: undefined, index: true },
   artistName: { type: String, required: true },
   title: { type: String, required: true },
   type: { type: String, enum: ["album", "single", "ep"], required: true },
@@ -191,6 +196,15 @@ const releaseSchema = new Schema<Release>({
   coverUrl: { type: String, default: null },
   firstSeenAt: { type: Date, default: () => new Date() },
 });
+
+/** Releases crediting any of these artists (older releases: only artistId). */
+export function releasesBy(ids: string[]) {
+  return { $or: [{ artistIds: { $in: ids } }, { artistId: { $in: ids } }] };
+}
+
+export function releaseArtistIds(r: Release): string[] {
+  return r.artistIds?.length ? r.artistIds : [r.artistId];
+}
 
 const eventSchema = new Schema<TlEvent>({
   id: { type: String, required: true, unique: true },

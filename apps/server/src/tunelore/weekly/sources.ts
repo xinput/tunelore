@@ -11,7 +11,12 @@ import type {
   SpotifyAPI,
 } from "../../tools/apis/spotifyApi";
 import { logger } from "../../tools/logger";
-import { ReleaseModel, WatchlistModel, type Release } from "../models";
+import {
+  ReleaseModel,
+  WatchlistModel,
+  releasesBy,
+  type Release,
+} from "../models";
 import { getPlayCounts } from "../playCounts";
 import { getSettings } from "../settings";
 import { watchedIds } from "../watchlist";
@@ -116,7 +121,7 @@ async function watchedReleases(
     return [];
   }
   return ReleaseModel.find({
-    artistId: { $in: watchedIds(watchlist) },
+    ...releasesBy(watchedIds(watchlist)),
     // Exclusive: on a weekly build the day 7 days back was last build's day.
     releaseDate: { $gt: localDay(since) },
   })

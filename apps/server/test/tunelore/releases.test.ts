@@ -86,6 +86,23 @@ describe("toRelease", () => {
       firstSeenAt: NOW,
     });
   });
+
+  it("credits every album artist, also when another one was fetched", () => {
+    const r = toRelease(
+      album("x", {
+        artists: [
+          { id: "wcar", name: "We Came As Romans" },
+          { id: "mts", name: "Make Them Suffer" },
+        ],
+      }),
+      { id: "mts", name: "Make Them Suffer" },
+    );
+    expect(r).toMatchObject({
+      artistId: "wcar",
+      artistIds: ["wcar", "mts"],
+      artistName: "We Came As Romans, Make Them Suffer",
+    });
+  });
 });
 
 describe("SpotifyAPI.artistAlbums", () => {
@@ -254,6 +271,32 @@ describe("runReleaseSync", () => {
     expect((await ReleaseModel.findOne({ id: "r-p" }))?.artistName).toBe(
       "Played Artist",
     );
+  });
+
+  it("keeps all artists of a joint release fetched for both of them", async () => {
+    await makeUser();
+    const joint = album("joint", {
+      artists: [
+        { id: "wcar", name: "We Came As Romans" },
+        { id: "mts", name: "Make Them Suffer" },
+      ],
+    });
+    const spotify = {
+      followedArtists: async () => [
+        { id: "wcar", name: "We Came As Romans" },
+        { id: "mts", name: "Make Them Suffer" },
+      ],
+      artistAlbums: async () => [joint],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    expect(await ReleaseModel.findOne({ id: "joint" }).lean()).toMatchObject({
+      artistIds: ["wcar", "mts"],
+      artistName: "We Came As Romans, Make Them Suffer",
+    });
   });
 
   it("falls back to the artist id when no name is known anywhere", async () => {
