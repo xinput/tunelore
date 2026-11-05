@@ -10,6 +10,7 @@ import {
   GlobalModel,
   ReleaseModel,
   getGlobal,
+  releaseArtistIds,
   releasesBy,
   type Release,
   type TlSettings,
@@ -25,16 +26,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const RELEASE_PACE_MS = 3000;
 
+/** Singles and EPs stored before track credits get looked up, per sync. */
+export const TRACK_BACKFILL_PER_SYNC = 25;
+
 export type ReleaseSpotify = Pick<
   SpotifyAPI,
-  "followedArtists" | "artistAlbums"
+  "followedArtists" | "artistAlbums" | "albumTracks"
 >;
 
 export type ReleaseSyncDeps = {
   spotifyFor: (userId: string) => ReleaseSpotify;
   notifier: Notifier;
   now: () => Date;
-  /** Waits between two artists. */
+  /** Waits between two Spotify lookups (artists, track credits). */
   pause: () => Promise<unknown>;
   /** True while a long 429 blocks every Spotify call. */
   blocked: () => boolean;
@@ -101,6 +105,87 @@ export type ReleaseSyncOptions = {
   /** Only these users, due or not ("Sync now"). */
   userIds?: Types.ObjectId[];
 };
+
+type Credit = { id: string; name: string };
+
+/** Credits artists not credited yet, after the ones already credited. */
+export function withCredits<
+  T extends Pick<Release, "artistId" | "artistIds" | "artistName">,
+>(release: T, extra: Credit[]): T {
+  const ids = releaseArtistIds(release);
+  const added: Credit[] = [];
+  for (const a of extra) {
+    if (!ids.includes(a.id) && !added.some((b) => b.id === a.id)) {
+      added.push(a);
+    }
+  }
+  if (added.length === 0) {
+    return { ...release, artistIds: ids };
+  }
+  return {
+    ...release,
+    artistIds: [...ids, ...added.map((a) => a.id)],
+    artistName: [release.artistName, ...added.map((a) => a.name)].join(", "),
+  };
+}
+
+/** Every artist on the release's tracks; costs one Spotify request. */
+async function lookUpTrackArtists(
+  spotify: ReleaseSpotify,
+  albumId: string,
+  deps: ReleaseSyncDeps,
+): Promise<Credit[]> {
+  await deps.pause();
+  const tracks = await spotify.albumTracks(albumId);
+  const artists: Credit[] = [];
+  for (const a of tracks.flatMap((t) => t.artists)) {
+    if (!artists.some((b) => b.id === a.id)) {
+      artists.push({ id: a.id, name: a.name });
+    }
+  }
+  return artists;
+}
+
+/**
+ * A guest on a single is often credited on the track only, so the release
+ * names just the main artist. New singles and EPs get their track artists on
+ * first sight; this catches up on the ones stored before, a few per sync.
+ */
+async function backfillTrackArtists(
+  spotify: ReleaseSpotify,
+  deps: ReleaseSyncDeps,
+): Promise<void> {
+  const missing = await ReleaseModel.find({
+    type: { $in: ["single", "ep"] },
+    trackArtists: { $exists: false },
+  })
+    .sort({ releaseDate: -1 })
+    .limit(TRACK_BACKFILL_PER_SYNC)
+    .lean();
+  let done = 0;
+  for (const r of missing) {
+    if (deps.blocked()) break;
+    let trackArtists: Credit[] = [];
+    try {
+      trackArtists = await lookUpTrackArtists(spotify, r.id, deps);
+    } catch (e) {
+      if (deps.blocked()) break;
+      // Gone from Spotify or broken: keep the release credits, do not retry.
+      logger.warn(`[tunelore] track credits failed for release ${r.id}`, e);
+    }
+    const { artistId, artistIds, artistName } = withCredits(r, trackArtists);
+    await ReleaseModel.updateOne(
+      { id: r.id },
+      { $set: { artistId, artistIds, artistName, trackArtists } },
+    );
+    done += 1;
+  }
+  if (missing.length > 0) {
+    logger.info(
+      `[tunelore] release sync: track credits caught up for ${done} of ${missing.length} releases`,
+    );
+  }
+}
 
 export async function runReleaseSync(
   overrides: Partial<ReleaseSyncDeps> = {},
@@ -184,11 +269,33 @@ export async function runReleaseSync(
         // Played artists may have no name in the watchlist; never show an id.
         const artistName =
           name ?? item.artists.find((a) => a.id === id)?.name ?? id;
-        const { firstSeenAt, ...fields } = toRelease(
-          item,
-          { id, name: artistName },
-          now,
-        );
+        const release = toRelease(item, { id, name: artistName }, now);
+        let trackArtists: Credit[] | undefined;
+        if (release.type !== "album") {
+          trackArtists = (
+            await ReleaseModel.findOne({ id: item.id }, { trackArtists: 1 })
+              .lean()
+              .exec()
+          )?.trackArtists;
+          if (!trackArtists && !deps.blocked()) {
+            try {
+              trackArtists = await lookUpTrackArtists(
+                deps.spotifyFor(userId),
+                item.id,
+                deps,
+              );
+            } catch (e) {
+              // Left for the backfill to try again.
+              logger.warn(
+                `[tunelore] track credits failed for release ${item.id}`,
+                e,
+              );
+            }
+          }
+        }
+        const { firstSeenAt, ...fields } = trackArtists
+          ? { ...withCredits(release, trackArtists), trackArtists }
+          : release;
         await ReleaseModel.updateOne(
           { id: item.id },
           { $set: fields, $setOnInsert: { firstSeenAt } },
@@ -206,6 +313,15 @@ export async function runReleaseSync(
     logger.warn(
       "Tunelore: release fetch failed for every artist; keeping baselines open and the lookback unchanged",
     );
+  }
+
+  const [first] = watched.keys();
+  if (!allFailed && first && !deps.blocked()) {
+    try {
+      await backfillTrackArtists(deps.spotifyFor(first), deps);
+    } catch (e) {
+      logger.error("Tunelore track credit backfill failed", e);
+    }
   }
 
   for (const { userId, ids } of watched.values()) {

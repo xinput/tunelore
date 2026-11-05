@@ -18,9 +18,11 @@ import {
   type Release,
 } from "../../src/tunelore/models";
 import {
+  TRACK_BACKFILL_PER_SYNC,
   lookbackDate,
   runReleaseSync,
   toRelease,
+  withCredits,
   type ReleaseSpotify,
 } from "../../src/tunelore/releases";
 import {
@@ -102,6 +104,29 @@ describe("toRelease", () => {
       artistIds: ["wcar", "mts"],
       artistName: "We Came As Romans, Make Them Suffer",
     });
+  });
+});
+
+describe("withCredits", () => {
+  it("adds new artists after the credited ones, each once", () => {
+    const r = toRelease(album("x"), { id: "a", name: "A" });
+    expect(
+      withCredits(r, [
+        { id: "a", name: "A" },
+        { id: "g", name: "Guest" },
+        { id: "g", name: "Guest" },
+      ]),
+    ).toMatchObject({
+      artistId: "a",
+      artistIds: ["a", "g"],
+      artistName: "A, Guest",
+    });
+  });
+
+  it("starts from artistId on releases stored without artistIds", () => {
+    expect(
+      withCredits({ artistId: "a", artistName: "A" }, [{ id: "g", name: "G" }]),
+    ).toEqual({ artistId: "a", artistIds: ["a", "g"], artistName: "A, G" });
   });
 });
 
@@ -502,5 +527,115 @@ describe("runReleaseSync pacing", () => {
       pause,
     });
     expect(pause).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("track credits", () => {
+  const wcar = { id: "wcar", name: "We Came As Romans" };
+  const day = { id: "day", name: "Dayseeker" };
+  // Spotify lists the single under the main artist; the guest is on the track.
+  const oneByOne = album("obo", {
+    album_type: "single",
+    total_tracks: 1,
+    artists: [wcar],
+  });
+  const track = (artists: { id: string; name: string }[]) => ({
+    id: "t",
+    name: "one by one",
+    duration_ms: 1,
+    uri: "spotify:track:t",
+    artists,
+  });
+  const sync = (spotify: Partial<ReleaseSpotify>, blocked = () => false) =>
+    runReleaseSync({
+      spotifyFor: () =>
+        ({ followedArtists: async () => [wcar], ...spotify }) as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+      blocked,
+    });
+
+  it("credits a guest named only on the track of a new single, once", async () => {
+    await makeUser();
+    const albumTracks = vi.fn(async () => [track([wcar, day])]);
+    const spotify = { artistAlbums: async () => [oneByOne], albumTracks };
+    await sync(spotify);
+    await sync(spotify);
+    expect(albumTracks).toHaveBeenCalledTimes(1);
+    expect(await ReleaseModel.findOne({ id: "obo" }).lean()).toMatchObject({
+      artistId: "wcar",
+      artistIds: ["wcar", "day"],
+      artistName: "We Came As Romans, Dayseeker",
+      trackArtists: [wcar, day],
+    });
+  });
+
+  it("does not look up the tracks of an album", async () => {
+    await makeUser();
+    const albumTracks = vi.fn(async () => []);
+    await sync({ artistAlbums: async () => [album("lp")], albumTracks });
+    expect(albumTracks).not.toHaveBeenCalled();
+  });
+
+  it("catches up on singles stored before, newest first and capped per sync", async () => {
+    await makeUser();
+    for (let i = 0; i < TRACK_BACKFILL_PER_SYNC + 1; i++) {
+      const dd = String(i + 1).padStart(2, "0");
+      await ReleaseModel.create(
+        toRelease(
+          album(`old${dd}`, {
+            album_type: "single",
+            total_tracks: 1,
+            release_date: `2026-08-${dd}`,
+            artists: [wcar],
+          }),
+          wcar,
+          NOW,
+        ),
+      );
+    }
+    const albumTracks = vi.fn(async () => [track([wcar, day])]);
+    await sync({ artistAlbums: async () => [], albumTracks });
+    expect(albumTracks).toHaveBeenCalledTimes(TRACK_BACKFILL_PER_SYNC);
+    expect(await ReleaseModel.findOne({ id: "old26" }).lean()).toMatchObject({
+      artistIds: ["wcar", "day"],
+      trackArtists: [wcar, day],
+    });
+    expect(
+      (await ReleaseModel.findOne({ id: "old01" }).lean())?.trackArtists,
+    ).toBeUndefined();
+  });
+
+  it("keeps the release credits when the track lookup fails", async () => {
+    await makeUser();
+    const albumTracks = vi.fn(async () => {
+      throw new Error("gone");
+    });
+    await sync({ artistAlbums: async () => [oneByOne], albumTracks });
+    expect(await ReleaseModel.findOne({ id: "obo" }).lean()).toMatchObject({
+      artistIds: ["wcar"],
+      artistName: "We Came As Romans",
+      trackArtists: [],
+    });
+  });
+
+  it("skips track lookups while Spotify blocks every call", async () => {
+    await makeUser();
+    let blocked = false;
+    const albumTracks = vi.fn(async () => []);
+    await sync(
+      {
+        artistAlbums: async () => {
+          blocked = true;
+          return [oneByOne];
+        },
+        albumTracks,
+      },
+      () => blocked,
+    );
+    expect(albumTracks).not.toHaveBeenCalled();
+    expect(
+      (await ReleaseModel.findOne({ id: "obo" }).lean())?.trackArtists,
+    ).toBeUndefined();
   });
 });
