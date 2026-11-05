@@ -16,7 +16,7 @@ import {
   type TlSettings,
 } from "./models";
 import { notify } from "./notifications";
-import { getSettings, isIntervalDue, setReleasesSyncedAt } from "./settings";
+import { getSettings, isReleaseSlotDue, setReleasesSyncedAt } from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -206,7 +206,7 @@ export async function runReleaseSync(
   }
   if (options.onlyDue) {
     users = users.filter((u) =>
-      isIntervalDue(userSettings.get(u._id.toString())!.releases, now),
+      isReleaseSlotDue(userSettings.get(u._id.toString())!.releases, now),
     );
   }
   if (users.length === 0) {

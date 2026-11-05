@@ -12,6 +12,8 @@ import {
   updateSettings,
   weeklyCapsError,
   weeklySlotAt,
+  isReleaseSlotDue,
+  latestReleaseSlot,
 } from "../../src/tunelore/settings";
 import { useMemoryMongo } from "./helpers";
 
@@ -352,5 +354,54 @@ describe("isWeeklyDue", () => {
     expect(weeklySlotAt(5, 6, new Date(2026, 9, 9, 6, 0))).toEqual(
       new Date(2026, 9, 9, 6, 0),
     );
+  });
+});
+
+describe("release slots", () => {
+  // Local-time dates, so the tests pass in any TZ.
+  const at = (day: number, hour: number, min = 0, ms = 0) =>
+    new Date(2026, 10, day, hour, min, 0, ms);
+  const due = (intervalHours: number, last: Date | null, now: Date) =>
+    isReleaseSlotDue({ intervalHours, lastSyncAt: last }, now);
+
+  it("finds the latest slot from 06:00", () => {
+    expect(latestReleaseSlot(12, at(5, 17, 59))).toEqual(at(5, 6));
+    expect(latestReleaseSlot(12, at(5, 18, 30))).toEqual(at(5, 18));
+    expect(latestReleaseSlot(12, at(5, 3))).toEqual(at(4, 18));
+    expect(latestReleaseSlot(6, at(5, 1))).toEqual(at(5, 0));
+    expect(latestReleaseSlot(24, at(5, 5))).toEqual(at(4, 6));
+    expect(latestReleaseSlot(168, at(5, 7))).toEqual(at(5, 6));
+  });
+
+  it("runs 12h checks at 06:00 and 18:00 only", () => {
+    const last = at(5, 6, 0, 50);
+    expect(due(12, last, at(5, 17))).toBe(false);
+    // A later start than the last run still counts: no drift.
+    expect(due(12, last, at(5, 18, 0, 10))).toBe(true);
+    expect(due(12, at(5, 18, 0, 10), at(5, 19))).toBe(false);
+  });
+
+  it("retries every hour after a failed slot", () => {
+    expect(due(12, at(5, 6), at(5, 19))).toBe(true);
+    expect(due(12, at(5, 6), at(5, 23))).toBe(true);
+  });
+
+  it("skips the next slot right after a Sync now", () => {
+    expect(due(12, at(5, 17, 30), at(5, 18))).toBe(false);
+    expect(due(12, at(5, 17, 30), at(6, 6))).toBe(true);
+    expect(due(12, at(5, 14, 23), at(5, 18))).toBe(false);
+    expect(due(12, at(5, 11, 0), at(5, 18))).toBe(true);
+  });
+
+  it("lands multi-day intervals on 06:00 of the due day", () => {
+    expect(due(48, at(2, 6), at(3, 6))).toBe(false);
+    expect(due(48, at(2, 6), at(4, 6))).toBe(true);
+    expect(due(168, at(2, 6), at(8, 6))).toBe(false);
+    expect(due(168, at(2, 6), at(9, 6))).toBe(true);
+    expect(due(48, at(2, 14), at(4, 6))).toBe(true);
+  });
+
+  it("is due when never synced", () => {
+    expect(due(12, null, at(5, 11))).toBe(true);
   });
 });

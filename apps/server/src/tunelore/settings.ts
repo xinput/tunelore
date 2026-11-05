@@ -296,3 +296,43 @@ export function isIntervalDue(
     now.getTime() - new Date(lastSyncAt).getTime() >= intervalHours * HOUR_MS
   );
 }
+
+/** Release syncs run on fixed local hours counted from this anchor (TZ env). */
+export const RELEASE_SLOT_ANCHOR_HOUR = 6;
+
+/**
+ * The latest release slot at or before `now`. Slots repeat every
+ * min(interval, 24) hours from 06:00 local time: 6h = 00/06/12/18,
+ * 12h = 06/18, 24h and longer = 06:00.
+ */
+export function latestReleaseSlot(intervalHours: number, now: Date): Date {
+  const period = Math.min(intervalHours, 24);
+  const hour = now.getHours();
+  const sinceAnchor = (((hour - RELEASE_SLOT_ANCHOR_HOUR) % 24) + 24) % 24;
+  const slot = new Date(now);
+  slot.setHours(hour - (sinceAnchor % period), 0, 0, 0);
+  return slot;
+}
+
+/**
+ * True when a release sync is due: never synced, or not synced since the
+ * latest slot and at least half a period short of the interval has passed.
+ * The margin keeps a "Sync now" just before a slot from syncing twice and
+ * makes multi-day intervals land on 06:00 of the right day. A failed run
+ * leaves lastSyncAt alone, so the next hourly tick retries.
+ */
+export function isReleaseSlotDue(
+  {
+    intervalHours,
+    lastSyncAt,
+  }: { intervalHours: number; lastSyncAt: Date | null },
+  now: Date,
+): boolean {
+  if (lastSyncAt === null) return true;
+  const last = new Date(lastSyncAt).getTime();
+  const period = Math.min(intervalHours, 24);
+  return (
+    last < latestReleaseSlot(intervalHours, now).getTime() &&
+    now.getTime() - last >= (intervalHours - period / 2) * HOUR_MS
+  );
+}
