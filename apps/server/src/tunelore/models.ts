@@ -21,6 +21,11 @@ export interface Release {
   artistIds?: string[];
   /** Credited artists' names, comma-joined. */
   artistName: string;
+  /**
+   * Artists credited only on the tracks of a single or EP (a guest on a
+   * single Spotify lists under the main artist alone). Missing until looked up.
+   */
+  trackArtists?: { id: string; name: string }[];
   title: string;
   type: ReleaseType;
   releaseDate: string;
@@ -188,6 +193,10 @@ const releaseSchema = new Schema<Release>({
   artistId: { type: String, required: true, index: true },
   artistIds: { type: [String], default: undefined, index: true },
   artistName: { type: String, required: true },
+  trackArtists: {
+    type: [{ _id: false, id: String, name: String }],
+    default: undefined,
+  },
   title: { type: String, required: true },
   type: { type: String, enum: ["album", "single", "ep"], required: true },
   releaseDate: { type: String, required: true },
@@ -202,7 +211,9 @@ export function releasesBy(ids: string[]) {
   return { $or: [{ artistIds: { $in: ids } }, { artistId: { $in: ids } }] };
 }
 
-export function releaseArtistIds(r: Release): string[] {
+export function releaseArtistIds(
+  r: Pick<Release, "artistId" | "artistIds">,
+): string[] {
   return r.artistIds?.length ? r.artistIds : [r.artistId];
 }
 
