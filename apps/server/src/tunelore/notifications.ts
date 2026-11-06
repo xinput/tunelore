@@ -38,7 +38,7 @@ function vapidSubject(): string {
   return "mailto:tunelore@localhost";
 }
 
-function clientUrl(path: string): string {
+export function clientUrl(path: string): string {
   const endpoint = (get("CLIENT_ENDPOINT") ?? "").replace(/\/+$/, "");
   return `${endpoint}${path}`;
 }
@@ -148,7 +148,7 @@ function headerUrl(u: string): string {
 export async function sendNtfy(
   settings: TlSettings,
   payload: PushPayload,
-  kind: AlertKind = "release",
+  kind: AlertKind | "health" = "release",
 ): Promise<void> {
   const { url, topic } = settings.ntfy;
   if (!url || !topic) {
@@ -161,7 +161,12 @@ export async function sendNtfy(
   }
   const click = payload.uri ?? payload.url;
   const headers: Record<string, string> = {
-    Tags: kind === "event" ? "microphone" : "musical_note",
+    Tags:
+      kind === "health"
+        ? "warning"
+        : kind === "event"
+          ? "microphone"
+          : "musical_note",
     "Content-Type": "text/plain",
   };
   // ntfy replaces an empty message with "triggered", so a title-only

@@ -30,6 +30,7 @@ import { StatMeasurement } from "./StatMeasurement";
 import EnableAffinity from "./EnableAffinity";
 import ConcertsSettings from "../../tunelore/settings/ConcertsSettings";
 import RadarSettings from "../../tunelore/settings/RadarSettings";
+import HealthCard from "../../tunelore/admin/HealthCard";
 
 export default function Settings() {
   const settings = useSelector(selectSettings);
@@ -103,6 +104,7 @@ export default function Settings() {
             path="/admin"
             element={
               <Masonry>
+                {user.admin && !isPublic && <HealthCard />}
                 {user.admin && !isPublic && <SetAdmin />}
                 {user.admin && !isPublic && <DeleteUser />}
                 {user.admin && !isPublic && (

@@ -6,6 +6,7 @@ import { CollaborativeMode } from "../database/queries/collaborative";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { logger } from "../tools/logger";
 import {
+  admin,
   affinityAllowed,
   logged,
   validate,
@@ -27,6 +28,7 @@ import {
 } from "./affinity/store";
 import { router as concertsRouter } from "./concerts/routes";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
+import { healthReport } from "./health";
 import { hideEvents, listHiddenEvents, unhideEvents } from "./hidden";
 import {
   getGlobal,
@@ -135,6 +137,10 @@ router.get("/artist/:id/radar", logged, async (req, res) => {
 router.get("/import/pending", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.status(200).send({ plays: await pendingPlayCount(user._id) });
+});
+
+router.get("/admin/health", logged, admin, async (_req, res) => {
+  res.status(200).send(await healthReport());
 });
 
 router.get("/settings", logged, async (req, res) => {
