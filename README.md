@@ -85,6 +85,10 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - The first sync is silent: it records what already exists without sending alerts.
 - Separate switches for release and concert notifications, and a "Send test notification" button.
 
+### Health (admins)
+
+Settings → Admin → Health shows whether Spotify currently blocks Tunelore after a rate limit, how many Spotify requests went out in the last hour and 24 hours (and how many of them were imports), the last run of each scheduled job, and each user's play polling with the last error. Admins also get a web push and ntfy alert when a job fails twice in a row or a user's polling fails three times in a row (for example after an expired Spotify login), and a second one when it works again. Rate-limit failures do not count, since they hit every user at once.
+
 ### Radar settings
 
 Settings are split into sections you pick with the pills at the top (Account, Statistics, Radar, Concerts, …). Settings → Radar holds all Tunelore options for your account:

@@ -7,6 +7,7 @@ import { User } from "../database/schemas/user";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
+import { recordHealth } from "../tunelore/health";
 import { retryPromise, wait } from "../tools/misc";
 import { getTracksAlbumsArtists, storeIterationOfLoop } from "./dbTools";
 import { PollScheduler } from "./pollSchedule";
@@ -18,10 +19,8 @@ const loop = async (user: User): Promise<number | undefined> => {
   logger.info(`[${user.username}]: refreshing...`);
 
   if (!user.accessToken) {
-    logger.error(
-      `User ${user.username} has not access token, please relog to Spotify`,
-    );
-    return undefined;
+    // Thrown so Settings → Admin → Health shows the user as failing.
+    throw new Error("No access token, the user must log in to Spotify again");
   }
 
   const url = `/me/player/recently-played?after=${
@@ -119,10 +118,21 @@ export const dbLoop = async () => {
             logger.debug(`[${us.username}]: idle, skipping this tick`);
             continue;
           }
+          const health = { kind: "user" as const, label: us.username };
           try {
             pollScheduler.polled(userId, await loop(us));
+            await recordHealth(`poll:${userId}`, undefined, health);
           } catch (error) {
             logger.error(`[${us.username}]: Error during refresh`, error);
+            // A Spotify block hits every user at once; Health shows it on
+            // its own, so it does not count against each user.
+            if (!(error instanceof HttpError && error.status === 429)) {
+              await recordHealth(
+                `poll:${userId}`,
+                error ?? new Error("unknown error"),
+                health,
+              );
+            }
             if (error instanceof HttpError) {
               logger.info("Response of failed request", error.message);
               continue;
