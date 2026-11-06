@@ -9,17 +9,19 @@ import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { retryPromise, wait } from "../tools/misc";
 import { getTracksAlbumsArtists, storeIterationOfLoop } from "./dbTools";
+import { PollScheduler } from "./pollSchedule";
 
 const RETRY = 10;
 
-const loop = async (user: User) => {
+/** Polls one user; returns the newest played_at it saw (ms), if any. */
+const loop = async (user: User): Promise<number | undefined> => {
   logger.info(`[${user.username}]: refreshing...`);
 
   if (!user.accessToken) {
     logger.error(
       `User ${user.username} has not access token, please relog to Spotify`,
     );
-    return;
+    return undefined;
   }
 
   const url = `/me/player/recently-played?after=${
@@ -45,8 +47,11 @@ const loop = async (user: User) => {
 
   if (items.length === 0) {
     logger.info(`[${user.username}]: no new music`);
-    return;
+    return undefined;
   }
+  const latestPlayAt = Math.max(
+    ...items.map((e) => new Date(e.played_at).getTime()),
+  );
 
   const spotifyTracks = items.map((e) => e.track);
   const { tracks, albums, artists } = await getTracksAlbumsArtists(
@@ -93,9 +98,11 @@ const loop = async (user: User) => {
   logger.info(
     `[${user.username}]: ${tracks.length} tracks, ${albums.length} albums, ${artists.length} artists`,
   );
+  return latestPlayAt;
 };
 
 const WAIT_MS = 120 * 1000;
+const pollScheduler = new PollScheduler();
 
 export const dbLoop = async () => {
   // return;
@@ -107,8 +114,13 @@ export const dbLoop = async () => {
       for (let i = 0; i < nbUsers; i += 1) {
         const users = await getUser(i);
         for (const us of users) {
+          const userId = us._id.toString();
+          if (!pollScheduler.shouldPoll(userId)) {
+            logger.debug(`[${us.username}]: idle, skipping this tick`);
+            continue;
+          }
           try {
-            await loop(us);
+            pollScheduler.polled(userId, await loop(us));
           } catch (error) {
             logger.error(`[${us.username}]: Error during refresh`, error);
             if (error instanceof HttpError) {

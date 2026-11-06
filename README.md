@@ -37,7 +37,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 
 ### Listening statistics (from your_spotify)
 
-- Records every play by polling Spotify's recently played endpoint.
+- Records every play by polling Spotify's recently played endpoint: every 2 minutes while you listen (a play in the last 30 minutes), every 10 minutes otherwise. The endpoint keeps your last 50 plays, so the slower polling loses none.
 - Imports past history from a Spotify privacy data export, including the full extended history.
 - Period pills on every statistics page: Today, Last 7 days, Last 30 days, This year, All time and Custom… (pick your own dates). "Last 7 days" and "Last 30 days" are rolling: they always end now, so they are never empty at the start of a week or month. On phones the pills scroll sideways in one row.
 - Home dashboard: tiles for songs, time and artists listened, each with the change against the previous period (for example "+12%"); a Highlights card with your top artist, song and album; a Top songs card; time listened over the period, listening by hour of day, upcoming concerts and your recent history.
