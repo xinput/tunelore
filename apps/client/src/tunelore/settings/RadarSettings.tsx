@@ -6,6 +6,7 @@ import {
   TextField,
   CircularProgress,
 } from "@mui/material";
+import { INTERVAL_HOURS } from "@tunelore/shared";
 import axios from "axios";
 import { useEffect, useState } from "react";
 
@@ -34,14 +35,9 @@ import WeeklyPlaylistCard from "./WeeklyPlaylistCard";
 
 import s from "./index.module.css";
 
-const INTERVALS: { value: IntervalHours; label: string }[] = [
-  { value: 6, label: "6 hours" },
-  { value: 12, label: "12 hours" },
-  { value: 24, label: "24 hours" },
-  { value: 48, label: "48 hours" },
-  { value: 72, label: "72 hours" },
-  { value: 168, label: "1 week" },
-];
+const INTERVALS: { value: IntervalHours; label: string }[] = INTERVAL_HOURS.map(
+  (h) => ({ value: h, label: h === 168 ? "1 week" : `${h} hours` }),
+);
 
 const IOS_HINT =
   'On iPhone, push works only after "Add to Home Screen" (iOS 16.4 or later).';

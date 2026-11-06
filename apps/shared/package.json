@@ -1,0 +1,8 @@
+{
+  "name": "@tunelore/shared",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Types and constants shared by the Tunelore server and client (TypeScript source, compiled by each app's build).",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

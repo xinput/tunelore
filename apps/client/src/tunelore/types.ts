@@ -1,3 +1,5 @@
+import type { IntervalHours } from "@tunelore/shared";
+
 export type ReleaseType = "album" | "single" | "ep";
 export type EventProvider = "eventim" | "ticketmaster" | "jambase";
 
@@ -70,7 +72,7 @@ export type EventFeedItem = DisplayEvent & {
   going?: boolean;
 };
 
-export type IntervalHours = 6 | 12 | 24 | 48 | 72 | 168;
+export type { IntervalHours };
 
 export interface TlSettings {
   ntfy: { url: string | null; topic: string | null };
