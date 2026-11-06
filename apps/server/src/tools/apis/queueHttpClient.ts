@@ -58,7 +58,32 @@ interface QueueState {
   /** Tunelore: epoch ms until which a long 429 blocks every request. */
   blockedUntil: number;
   /** Tunelore: requests sent in the last 24 hours, oldest first. */
-  sentAt: { at: number; budget?: string }[];
+  sentAt: SentRequest[];
+  /** Tunelore: the 429 that started the current (or last) block. */
+  blockedBy: BlockCause | null;
+  /** Tunelore: called when a long 429 starts a block (e.g. to persist it). */
+  onBlock?: (cause: BlockCause, until: number) => void;
+}
+
+/** Tunelore: one sent request; `budget` names the job that queued it. */
+export interface SentRequest {
+  at: number;
+  budget?: string;
+  path: string;
+}
+
+/** Tunelore: the request whose long 429 blocked the client. */
+export interface BlockCause {
+  at: number;
+  path: string;
+  /** requestBudget of the request: the job that sent it, "other" if none. */
+  source: string;
+  retryAfterMs: number;
+}
+
+/** Tunelore: Spotify ids in paths are replaced, so the same endpoint groups together. */
+export function normalizePath(pathname: string): string {
+  return pathname.replace(/\/[A-Za-z0-9]{22}(?=\/|$)/g, "/:id");
 }
 
 export class HttpError extends Error {
@@ -101,6 +126,7 @@ function createQueueState(): QueueState {
     isProcessingQueue: false,
     blockedUntil: 0,
     sentAt: [],
+    blockedBy: null,
   };
 }
 
@@ -157,6 +183,39 @@ export class QueuedHttpClientFactory {
   /** Tunelore: ms until a long 429 stops blocking requests; 0 when not blocked. */
   blockedForMs() {
     return Math.max(0, this.queueState.blockedUntil - Date.now());
+  }
+
+  /** Tunelore: the 429 that started the current or last block. */
+  blockCause(): BlockCause | null {
+    return this.queueState.blockedBy;
+  }
+
+  /** Tunelore: restores a block saved before a restart. */
+  restoreBlock(until: number, cause: BlockCause | null) {
+    if (until <= Date.now()) return;
+    this.queueState.blockedUntil = Math.max(
+      this.queueState.blockedUntil,
+      until,
+    );
+    this.queueState.blockedBy = cause;
+  }
+
+  /** Tunelore: called when a long 429 starts a block. */
+  onBlock(listener: (cause: BlockCause, until: number) => void) {
+    this.queueState.onBlock = listener;
+  }
+
+  /** Tunelore: requests sent within `windowMs`, counted by `key`. */
+  sentBy(windowMs: number, key: (s: SentRequest) => string) {
+    pruneSent(this.queueState, Date.now());
+    const from = Date.now() - windowMs;
+    const counts: Record<string, number> = {};
+    for (const sent of this.queueState.sentAt) {
+      if (sent.at <= from) continue;
+      const k = key(sent);
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    return counts;
   }
 }
 
@@ -277,7 +336,11 @@ export class QueuedHttpClient {
       });
     }
 
-    this.queueState.sentAt.push({ at: Date.now(), budget: queueItem.budget });
+    this.queueState.sentAt.push({
+      at: Date.now(),
+      budget: queueItem.budget,
+      path: normalizePath(url.pathname),
+    });
     const response = await fetch(url, payload);
 
     if (!response.ok) {
@@ -299,6 +362,20 @@ export class QueuedHttpClient {
           this.queueState.blockedUntil,
           Date.now() + retryAfterMs,
         );
+        this.queueState.blockedBy = {
+          at: Date.now(),
+          path: normalizePath(path),
+          source: queueItem.budget ?? "other",
+          retryAfterMs,
+        };
+        try {
+          this.queueState.onBlock?.(
+            this.queueState.blockedBy,
+            this.queueState.blockedUntil,
+          );
+        } catch {
+          // Persisting the block is best effort.
+        }
         logger.warn(
           `[spotify] 429 on ${path}, all Spotify calls fail for ${Math.ceil(retryAfterMs / 1000)} s (until ${new Date(this.queueState.blockedUntil).toISOString()})`,
         );

@@ -60,6 +60,14 @@ export interface TlGlobal {
   jambasePeriod: string | null;
   jambaseCount: number;
   releasesCheckedAt: Date | null;
+  /** Spotify rate-limit block, kept across restarts. */
+  spotifyBlockedUntil: Date | null;
+  spotifyBlockCause: {
+    at: Date;
+    path: string;
+    source: string;
+    retryAfterMs: number;
+  } | null;
 }
 
 export interface TlSettings {
@@ -114,6 +122,8 @@ export interface HealthEntry {
   failuresInARow: number;
   /** An alert went out for the current failure streak. */
   alerted: boolean;
+  /** Last run that Spotify's rate limit stopped (not a failure). */
+  lastPausedAt: Date | null;
 }
 
 export interface Watchlist {
@@ -260,6 +270,8 @@ const globalSchema = new Schema<TlGlobal>({
   },
   vapidPublicKey: { type: String, default: "" },
   vapidPrivateKey: { type: String, default: "" },
+  spotifyBlockedUntil: { type: Date, default: null },
+  spotifyBlockCause: { type: Schema.Types.Mixed, default: null },
   jambasePeriod: { type: String, default: null },
   jambaseCount: { type: Number, default: 0 },
   releasesCheckedAt: { type: Date, default: null },
@@ -416,6 +428,7 @@ const healthSchema = new Schema<HealthEntry>({
   lastErrorAt: { type: Date, default: null },
   failuresInARow: { type: Number, default: 0 },
   alerted: { type: Boolean, default: false },
+  lastPausedAt: { type: Date, default: null },
 });
 healthSchema.index({ key: 1 }, { unique: true });
 

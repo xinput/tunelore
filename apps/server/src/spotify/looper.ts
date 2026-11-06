@@ -4,11 +4,12 @@ import { getCloseTrackId, getUser, getUserCount } from "../database";
 import { Infos } from "../database/schemas/info";
 import { RecentlyPlayedTrack } from "../database/schemas/track";
 import { User } from "../database/schemas/user";
-import { HttpError } from "../tools/apis/queueHttpClient";
+import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
+import { HttpError, requestBudget } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { retryPromise, wait } from "../tools/misc";
-import { recordHealth } from "../tunelore/health";
+import { PAUSED, recordHealth } from "../tunelore/health";
 import { getTracksAlbumsArtists, storeIterationOfLoop } from "./dbTools";
 import { PollScheduler } from "./pollSchedule";
 
@@ -119,20 +120,29 @@ export const dbLoop = async () => {
             continue;
           }
           const health = { kind: "user" as const, label: us.username };
+          // During a Spotify block every poll fails after 10 retries; skip
+          // it instead, and catch up from recently-played afterwards.
+          if (spotifyHttpClientFactory.blockedForMs() > 0) {
+            await recordHealth(`poll:${userId}`, PAUSED, health);
+            continue;
+          }
           try {
-            pollScheduler.polled(userId, await loop(us));
+            pollScheduler.polled(
+              userId,
+              await requestBudget.run("poll", () => loop(us)),
+            );
             await recordHealth(`poll:${userId}`, undefined, health);
           } catch (error) {
             logger.error(`[${us.username}]: Error during refresh`, error);
-            // A Spotify block hits every user at once; Health shows it on
-            // its own, so it does not count against each user.
-            if (!(error instanceof HttpError && error.status === 429)) {
-              await recordHealth(
-                `poll:${userId}`,
-                error ?? new Error("unknown error"),
-                health,
-              );
-            }
+            // A Spotify block hits every user at once: recorded as paused,
+            // not as a failure, so it does not alert once per user.
+            await recordHealth(
+              `poll:${userId}`,
+              error instanceof HttpError && error.status === 429
+                ? PAUSED
+                : (error ?? new Error("unknown error")),
+              health,
+            );
             if (error instanceof HttpError) {
               logger.info("Response of failed request", error.message);
               continue;
