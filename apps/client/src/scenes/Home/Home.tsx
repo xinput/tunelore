@@ -1,5 +1,6 @@
 import { Grid } from "@mui/material";
 import { useSelector } from "react-redux";
+
 import Header from "../../components/Header";
 import History from "../../components/History";
 import ArtistsListened from "../../components/ImplementedCards/ArtistsListened";
@@ -14,6 +15,7 @@ import {
 } from "../../tunelore/design/HomeHighlights";
 import UpcomingConcertsCard from "../../tunelore/design/UpcomingConcertsCard";
 import WrappedHomeCard from "../../tunelore/wrapped/WrappedHomeCard";
+
 import s from "./index.module.css";
 
 export default function Home() {
@@ -31,7 +33,10 @@ export default function Home() {
         subtitle="Here is what happened for the period you chose on the right"
       />
       <div className={s.content}>
-        <Grid container spacing={{ xs: 1, md: 2 }} sx={{ alignItems: "stretch" }}>
+        <Grid
+          container
+          spacing={{ xs: 1, md: 2 }}
+          sx={{ alignItems: "stretch" }}>
           <Grid size={{ xs: 4 }}>
             <SongsListened />
           </Grid>

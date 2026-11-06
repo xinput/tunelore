@@ -1,14 +1,16 @@
 import React, { ReactNode } from "react";
 import { useSelector } from "react-redux";
+
 import { IntervalDetail } from "../../services/intervals";
 import { setDataInterval } from "../../services/redux/modules/user/reducer";
 import { selectIntervalDetail } from "../../services/redux/modules/user/selector";
 import { intervalDetailToRedux } from "../../services/redux/modules/user/utils";
 import { useAppDispatch } from "../../services/redux/tools";
+import { presetLabel } from "../../tunelore/presetRanges";
 import { IntervalSelector } from "../IntervalSelector";
 import { useSider } from "../Layout/useSider";
+
 import s from "./index.module.css";
-import { presetLabel } from "../../tunelore/presetRanges";
 
 interface HeaderProps {
   left?: React.ReactNode;

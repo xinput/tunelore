@@ -1,14 +1,16 @@
 import clsx from "clsx";
-import { msToDuration } from "../../../../services/stats";
-import { Artist as ArtistType } from "../../../../services/types";
+
+import { ColumnDescription, GridRowWrapper } from "../../../../components/Grid";
+import IdealImage from "../../../../components/IdealImage";
 import InlineArtist from "../../../../components/InlineArtist";
 import Text from "../../../../components/Text";
 import { useMobile } from "../../../../services/hooks/hooks";
-import { ColumnDescription, GridRowWrapper } from "../../../../components/Grid";
-import IdealImage from "../../../../components/IdealImage";
-import s from "./index.module.css";
-import { useArtistGrid } from "./ArtistGrid";
+import { msToDuration } from "../../../../services/stats";
+import { Artist as ArtistType } from "../../../../services/types";
 import { shortDuration } from "../../../../tunelore/format";
+import { useArtistGrid } from "./ArtistGrid";
+
+import s from "./index.module.css";
 
 interface ArtistProps {
   artist: ArtistType;
@@ -36,7 +38,10 @@ export default function Artist({
     {
       ...artistGrid.rank,
       node: (
-        <Text size="normal" element="strong" className={clsx(s.mlrank, rank <= 3 && s.podium)}>
+        <Text
+          size="normal"
+          element="strong"
+          className={clsx(s.mlrank, rank <= 3 && s.podium)}>
           {rank}
         </Text>
       ),

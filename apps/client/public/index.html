@@ -1,10 +1,9 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="utf-8" />
 
-<head>
-  <meta charset="utf-8" />
-
-  <!--
+    <!--
     While setting the CSP in HTTP headers is preferred, there does not seem to
     be a good way to do this in the react dev environment, so it is set here as
     a meta tag. Note that frame-ancestors CANNOT be set in the meta tag and
@@ -12,37 +11,55 @@
 
     Restricting connect-src is done at start of the client server.
     -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.spotifycdn.com https://*.scdn.co https:; connect-src 'self' http://127.0.0.1:8080/ https://*.scdn.co https://*.spotifycdn.com;" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.spotifycdn.com https://*.scdn.co https:; connect-src 'self' http://127.0.0.1:8080/ https://*.scdn.co https://*.spotifycdn.com;" />
 
-  <link rel="icon" href="<%= assetPrefix %>/favicon.ico?v=3" />
-  <link rel="apple-touch-icon" href="<%= assetPrefix %>/apple-touch-icon.png?v=3" />
-  <link rel="manifest" href="<%= assetPrefix %>/manifest.json" crossorigin="use-credentials" />
-  <script src="<%= assetPrefix %>/variables.js"></script>
+    <link rel="icon" href="<%= assetPrefix %>/favicon.ico?v=3" />
+    <link
+      rel="apple-touch-icon"
+      href="<%= assetPrefix %>/apple-touch-icon.png?v=3" />
+    <link
+      rel="manifest"
+      href="<%= assetPrefix %>/manifest.json"
+      crossorigin="use-credentials" />
+    <script src="<%= assetPrefix %>/variables.js"></script>
 
-  <title>Tunelore</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B0F14" />
-  <meta name="color-scheme" content="dark" />
+    <title>Tunelore</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B0F14" />
+    <meta name="color-scheme" content="dark" />
 
-  <meta name="title" content="Tunelore">
-  <meta name="description" content="Your music. Your artists. Always in tune.">
+    <meta name="title" content="Tunelore" />
+    <meta
+      name="description"
+      content="Your music. Your artists. Always in tune." />
 
-  <meta property="og:type" content="image/png">
-  <meta property="og:title" content="Tunelore">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="628">
-  <meta property="og:description" content="Your music. Your artists. Always in tune.">
-  <meta property="og:image" content="<%= assetPrefix %>/brand/logo-full.png">
+    <meta property="og:type" content="image/png" />
+    <meta property="og:title" content="Tunelore" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="628" />
+    <meta
+      property="og:description"
+      content="Your music. Your artists. Always in tune." />
+    <meta
+      property="og:image"
+      content="<%= assetPrefix %>/brand/logo-full.png" />
 
-  <meta property="twitter:card" content="summary">
-  <meta property="twitter:title" content="Tunelore">
-  <meta property="twitter:description" content="Your music. Your artists. Always in tune.">
-  <meta property="twitter:image" content="<%= assetPrefix %>/brand/logo-full.png">
-</head>
+    <meta property="twitter:card" content="summary" />
+    <meta property="twitter:title" content="Tunelore" />
+    <meta
+      property="twitter:description"
+      content="Your music. Your artists. Always in tune." />
+    <meta
+      property="twitter:image"
+      content="<%= assetPrefix %>/brand/logo-full.png" />
+  </head>
 
-<body>
-  <noscript>You need to enable JavaScript to run this app.</noscript>
-  <div id="root"></div>
-</body>
-
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
 </html>

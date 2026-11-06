@@ -1,25 +1,27 @@
-import React, { useEffect, useState } from "react";
 import clsx from "clsx";
+import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
+
+import { getVersion } from "../../services/redux/modules/settings/thunk";
 import {
   selectPublicToken,
   selectUser,
 } from "../../services/redux/modules/user/selector";
-import { getVersion } from "../../services/redux/modules/settings/thunk";
 import { useAppDispatch } from "../../services/redux/tools";
 import BottomNav from "../../tunelore/design/BottomNav";
 import MobileTopBar from "../../tunelore/design/MobileTopBar";
-import PullToRefresh from "../../tunelore/design/PullToRefresh";
 import MoreSheet from "../../tunelore/design/MoreSheet";
 import { splitNav } from "../../tunelore/design/nav";
+import PullToRefresh from "../../tunelore/design/PullToRefresh";
 import { useReleaseBadge } from "../../tunelore/design/useReleaseBadge";
 import Text from "../Text";
-import s from "./index.module.css";
+import { LayoutContext } from "./LayoutContext";
 import Sider from "./Sider";
 import { useLinks } from "./Sider/useLinks";
-import { LayoutContext } from "./LayoutContext";
 import { useSider } from "./useSider";
+
+import s from "./index.module.css";
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -53,7 +55,9 @@ export default function Layout({ children }: LayoutProps) {
     <LayoutContext.Provider value={layoutContextValue}>
       <div className={s.root}>
         <section className={s.sider}>
-          {siderAllowed && !siderIsDrawer && <Sider releaseBadge={releaseBadge} />}
+          {siderAllowed && !siderIsDrawer && (
+            <Sider releaseBadge={releaseBadge} />
+          )}
         </section>
         <section
           className={clsx({

@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material";
+
 import { tokens } from "../tunelore/design/tokens";
 
 // Tunelore is dark only (spec §6/§7). Values come from the brand tokens.
@@ -14,7 +15,12 @@ const theme = createTheme({
   },
   typography: {
     fontFamily: tokens.fontBody,
-    h1: { fontFamily: tokens.fontDisplay, fontWeight: 800, fontSize: 34, letterSpacing: "-0.02em" },
+    h1: {
+      fontFamily: tokens.fontDisplay,
+      fontWeight: 800,
+      fontSize: 34,
+      letterSpacing: "-0.02em",
+    },
     h2: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 18 },
     h3: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 16 },
     h4: { fontFamily: tokens.fontDisplay, fontWeight: 700 },
@@ -27,7 +33,10 @@ const theme = createTheme({
     MuiButtonBase: {
       styleOverrides: {
         root: {
-          "&.Mui-focusVisible": { outline: `2px solid ${tokens.teal}`, outlineOffset: 2 },
+          "&.Mui-focusVisible": {
+            outline: `2px solid ${tokens.teal}`,
+            outlineOffset: 2,
+          },
         },
       },
     },
@@ -43,7 +52,11 @@ const theme = createTheme({
                 background: tokens.gradient,
                 color: tokens.onAccent,
                 boxShadow: "none",
-                "&:hover": { background: tokens.gradient, filter: "brightness(1.08)", boxShadow: "none" },
+                "&:hover": {
+                  background: tokens.gradient,
+                  filter: "brightness(1.08)",
+                  boxShadow: "none",
+                },
               },
             },
             {
@@ -54,7 +67,10 @@ const theme = createTheme({
               props: { variant: "outlined", color: "error" },
               style: { borderColor: tokens.danger, color: tokens.danger },
             },
-            { props: { variant: "text", color: "primary" }, style: { color: tokens.teal } },
+            {
+              props: { variant: "text", color: "primary" },
+              style: { color: tokens.teal },
+            },
           ],
         },
       },
@@ -66,14 +82,25 @@ const theme = createTheme({
         outlined: { borderColor: tokens.border },
       },
     },
-    MuiCard: { styleOverrides: { root: { borderRadius: tokens.radiusCard, border: `1px solid ${tokens.border}` } } },
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: tokens.radiusCard,
+          border: `1px solid ${tokens.border}`,
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
           backgroundColor: tokens.bg,
           minHeight: 44,
-          "& .MuiOutlinedInput-notchedOutline": { borderColor: tokens.borderStrong },
-          "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: tokens.teal },
+          "& .MuiOutlinedInput-notchedOutline": {
+            borderColor: tokens.borderStrong,
+          },
+          "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
+            borderColor: tokens.teal,
+          },
         },
       },
     },
@@ -85,7 +112,12 @@ const theme = createTheme({
         disableTouchRipple: true,
       },
       styleOverrides: {
-        root: { textTransform: "none", fontWeight: 600, color: tokens.textMuted, "&.Mui-selected": { color: tokens.text } },
+        root: {
+          textTransform: "none",
+          fontWeight: 600,
+          color: tokens.textMuted,
+          "&.Mui-selected": { color: tokens.text },
+        },
       },
     },
     MuiTabs: {
@@ -102,11 +134,7 @@ const theme = createTheme({
           borderRadius: tokens.radiusControl,
           backgroundColor: tokens.surface,
         },
-        grouped: {
-          border: 0,
-          borderRadius: "8px !important",
-          margin: 0,
-        },
+        grouped: { border: 0, borderRadius: "8px !important", margin: 0 },
       },
     },
     MuiToggleButton: {
@@ -139,11 +167,18 @@ const theme = createTheme({
           variants: [
             {
               props: { variant: "outlined", color: "default" },
-              style: { borderColor: tokens.borderStrong, color: tokens.textMuted },
+              style: {
+                borderColor: tokens.borderStrong,
+                color: tokens.textMuted,
+              },
             },
             {
               props: { variant: "outlined", color: "primary" },
-              style: { borderColor: "transparent", backgroundColor: tokens.tealTint, color: tokens.teal },
+              style: {
+                borderColor: "transparent",
+                backgroundColor: tokens.tealTint,
+                color: tokens.teal,
+              },
             },
           ],
         },
@@ -151,31 +186,53 @@ const theme = createTheme({
     },
     MuiDialog: {
       styleOverrides: {
-        paper: { borderRadius: 20, border: `1px solid ${tokens.border}`, backgroundColor: tokens.surface },
+        paper: {
+          borderRadius: 20,
+          border: `1px solid ${tokens.border}`,
+          backgroundColor: tokens.surface,
+        },
         paperFullScreen: { borderRadius: 0 },
       },
     },
     MuiDialogTitle: {
-      styleOverrides: { root: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 20 } },
+      styleOverrides: {
+        root: { fontFamily: tokens.fontDisplay, fontWeight: 700, fontSize: 20 },
+      },
     },
     MuiDrawer: {
       styleOverrides: {
         anchorBottom: {
-          "& .MuiDrawer-paper": { borderRadius: "24px 24px 0 0", backgroundColor: tokens.surface },
+          "& .MuiDrawer-paper": {
+            borderRadius: "24px 24px 0 0",
+            backgroundColor: tokens.surface,
+          },
         },
       },
     },
     MuiMenu: {
-      styleOverrides: { paper: { border: `1px solid ${tokens.border}`, backgroundColor: tokens.surfaceHover } },
+      styleOverrides: {
+        paper: {
+          border: `1px solid ${tokens.border}`,
+          backgroundColor: tokens.surfaceHover,
+        },
+      },
     },
     MuiTooltip: {
       styleOverrides: {
-        tooltip: { backgroundColor: tokens.surfaceHover, color: tokens.text, fontSize: 13, borderRadius: 8 },
+        tooltip: {
+          backgroundColor: tokens.surfaceHover,
+          color: tokens.text,
+          fontSize: 13,
+          borderRadius: 8,
+        },
       },
     },
     MuiSwitch: {
       styleOverrides: {
-        switchBase: { "&.Mui-checked": { color: tokens.teal }, "&.Mui-checked + .MuiSwitch-track": { backgroundColor: tokens.teal } },
+        switchBase: {
+          "&.Mui-checked": { color: tokens.teal },
+          "&.Mui-checked + .MuiSwitch-track": { backgroundColor: tokens.teal },
+        },
       },
     },
     MuiCheckbox: {

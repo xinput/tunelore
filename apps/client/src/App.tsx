@@ -1,41 +1,43 @@
+import { ThemeProvider } from "@mui/system";
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ThemeProvider } from "@mui/system";
+
 import Layout from "./components/Layout";
 import Message from "./components/Message";
+import PlaylistDialog from "./components/PlaylistDialog";
 import PrivateRoute from "./components/PrivateRoute";
 import Wrapper from "./components/Wrapper";
 import Login from "./scenes/Account/Login";
+import AlbumStats from "./scenes/AlbumStats";
 import AllStats from "./scenes/AllStats";
 import ArtistStats from "./scenes/ArtistStats";
+import Benchmarks from "./scenes/Benchmarks";
+import Affinity from "./scenes/Collaborative/Affinity";
+import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
+import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
+import CollaborativeSongs from "./scenes/Collaborative/Affinity/Songs";
+import ApiEndpointSetToFronted from "./scenes/Error/ApiEndpointSetToFronted";
+import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
 import Home from "./scenes/Home";
 import Logout from "./scenes/Logout";
+import LongestSessions from "./scenes/LongestSessions";
 import Settings from "./scenes/Settings";
 import Albums from "./scenes/Tops/Albums";
 import Artists from "./scenes/Tops/Artists";
 import Songs from "./scenes/Tops/Songs";
-import CollaborativeSongs from "./scenes/Collaborative/Affinity/Songs";
-import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
-import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
-import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
-import SpotifyBusy from "./tunelore/SpotifyBusy";
-import Affinity from "./scenes/Collaborative/Affinity";
-import { useTheme } from "./services/theme";
-import PlaylistDialog from "./components/PlaylistDialog";
 import TrackStats from "./scenes/TrackStats";
-import LongestSessions from "./scenes/LongestSessions";
-import AlbumStats from "./scenes/AlbumStats";
-import Benchmarks from "./scenes/Benchmarks";
-import ApiEndpointSetToFronted from "./scenes/Error/ApiEndpointSetToFronted";
 import { useDetectPointerType } from "./services/pointer";
 import { ShortcutsContextProvider } from "./services/shortcuts";
+import { useTheme } from "./services/theme";
 import ConcertDetailPage from "./tunelore/concerts/ConcertDetailPage";
-import ManualConcertPage from "./tunelore/concerts/ManualConcertPage";
 import ConcertsPage from "./tunelore/concerts/ConcertsPage";
+import ManualConcertPage from "./tunelore/concerts/ManualConcertPage";
 import ReleasesPage from "./tunelore/releases/ReleasesPage";
+import ShareSongDialog from "./tunelore/shareSong/ShareSongDialog";
+import SpotifyBusy from "./tunelore/SpotifyBusy";
 import SpotifyHandoff from "./tunelore/SpotifyHandoff";
 import WrappedPage from "./tunelore/wrapped/WrappedPage";
-import ShareSongDialog from "./tunelore/shareSong/ShareSongDialog";
+
 import "./App.css";
 
 function App() {

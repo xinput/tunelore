@@ -8,6 +8,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { ContentType } from "recharts/types/component/Tooltip";
+
 import { getColor } from "../../../services/colors";
 
 export interface StackedBarProps {
@@ -35,11 +36,7 @@ export default function Bar({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <XAxis
-          dataKey="x"
-          tickFormatter={xFormat}
-          tick={customXTick}
-        />
+        <XAxis dataKey="x" tickFormatter={xFormat} tick={customXTick} />
         <YAxis tickFormatter={yFormat} width="auto" />
         {Array.from(allKeys).map((k, index) => (
           <RBar

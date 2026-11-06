@@ -73,10 +73,8 @@ const relatedOf = (tracks: Track[]) => ({
   albums: [...new Set(tracks.map((e) => e.album)).values()],
 });
 
-const getTracksAndRelatedAlbumArtists = async (
-  userId: string,
-  ids: string[],
-) => relatedOf(await getTracks(userId, ids));
+const getTracksAndRelatedAlbumArtists = async (userId: string, ids: string[]) =>
+  relatedOf(await getTracks(userId, ids));
 
 export const getTracksAlbumsArtists = async (
   userId: string,

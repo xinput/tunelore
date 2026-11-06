@@ -1,11 +1,11 @@
 import { Button, CircularProgress, Grid } from "@mui/material";
 import { Fragment } from "react";
 import { Link } from "react-router-dom";
-import { api, AlbumStatsResponse } from "../../services/apis/api";
-import { useAPI } from "../../services/hooks/hooks";
-import FirstAndLast from "../ArtistStats/FirstAndLast";
+
 import InlineTrack from "../../components/InlineTrack";
 import TitleCard from "../../components/TitleCard";
+import { api, AlbumStatsResponse } from "../../services/apis/api";
+import { useAPI } from "../../services/hooks/hooks";
 import { msToDuration } from "../../services/stats";
 import { getAtLeastImage } from "../../services/tools";
 import DetailHero, { DetailPage } from "../../tunelore/design/DetailHero";
@@ -13,6 +13,7 @@ import FigureTiles from "../../tunelore/design/FigureTiles";
 import MediaRow from "../../tunelore/design/MediaRow";
 import TopMonths from "../../tunelore/design/TopMonths";
 import { useExternalLink } from "../../tunelore/links";
+import FirstAndLast from "../ArtistStats/FirstAndLast";
 
 interface AlbumStatsProps {
   stats: AlbumStatsResponse;
@@ -101,7 +102,10 @@ export default function AlbumStats({ stats }: AlbumStatsProps) {
               firstDate={new Date(stats.firstLast.first.played_at)}
               lastDate={new Date(stats.firstLast.last.played_at)}
               firstElement={
-                <InlineTrack size="normal" track={stats.firstLast.first.track} />
+                <InlineTrack
+                  size="normal"
+                  track={stats.firstLast.first.track}
+                />
               }
               lastElement={
                 <InlineTrack size="normal" track={stats.firstLast.last.track} />

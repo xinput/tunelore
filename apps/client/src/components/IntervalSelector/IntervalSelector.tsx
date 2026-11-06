@@ -6,8 +6,9 @@ import {
   ToggleButton,
   ToggleButtonGroup,
 } from "@mui/material";
-import React, { useState } from "react";
 import { endOfDay, startOfDay } from "date-fns";
+import React, { useState } from "react";
+
 import { getAppropriateTimesplitFromRange } from "../../services/date";
 import { useMobile } from "../../services/hooks/hooks";
 import {
@@ -15,14 +16,12 @@ import {
   getAllIndexFromIntervalDetail,
   IntervalDetail,
 } from "../../services/intervals";
-import {
-  presetLabel,
-  presetShortLabel,
-} from "../../tunelore/presetRanges";
+import { presetLabel, presetShortLabel } from "../../tunelore/presetRanges";
 import Dialog from "../Dialog";
-import s from "./index.module.css";
 import RangePicker from "./RangePicker";
 import { Range } from "./RangePicker/RangePicker";
+
+import s from "./index.module.css";
 
 interface IntervalSelectorProps {
   value: IntervalDetail;

@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import React, { HTMLElementType, ReactNode } from "react";
+
 import { HTMLTag, HTMLProps } from "../../services/types";
+
 import s from "./index.module.css";
 
 const sizes = { small: 12, normal: 15, big: 18, huge: 28, pagetitle: 32 };
@@ -38,7 +40,8 @@ export default function Text<T extends HTMLElementType = "span">({
         fontSize: sizes[size],
         fontWeight: weight ?? display[size],
         fontFamily: display[size] ? "var(--tl-font-display)" : undefined,
-        letterSpacing: size === "huge" || size === "pagetitle" ? "-0.02em" : undefined,
+        letterSpacing:
+          size === "huge" || size === "pagetitle" ? "-0.02em" : undefined,
         color: greyed ? "var(--text-grey)" : undefined,
       },
       className: clsx(

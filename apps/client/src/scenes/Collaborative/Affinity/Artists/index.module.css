@@ -46,7 +46,6 @@
   flex-shrink: 0;
 }
 
-
 /* Tunelore: names keep their room; on phones "Most enjoyed by" moves under them. */
 .artist {
   gap: 0 12px;

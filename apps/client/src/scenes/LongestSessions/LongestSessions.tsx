@@ -1,12 +1,14 @@
 import { useSelector } from "react-redux";
+
 import Header from "../../components/Header";
+import Loader from "../../components/Loader";
+import Text from "../../components/Text";
 import { api } from "../../services/apis/api";
 import { useAPI } from "../../services/hooks/hooks";
 import { selectRawIntervalDetail } from "../../services/redux/modules/user/selector";
-import Text from "../../components/Text";
-import Loader from "../../components/Loader";
-import s from "./index.module.css";
 import LongestSession from "./LongestSession/LongestSession";
+
+import s from "./index.module.css";
 
 export default function LongestSessions() {
   const { interval } = useSelector(selectRawIntervalDetail);

@@ -2,23 +2,25 @@ import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import clsx from "clsx";
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { AdminAccount } from "../../../services/redux/modules/admin/reducer";
-import { selectAccounts } from "../../../services/redux/modules/admin/selector";
-import { CollaborativeMode } from "../../../services/types";
-import { selectUser } from "../../../services/redux/modules/user/selector";
+
+import Header from "../../../components/Header";
 import { IntervalSelector } from "../../../components/IntervalSelector";
+import { ITooltip } from "../../../components/iTooltip/iTooltip";
+import { useNavigateAndSearch } from "../../../services/hooks/hooks";
 import {
   detailIntervalToQuery,
   IntervalDetail,
   presetIntervals,
 } from "../../../services/intervals";
-import { useNavigateAndSearch } from "../../../services/hooks/hooks";
-import Header from "../../../components/Header";
-import { AFFINITY_PREFIX } from "./types";
-import s from "./index.module.css";
-import { ITooltip } from "../../../components/iTooltip/iTooltip";
+import { AdminAccount } from "../../../services/redux/modules/admin/reducer";
+import { selectAccounts } from "../../../services/redux/modules/admin/selector";
+import { selectUser } from "../../../services/redux/modules/user/selector";
+import { CollaborativeMode } from "../../../services/types";
 import AffinityPlaylistsCard from "../../../tunelore/affinityPlaylists/AffinityPlaylistsCard";
 import Avatar from "../../../tunelore/design/Avatar";
+import { AFFINITY_PREFIX } from "./types";
+
+import s from "./index.module.css";
 
 export default function Affinity() {
   const navigate = useNavigateAndSearch();
@@ -138,7 +140,9 @@ export default function Affinity() {
               <ToggleButton value={CollaborativeMode.AVERAGE}>
                 Average
               </ToggleButton>
-              <ToggleButton value={CollaborativeMode.MINIMA}>Minima</ToggleButton>
+              <ToggleButton value={CollaborativeMode.MINIMA}>
+                Minima
+              </ToggleButton>
             </ToggleButtonGroup>
           </section>
           <section className={s.block}>
