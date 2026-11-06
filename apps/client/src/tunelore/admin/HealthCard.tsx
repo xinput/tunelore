@@ -4,7 +4,7 @@ import Text from "../../components/Text";
 import TitleCard from "../../components/TitleCard";
 import { tuneloreApi } from "../api";
 import type { HealthEntryDto, HealthReportDto } from "../types";
-import { relativeTime } from "./relativeTime";
+import { formatDuration, relativeTime } from "./relativeTime";
 
 import s from "./HealthCard.module.css";
 
@@ -12,11 +12,12 @@ const REFRESH_MS = 60_000;
 
 function EntryRow({ entry }: { entry: HealthEntryDto }) {
   const failing = entry.failuresInARow > 0;
+  const paused = !failing && entry.paused;
   return (
     <li className={s.row}>
       <span
-        className={failing ? s.dotBad : s.dotOk}
-        aria-label={failing ? "Failing" : "OK"}
+        className={failing ? s.dotBad : paused ? s.dotPaused : s.dotOk}
+        aria-label={failing ? "Failing" : paused ? "Paused" : "OK"}
       />
       <div className={s.rowText}>
         <span className={s.label}>{entry.label}</span>
@@ -27,6 +28,9 @@ function EntryRow({ entry }: { entry: HealthEntryDto }) {
           {failing &&
             ` · ${entry.failuresInARow} ${entry.failuresInARow === 1 ? "failure" : "failures"} in a row`}
         </span>
+        {paused && (
+          <span className={s.paused}>Paused by the Spotify rate limit</span>
+        )}
         {failing && entry.lastError && (
           <span className={s.error}>{entry.lastError}</span>
         )}
@@ -103,11 +107,52 @@ export default function HealthCard() {
                 ? `Blocked by a rate limit until ${new Date(report.spotify.blockedUntil).toLocaleString()}`
                 : "Not blocked"}
             </span>
+            {report.spotify.blockCause && (
+              <span className={s.meta}>
+                {report.spotify.blockedUntil ? "Cause" : "Last block"}: a 429 on{" "}
+                <code className={s.code}>{report.spotify.blockCause.path}</code>{" "}
+                sent by {report.spotify.blockCause.sourceLabel} at{" "}
+                {new Date(report.spotify.blockCause.at).toLocaleString()}.
+                Spotify asked to wait{" "}
+                {formatDuration(report.spotify.blockCause.retryAfterMs)}.
+              </span>
+            )}
             <span className={s.meta}>
               {report.spotify.sentLastHour.toLocaleString()} requests in the
               last hour ({report.spotify.importLastHour.toLocaleString()} for
               imports), {report.spotify.sentLastDay.toLocaleString()} in the
               last 24 hours
+            </span>
+            {report.spotify.bySource.length > 0 && (
+              <table className={s.table}>
+                <thead>
+                  <tr>
+                    <th>Sent by</th>
+                    <th>1 h</th>
+                    <th>24 h</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.spotify.bySource.map((r) => (
+                    <tr key={r.source}>
+                      <td>{r.label}</td>
+                      <td>{r.lastHour.toLocaleString()}</td>
+                      <td>{r.lastDay.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {report.spotify.topPaths.length > 0 && (
+              <span className={s.meta}>
+                Top endpoints (24 h):{" "}
+                {report.spotify.topPaths
+                  .map((p) => `${p.path} ${p.count.toLocaleString()}`)
+                  .join(", ")}
+              </span>
+            )}
+            <span className={s.meta}>
+              Counts start at the last server restart.
             </span>
           </section>
           <EntryList

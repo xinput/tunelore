@@ -398,14 +398,32 @@ export interface HealthEntryDto {
   lastErrorAt: string | null;
   failuresInARow: number;
   alerted: boolean;
+  lastPausedAt: string | null;
+  /** Stopped by the current Spotify block. */
+  paused: boolean;
 }
 
 export interface HealthReportDto {
   spotify: {
     blockedUntil: string | null;
+    /** The 429 that started the current or last block. */
+    blockCause: {
+      at: string;
+      path: string;
+      source: string;
+      sourceLabel: string;
+      retryAfterMs: number;
+    } | null;
     sentLastHour: number;
     sentLastDay: number;
     importLastHour: number;
+    bySource: {
+      source: string;
+      label: string;
+      lastHour: number;
+      lastDay: number;
+    }[];
+    topPaths: { path: string; count: number }[];
   };
   jobs: HealthEntryDto[];
   users: HealthEntryDto[];

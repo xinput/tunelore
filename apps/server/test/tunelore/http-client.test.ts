@@ -222,3 +222,71 @@ describe("QueuedHttpClientFactory sentWithin", () => {
     expect(factory.sentWithin(60_000, "import")).toBe(2);
   });
 });
+
+describe("QueuedHttpClientFactory block cause", () => {
+  const quota = () =>
+    new Response("slow down", {
+      status: 429,
+      headers: { "retry-after": "18000" },
+    });
+
+  it("records which request and job started a block", async () => {
+    stubFetch(quota);
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test/v1",
+      headers: {},
+    });
+    const onBlock = vi.fn();
+    factory.onBlock(onBlock);
+    await requestBudget.run("releases", () =>
+      factory
+        .createClient({})
+        .get("/artists/0OdUWJ0sBjDrqHygGUXeCF/albums")
+        .catch(() => {}),
+    );
+    expect(factory.blockCause()).toMatchObject({
+      path: "/v1/artists/:id/albums",
+      source: "releases",
+      retryAfterMs: 18_000_000,
+    });
+    expect(onBlock).toHaveBeenCalledWith(
+      factory.blockCause(),
+      expect.any(Number),
+    );
+  });
+
+  it("counts sent requests by job and by endpoint", async () => {
+    stubFetch(() => jsonResponse({}));
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test/v1",
+      headers: {},
+    });
+    const client = factory.createClient({});
+    await requestBudget.run("poll", () =>
+      client.get("/me/player/recently-played"),
+    );
+    await client.get("/me");
+    await client.get("/me");
+    expect(factory.sentBy(60_000, (r) => r.budget ?? "other")).toEqual({
+      poll: 1,
+      other: 2,
+    });
+    expect(factory.sentBy(60_000, (r) => r.path)).toEqual({
+      "/v1/me/player/recently-played": 1,
+      "/v1/me": 2,
+    });
+  });
+
+  it("restores a saved block only while it lasts", () => {
+    const factory = new QueuedHttpClientFactory({
+      baseURL: "https://api.test",
+      headers: {},
+    });
+    factory.restoreBlock(Date.now() - 1000, null);
+    expect(factory.blockedForMs()).toBe(0);
+    const cause = { at: 1, path: "/v1/me", source: "poll", retryAfterMs: 5 };
+    factory.restoreBlock(Date.now() + 60_000, cause);
+    expect(factory.blockedForMs()).toBeGreaterThan(59_000);
+    expect(factory.blockCause()).toEqual(cause);
+  });
+});

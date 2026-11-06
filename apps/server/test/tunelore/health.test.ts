@@ -6,6 +6,7 @@ import { Lock } from "../../src/tools/lock";
 import { logger } from "../../src/tools/logger";
 import {
   JOB_ALERT_AFTER,
+  PAUSED,
   USER_ALERT_AFTER,
   recordHealth,
 } from "../../src/tunelore/health";
@@ -84,6 +85,21 @@ describe("recordHealth", () => {
   });
 });
 
+describe("paused runs", () => {
+  it("are neither a failure nor a success", async () => {
+    const alert = vi.fn();
+    const now = new Date("2026-11-06T10:00:00Z");
+    await recordHealth("job:p", undefined, { ...job(alert), now });
+    await recordHealth("job:p", new Error("e"), job(alert));
+    await recordHealth("job:p", PAUSED, job(alert));
+    await recordHealth("job:p", PAUSED, job(alert));
+    const e = await HealthModel.findOne({ key: "job:p" }).lean();
+    expect(e).toMatchObject({ failuresInARow: 1, lastSuccessAt: now });
+    expect(e?.lastPausedAt).toBeInstanceOf(Date);
+    expect(alert).not.toHaveBeenCalled();
+  });
+});
+
 describe("withLock health", () => {
   it("records each run of a job", async () => {
     vi.spyOn(logger, "error").mockImplementation(() => undefined);
@@ -126,11 +142,13 @@ describe("GET /tunelore/admin/health", () => {
       .get("/tunelore/admin/health")
       .set("Cookie", await authCookie(admin._id.toString()))
       .expect(200);
-    expect(res.body.spotify).toEqual({
+    expect(res.body.spotify).toMatchObject({
       blockedUntil: null,
       sentLastHour: expect.any(Number),
       sentLastDay: expect.any(Number),
       importLastHour: expect.any(Number),
+      bySource: expect.any(Array),
+      topPaths: expect.any(Array),
     });
     expect(res.body.jobs.map((j: { key: string }) => j.key)).toEqual([
       "job:releases",

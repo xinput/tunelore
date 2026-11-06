@@ -87,7 +87,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 
 ### Health (admins)
 
-Settings → Admin → Health shows whether Spotify currently blocks Tunelore after a rate limit, how many Spotify requests went out in the last hour and 24 hours (and how many of them were imports), the last run of each scheduled job, and each user's play polling with the last error. Admins also get a web push and ntfy alert when a job fails twice in a row or a user's polling fails three times in a row (for example after an expired Spotify login), and a second one when it works again. Rate-limit failures do not count, since they hit every user at once.
+Settings → Admin → Health shows whether Spotify currently blocks Tunelore after a rate limit, how many Spotify requests went out in the last hour and 24 hours (and how many of them were imports), the last run of each scheduled job, and each user's play polling with the last error. Admins also get a web push and ntfy alert when a job fails twice in a row or a user's polling fails three times in a row (for example after an expired Spotify login), and a second one when it works again. Rate-limit failures do not count, since they hit every user at once: while Spotify blocks Tunelore, the jobs and polls that need Spotify show as paused (amber), and polling skips its turn instead of retrying. The card names the request that caused the block (endpoint, the job that sent it, when, and how long Spotify asked to wait) and counts requests by job and endpoint since the last restart. A block and its cause are kept across a restart, so a redeploy does not ask Spotify again while it lasts.
 
 ### Radar settings
 

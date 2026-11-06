@@ -1,6 +1,8 @@
 import type { Types } from "mongoose";
 import cron from "node-cron";
 
+import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
+import { requestBudget } from "../tools/apis/queueHttpClient";
 import { Lock } from "../tools/lock";
 import { logger } from "../tools/logger";
 import { backfillAvatars } from "./avatars";
@@ -8,7 +10,12 @@ import { runScheduledSetlistfmImports } from "./concerts/importSetlistfm";
 import { runPosterJob } from "./concerts/posters/search";
 import { runSetlistSync } from "./concerts/setlists";
 import { runEventSync, syncUserEvents } from "./events/sync";
-import { recordHealth } from "./health";
+import {
+  PAUSED,
+  SPOTIFY_JOBS,
+  recordHealth,
+  restoreSpotifyBlock,
+} from "./health";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { enrichPendingPlays } from "./pendingPlays";
@@ -64,7 +71,8 @@ export function withLock(
     await lock.lock();
     let failure: unknown;
     try {
-      await job();
+      // Spotify requests of this run count under the job's name (Health).
+      await (health ? requestBudget.run(health.key, job) : job());
     } catch (e) {
       failure = e ?? new Error("unknown error");
       logger.error("Tunelore: scheduled job failed", e);
@@ -73,7 +81,12 @@ export function withLock(
       running = false;
     }
     if (health) {
-      await recordHealth(`job:${health.key}`, failure, {
+      // A Spotify job that ends during a block was stopped by it, not done.
+      const paused =
+        failure === undefined &&
+        SPOTIFY_JOBS.has(health.key) &&
+        spotifyHttpClientFactory.blockedForMs() > 0;
+      await recordHealth(`job:${health.key}`, paused ? PAUSED : failure, {
         kind: "job",
         label: health.label,
       });
@@ -206,6 +219,7 @@ export async function startTunelore(): Promise<void> {
     }
     await ensureWrappedIndexes();
     await initVapid();
+    await restoreSpotifyBlock();
   } catch (e) {
     // Keep scheduling: syncs may recover, and /push/key inits VAPID lazily.
     logger.error("Tunelore: init failed", e);
