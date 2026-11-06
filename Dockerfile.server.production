@@ -59,6 +59,13 @@ COPY --from=builder /app/runtime/node_modules/ apps/server/node_modules/
 # Fail the image build, not the container start, when sharp cannot load.
 RUN cd apps/server && node -e "require('sharp')"
 
+# Uploaded import files wait here until their import is done. Mount a volume
+# on it so a container recreate (every release) does not lose them; a named
+# volume takes over the node ownership.
+ENV IMPORT_DIR=/app/data/imports
+RUN mkdir -p /app/data/imports && chown -R node:node /app/data
+VOLUME /app/data/imports
+
 # Run as the image's unprivileged user, not root.
 USER node
 
