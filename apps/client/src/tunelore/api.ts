@@ -22,6 +22,7 @@ import type {
   AffinitySaveBody,
   ArtistRadar,
   EventFeedItem,
+  HealthReportDto,
   HiddenEvent,
   ReleaseFeedItem,
   SettingsPatch,
@@ -81,6 +82,8 @@ export const tuneloreApi = {
   sync: (): Promise<{ data: void }> => axios.post("/tunelore/sync"),
   pendingImportPlays: (): Promise<{ data: { plays: number } }> =>
     axios.get("/tunelore/import/pending"),
+  adminHealth: (): Promise<{ data: HealthReportDto }> =>
+    axios.get("/tunelore/admin/health"),
   buildWeekly: (): Promise<{ data: void }> =>
     axios.post("/tunelore/weekly/build"),
   hideEvents: (eventIds: string[]): Promise<{ data: { hidden: number } }> =>

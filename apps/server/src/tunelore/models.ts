@@ -102,6 +102,20 @@ export interface TlSettings {
   };
 }
 
+/** Health of a scheduled job or of one user's play polling (Settings → Admin). */
+export interface HealthEntry {
+  key: string;
+  kind: "job" | "user";
+  label: string;
+  lastRunAt: Date | null;
+  lastSuccessAt: Date | null;
+  lastError: string | null;
+  lastErrorAt: Date | null;
+  failuresInARow: number;
+  /** An alert went out for the current failure streak. */
+  alerted: boolean;
+}
+
 export interface Watchlist {
   userId: Types.ObjectId;
   followedIds: string[];
@@ -392,6 +406,19 @@ const wrappedPlaylistSchema = new Schema<WrappedPlaylist>({
 });
 wrappedPlaylistSchema.index({ userId: 1, year: 1 }, { unique: true });
 
+const healthSchema = new Schema<HealthEntry>({
+  key: { type: String, required: true },
+  kind: { type: String, enum: ["job", "user"], required: true },
+  label: { type: String, required: true },
+  lastRunAt: { type: Date, default: null },
+  lastSuccessAt: { type: Date, default: null },
+  lastError: { type: String, default: null },
+  lastErrorAt: { type: Date, default: null },
+  failuresInARow: { type: Number, default: 0 },
+  alerted: { type: Boolean, default: false },
+});
+healthSchema.index({ key: 1 }, { unique: true });
+
 export const ReleaseModel = model("TlRelease", releaseSchema, "tl_releases");
 export const EventModel = model("TlEvent", eventSchema, "tl_events");
 export const GlobalModel = model("TlGlobal", globalSchema, "tl_global");
@@ -548,7 +575,10 @@ export const PendingPlayModel = model(
   "tl_pending_plays",
 );
 
+export const HealthModel = model("TlHealth", healthSchema, "tl_health");
+
 export const tuneloreModels = [
+  HealthModel,
   PendingPlayModel,
   ReleaseModel,
   EventModel,

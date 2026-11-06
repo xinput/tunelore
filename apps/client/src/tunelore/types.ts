@@ -387,3 +387,26 @@ export interface ImportSummaryDto {
   posters: number;
   warnings: string[];
 }
+
+/** Settings → Admin → Health (GET /tunelore/admin/health). */
+export interface HealthEntryDto {
+  key: string;
+  label: string;
+  lastRunAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  failuresInARow: number;
+  alerted: boolean;
+}
+
+export interface HealthReportDto {
+  spotify: {
+    blockedUntil: string | null;
+    sentLastHour: number;
+    sentLastDay: number;
+    importLastHour: number;
+  };
+  jobs: HealthEntryDto[];
+  users: HealthEntryDto[];
+}

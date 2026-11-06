@@ -85,6 +85,10 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - The first sync is silent: it records what already exists without sending alerts.
 - Separate switches for release and concert notifications, and a "Send test notification" button.
 
+### Health (admins)
+
+Settings → Admin → Health shows whether Spotify currently blocks Tunelore after a rate limit, how many Spotify requests went out in the last hour and 24 hours (and how many of them were imports), the last run of each scheduled job, and each user's play polling with the last error. Admins also get a web push and ntfy alert when a job fails twice in a row or a user's polling fails three times in a row (for example after an expired Spotify login), and a second one when it works again. Rate-limit failures do not count, since they hit every user at once.
+
 ### Radar settings
 
 Settings are split into sections you pick with the pills at the top (Account, Statistics, Radar, Concerts, …). Settings → Radar holds all Tunelore options for your account:
@@ -174,6 +178,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. A bare number is read as milliseconds: `3600` is 3.6 seconds. The login is renewed while you use the app, so it only expires after that long without use. |
 | `TRUST_PROXY` | no | Express [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting. Default `loopback, linklocal, uniquelocal` (proxies on private networks). Needed so the login cookie gets the `Secure` flag behind an HTTPS reverse proxy. |
 | `MAX_IMPORT_CACHE_SIZE` | no | Cache size for history imports. Default `100000`. |
+| `IMPORT_DIR` | no | Folder for uploaded import files until their import is done. The production image uses `/app/data/imports`; mount a volume there so a container recreate does not lose a running import. Default `/tmp/imports/` outside Docker. |
 | `MONGO_NO_ADMIN_RIGHTS` | no | Set to `true` when the MongoDB user has no admin rights. |
 | `PROMETHEUS_USERNAME`, `PROMETHEUS_PASSWORD` | no | Enable the Prometheus metrics endpoint with basic auth. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Default `info`. |

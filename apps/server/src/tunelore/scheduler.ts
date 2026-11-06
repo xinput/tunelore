@@ -8,6 +8,7 @@ import { runScheduledSetlistfmImports } from "./concerts/importSetlistfm";
 import { runPosterJob } from "./concerts/posters/search";
 import { runSetlistSync } from "./concerts/setlists";
 import { runEventSync, syncUserEvents } from "./events/sync";
+import { recordHealth } from "./health";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { enrichPendingPlays } from "./pendingPlays";
@@ -36,13 +37,22 @@ const posterLock = new Lock("Tunelore_PosterSearch");
 const setlistfmImportLock = new Lock("Tunelore_SetlistfmImport");
 const pendingPlaysLock = new Lock("Tunelore_PendingPlays");
 
+/** Health entry of a scheduled job (Settings → Admin → Health). */
+export interface JobHealth {
+  key: string;
+  label: string;
+}
+
 /**
  * Skips (instead of queueing) a run while the previous run of the same
  * wrapper is in flight. A wrapper made per call only waits for the lock.
+ * With `health`, each run's outcome is recorded and a failure streak alerts
+ * the admins.
  */
 export function withLock(
   lock: Lock,
   job: () => Promise<void>,
+  health?: JobHealth,
 ): () => Promise<void> {
   let running = false;
   return async () => {
@@ -52,39 +62,66 @@ export function withLock(
     }
     running = true;
     await lock.lock();
+    let failure: unknown;
     try {
       await job();
     } catch (e) {
+      failure = e ?? new Error("unknown error");
       logger.error("Tunelore: scheduled job failed", e);
     } finally {
       lock.unlock();
       running = false;
     }
+    if (health) {
+      await recordHealth(`job:${health.key}`, failure, {
+        kind: "job",
+        label: health.label,
+      });
+    }
   };
 }
 
-const releaseJob = withLock(releaseLock, () =>
-  runReleaseSync({}, { onlyDue: true }),
+const releaseJob = withLock(
+  releaseLock,
+  () => runReleaseSync({}, { onlyDue: true }),
+  { key: "releases", label: "Release sync" },
 );
-const eventJob = withLock(eventLock, () => runEventSync());
-const setlistJob = withLock(setlistLock, async () => {
-  await runSetlistSync();
+const eventJob = withLock(eventLock, () => runEventSync(), {
+  key: "events",
+  label: "Concert sync",
 });
-const posterJob = withLock(posterLock, async () => {
-  await runPosterJob();
-});
+const setlistJob = withLock(
+  setlistLock,
+  async () => {
+    await runSetlistSync();
+  },
+  { key: "setlists", label: "Setlist sync" },
+);
+const posterJob = withLock(
+  posterLock,
+  async () => {
+    await runPosterJob();
+  },
+  { key: "posters", label: "Poster search" },
+);
 
 /** Poster search after an import; skipped while the nightly run (or another import's) is busy. */
 export function triggerPosterJob(): Promise<void> {
   return posterJob();
 }
-const setlistfmImportJob = withLock(setlistfmImportLock, () =>
-  runScheduledSetlistfmImports(),
+const setlistfmImportJob = withLock(
+  setlistfmImportLock,
+  () => runScheduledSetlistfmImports(),
+  { key: "setlistfm-import", label: "setlist.fm import" },
 );
 
-const pendingPlaysJob = withLock(pendingPlaysLock, async () => {
-  await enrichPendingPlays();
-});
+const pendingPlaysJob = withLock(
+  pendingPlaysLock,
+  async () => {
+    await enrichPendingPlays();
+  },
+  { key: "pending-plays", label: "Imported plays lookup" },
+);
 
 /** Track info for imported plays right after an import; skipped while a run is busy. */
 export function triggerPendingPlays(): Promise<void> {
@@ -115,11 +152,14 @@ export async function triggerWeeklyBuild(
   }
   weeklyRunning = true;
   try {
-    await withLock(weeklyLock, () =>
-      runWeeklyBuild(
-        weeklyDeps(),
-        userId ? { userIds: [userId] } : { onlyDue: true },
-      ),
+    await withLock(
+      weeklyLock,
+      () =>
+        runWeeklyBuild(
+          weeklyDeps(),
+          userId ? { userIds: [userId] } : { onlyDue: true },
+        ),
+      userId ? undefined : { key: "weekly", label: "Weekly playlist build" },
     )();
   } finally {
     weeklyRunning = false;

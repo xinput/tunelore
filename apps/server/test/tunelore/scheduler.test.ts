@@ -20,6 +20,8 @@ import { ensureWrappedIndexes } from "../../src/tunelore/wrapped/indexes";
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+// Health tracking writes to Mongo, which these tests do not start.
+vi.mock("../../src/tunelore/health", () => ({ recordHealth: vi.fn() }));
 vi.mock("../../src/tunelore/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/tunelore/settings")>()),
   fillMissingSettings: vi.fn(async () => 0),

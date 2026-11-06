@@ -11,6 +11,7 @@ import {
   cleanupImport,
   runImporter,
 } from "../tools/importers/importer";
+import { getWithDefault } from "../tools/env";
 import { ImporterStateType } from "../tools/importers/types";
 import { logger } from "../tools/logger";
 import { logged, notAlreadyImporting, validate } from "../tools/middleware";
@@ -18,8 +19,10 @@ import { LoggedRequest } from "../tools/types";
 
 export const router = Router();
 
+// Kept until the import is done, so a retry after a restart still finds
+// them; the production image points this at a volume (Dockerfile).
 const upload = multer({
-  dest: "/tmp/imports/",
+  dest: getWithDefault("IMPORT_DIR", "/tmp/imports/"),
   limits: {
     files: 50,
     fileSize: 1024 * 1024 * 20, // 20 mo
