@@ -17,6 +17,8 @@ const validators = {
   OFFLINE_DEV_ID: z.string().optional(),
   COOKIE_VALIDITY_MS: z.string().optional(),
   TRUST_PROXY: z.string().optional(),
+  /** Where uploaded import files wait until their import is done. */
+  IMPORT_DIR: z.string().optional(),
   MONGO_NO_ADMIN_RIGHTS: z.preprocess(toBoolean, z.boolean().optional()),
   PROMETHEUS_USERNAME: z.string().optional(),
   PROMETHEUS_PASSWORD: z.string().optional(),

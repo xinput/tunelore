@@ -6,6 +6,9 @@ services:
       - "8080:8080"
     depends_on:
       - mongo
+    volumes:
+      # Uploaded import files, kept until their import is done.
+      - imports:/app/data/imports
     environment:
       API_ENDPOINT: ${API_ENDPOINT} # public URL of the server, e.g. http://localhost:8080
       CLIENT_ENDPOINT: ${CLIENT_ENDPOINT} # public URL of the client, e.g. http://localhost:3000
@@ -34,3 +37,6 @@ services:
     restart: unless-stopped
     volumes:
       - ./tunelore_db:/data/db
+
+volumes:
+  imports:

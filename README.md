@@ -174,6 +174,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. A bare number is read as milliseconds: `3600` is 3.6 seconds. The login is renewed while you use the app, so it only expires after that long without use. |
 | `TRUST_PROXY` | no | Express [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting. Default `loopback, linklocal, uniquelocal` (proxies on private networks). Needed so the login cookie gets the `Secure` flag behind an HTTPS reverse proxy. |
 | `MAX_IMPORT_CACHE_SIZE` | no | Cache size for history imports. Default `100000`. |
+| `IMPORT_DIR` | no | Folder for uploaded import files until their import is done. The production image uses `/app/data/imports`; mount a volume there so a container recreate does not lose a running import. Default `/tmp/imports/` outside Docker. |
 | `MONGO_NO_ADMIN_RIGHTS` | no | Set to `true` when the MongoDB user has no admin rights. |
 | `PROMETHEUS_USERNAME`, `PROMETHEUS_PASSWORD` | no | Enable the Prometheus metrics endpoint with basic auth. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Default `info`. |
