@@ -13,6 +13,8 @@ COPY pnpm-workspace.yaml pnpm-workspace.yaml
 
 COPY apps/dev/package.json apps/dev/package.json
 COPY apps/dev/tsconfig.json apps/dev/tsconfig.json
+COPY apps/shared/package.json apps/shared/package.json
+COPY apps/shared/tsconfig.json apps/shared/tsconfig.json
 
 COPY apps/server/package.json apps/server/package.json
 COPY apps/server/tsconfig.json apps/server/tsconfig.json
@@ -21,6 +23,7 @@ COPY apps/client/package.json apps/client/package.json
 
 RUN CI=true pnpm install --frozen-lockfile --dangerously-allow-all-builds
 
+COPY apps/shared/src apps/shared/src
 COPY apps/server/src apps/server/src
 COPY apps/server/scripts apps/server/scripts
 COPY apps/server/rsbuild.config.ts apps/server/rsbuild.config.ts

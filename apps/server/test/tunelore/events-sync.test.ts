@@ -95,15 +95,13 @@ function tmResponse() {
 }
 
 describe("isDue", () => {
-  it("respects intervalHours", () => {
+  it("runs on the fixed slots (12h: 06:00 and 18:00 local)", () => {
+    // Local-time dates, so the test passes in any TZ.
     const s = {
-      events: {
-        intervalHours: 12,
-        lastSyncAt: new Date("2026-10-01T00:00:00Z"),
-      },
+      events: { intervalHours: 12, lastSyncAt: new Date(2026, 9, 1, 6, 30) },
     } as TlSettings;
-    expect(isDue(s, new Date("2026-10-01T11:59:00Z"))).toBe(false);
-    expect(isDue(s, new Date("2026-10-01T12:00:00Z"))).toBe(true);
+    expect(isDue(s, new Date(2026, 9, 1, 17, 30))).toBe(false);
+    expect(isDue(s, new Date(2026, 9, 1, 18, 30))).toBe(true);
   });
 
   it("is due when never synced", () => {

@@ -1,17 +1,11 @@
+import { INTERVAL_HOURS } from "@tunelore/shared";
 import type { Types } from "mongoose";
 import { z } from "zod";
 
 import { getTuneloreEnv } from "./env";
 import { SettingsModel, type AlertKind, type TlSettings } from "./models";
 
-const intervalHoursSchema = z.union([
-  z.literal(6),
-  z.literal(12),
-  z.literal(24),
-  z.literal(48),
-  z.literal(72),
-  z.literal(168),
-]);
+const intervalHoursSchema = z.union(INTERVAL_HOURS.map((h) => z.literal(h)));
 
 export const settingsPatchSchema = z.strictObject({
   ntfy: z
@@ -93,7 +87,7 @@ function defaults(userId: UserId): Record<string, unknown> {
       lastSyncAt: null,
     },
     scope: { playThreshold: 20, windowDays: 180 },
-    releases: { intervalHours: 24, lastSyncAt: null },
+    releases: releasesDefaults(),
     baselineAt: { releases: null, events: null },
     weekly: weeklyDefaults(),
     concerts: concertsDefaults(),
@@ -128,25 +122,89 @@ function releasesDefaults(): TlSettings["releases"] {
   return { intervalHours: 24, lastSyncAt: null };
 }
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return (
+    v !== null &&
+    typeof v === "object" &&
+    !Array.isArray(v) &&
+    !(v instanceof Date) &&
+    Object.getPrototypeOf(v) === Object.prototype
+  );
+}
+
+/**
+ * Dotted paths (with their default) that `actual` lacks, at any depth:
+ * whole sections added by later versions and single fields added to an
+ * existing section.
+ */
+export function missingSettingsPaths(
+  defaultsValue: Record<string, unknown>,
+  actual: Record<string, unknown>,
+  prefix = "",
+  out: Record<string, unknown> = {},
+): Record<string, unknown> {
+  for (const [key, value] of Object.entries(defaultsValue)) {
+    if (!prefix && key === "userId") continue;
+    const current = actual[key];
+    if (current === undefined) {
+      out[`${prefix}${key}`] = value;
+    } else if (isPlainObject(value) && isPlainObject(current)) {
+      missingSettingsPaths(value, current, `${prefix}${key}.`, out);
+    }
+  }
+  return out;
+}
+
+function setPath(
+  target: Record<string, unknown>,
+  path: string,
+  value: unknown,
+) {
+  const keys = path.split(".");
+  let node = target;
+  for (const key of keys.slice(0, -1)) {
+    if (!isPlainObject(node[key])) node[key] = {};
+    node = node[key] as Record<string, unknown>;
+  }
+  node[keys[keys.length - 1]!] = value;
+}
+
+/**
+ * Stores every missing section and field of every settings document, so a
+ * later dotted $set (for example "weekly.enabled") never creates a section
+ * with only that field. Runs at startup; returns how many documents changed.
+ */
+export async function fillMissingSettings(): Promise<number> {
+  let changed = 0;
+  const docs = await SettingsModel.find({}).lean();
+  for (const doc of docs) {
+    const missing = missingSettingsPaths(
+      defaults(doc.userId),
+      doc as unknown as Record<string, unknown>,
+    );
+    if (Object.keys(missing).length === 0) continue;
+    await SettingsModel.updateOne({ _id: doc._id }, { $set: missing });
+    changed += 1;
+  }
+  return changed;
+}
+
 export async function getSettings(userId: UserId): Promise<TlSettings> {
   const existing = await SettingsModel.findOne({ userId }).lean();
   if (existing) {
-    // Settings saved by older versions miss newer sections, and lean() applies
-    // no defaults. Store the missing sections so a later dotted $set (for
-    // example "weekly.enabled") does not leave a section with only that field.
-    const missing: Record<string, unknown> = {};
-    if (!existing.releases) missing.releases = releasesDefaults();
-    if (!existing.weekly) missing.weekly = weeklyDefaults();
-    if (!existing.concerts) missing.concerts = concertsDefaults();
-    if (Object.keys(missing).length > 0) {
-      await SettingsModel.updateOne({ userId }, { $set: missing });
+    // Startup fills old documents (fillMissingSettings); this catches a
+    // document written by an older replica or restored from a backup since.
+    const missing = missingSettingsPaths(
+      defaults(userId),
+      existing as unknown as Record<string, unknown>,
+    );
+    if (Object.keys(missing).length === 0) return existing;
+    await SettingsModel.updateOne({ userId }, { $set: missing });
+    const filled = existing as unknown as Record<string, unknown>;
+    for (const [path, value] of Object.entries(missing)) {
+      setPath(filled, path, value);
     }
-    return {
-      ...existing,
-      releases: { ...releasesDefaults(), ...existing.releases },
-      weekly: { ...weeklyDefaults(), ...existing.weekly },
-      concerts: { ...concertsDefaults(), ...existing.concerts },
-    };
+    return existing;
   }
   try {
     return (await SettingsModel.create(defaults(userId))).toObject();
@@ -283,45 +341,31 @@ export function isWeeklyDue(
 
 const HOUR_MS = 3_600_000;
 
-/** True when a sync with this interval has never run or its interval has passed. */
-export function isIntervalDue(
-  {
-    intervalHours,
-    lastSyncAt,
-  }: { intervalHours: number; lastSyncAt: Date | null },
-  now: Date,
-): boolean {
-  return (
-    lastSyncAt === null ||
-    now.getTime() - new Date(lastSyncAt).getTime() >= intervalHours * HOUR_MS
-  );
-}
-
-/** Release syncs run on fixed local hours counted from this anchor (TZ env). */
-export const RELEASE_SLOT_ANCHOR_HOUR = 6;
+/** Release and concert checks run on fixed local hours counted from this anchor (TZ env). */
+export const SLOT_ANCHOR_HOUR = 6;
 
 /**
- * The latest release slot at or before `now`. Slots repeat every
+ * The latest check slot at or before `now`. Slots repeat every
  * min(interval, 24) hours from 06:00 local time: 6h = 00/06/12/18,
  * 12h = 06/18, 24h and longer = 06:00.
  */
-export function latestReleaseSlot(intervalHours: number, now: Date): Date {
+export function latestSlot(intervalHours: number, now: Date): Date {
   const period = Math.min(intervalHours, 24);
   const hour = now.getHours();
-  const sinceAnchor = (((hour - RELEASE_SLOT_ANCHOR_HOUR) % 24) + 24) % 24;
+  const sinceAnchor = (((hour - SLOT_ANCHOR_HOUR) % 24) + 24) % 24;
   const slot = new Date(now);
   slot.setHours(hour - (sinceAnchor % period), 0, 0, 0);
   return slot;
 }
 
 /**
- * True when a release sync is due: never synced, or not synced since the
+ * True when a release or concert check is due: never synced, or not synced since the
  * latest slot and at least half a period short of the interval has passed.
  * The margin keeps a "Sync now" just before a slot from syncing twice and
  * makes multi-day intervals land on 06:00 of the right day. A failed run
  * leaves lastSyncAt alone, so the next hourly tick retries.
  */
-export function isReleaseSlotDue(
+export function isSlotDue(
   {
     intervalHours,
     lastSyncAt,
@@ -332,7 +376,7 @@ export function isReleaseSlotDue(
   const last = new Date(lastSyncAt).getTime();
   const period = Math.min(intervalHours, 24);
   return (
-    last < latestReleaseSlot(intervalHours, now).getTime() &&
+    last < latestSlot(intervalHours, now).getTime() &&
     now.getTime() - last >= (intervalHours - period / 2) * HOUR_MS
   );
 }

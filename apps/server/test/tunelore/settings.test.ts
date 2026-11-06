@@ -12,8 +12,10 @@ import {
   updateSettings,
   weeklyCapsError,
   weeklySlotAt,
-  isReleaseSlotDue,
-  latestReleaseSlot,
+  fillMissingSettings,
+  isSlotDue,
+  missingSettingsPaths,
+  latestSlot,
 } from "../../src/tunelore/settings";
 import { useMemoryMongo } from "./helpers";
 
@@ -357,20 +359,20 @@ describe("isWeeklyDue", () => {
   });
 });
 
-describe("release slots", () => {
+describe("check slots", () => {
   // Local-time dates, so the tests pass in any TZ.
   const at = (day: number, hour: number, min = 0, ms = 0) =>
     new Date(2026, 10, day, hour, min, 0, ms);
   const due = (intervalHours: number, last: Date | null, now: Date) =>
-    isReleaseSlotDue({ intervalHours, lastSyncAt: last }, now);
+    isSlotDue({ intervalHours, lastSyncAt: last }, now);
 
   it("finds the latest slot from 06:00", () => {
-    expect(latestReleaseSlot(12, at(5, 17, 59))).toEqual(at(5, 6));
-    expect(latestReleaseSlot(12, at(5, 18, 30))).toEqual(at(5, 18));
-    expect(latestReleaseSlot(12, at(5, 3))).toEqual(at(4, 18));
-    expect(latestReleaseSlot(6, at(5, 1))).toEqual(at(5, 0));
-    expect(latestReleaseSlot(24, at(5, 5))).toEqual(at(4, 6));
-    expect(latestReleaseSlot(168, at(5, 7))).toEqual(at(5, 6));
+    expect(latestSlot(12, at(5, 17, 59))).toEqual(at(5, 6));
+    expect(latestSlot(12, at(5, 18, 30))).toEqual(at(5, 18));
+    expect(latestSlot(12, at(5, 3))).toEqual(at(4, 18));
+    expect(latestSlot(6, at(5, 1))).toEqual(at(5, 0));
+    expect(latestSlot(24, at(5, 5))).toEqual(at(4, 6));
+    expect(latestSlot(168, at(5, 7))).toEqual(at(5, 6));
   });
 
   it("runs 12h checks at 06:00 and 18:00 only", () => {
@@ -403,5 +405,55 @@ describe("release slots", () => {
 
   it("is due when never synced", () => {
     expect(due(12, null, at(5, 11))).toBe(true);
+  });
+});
+
+describe("missing settings", () => {
+  it("finds missing sections and missing fields inside sections", () => {
+    expect(
+      missingSettingsPaths(
+        { userId: 1, a: { x: 1, y: [2] }, b: { z: null }, c: 3 },
+        { a: { x: 9 }, c: 4 },
+      ),
+    ).toEqual({ "a.y": [2], b: { z: null } });
+  });
+
+  it("fills every old document once at startup", async () => {
+    const id = new Types.ObjectId();
+    await SettingsModel.collection.insertOne({
+      userId: id,
+      ntfy: { url: "https://ntfy.sh", topic: "t" },
+      notify: { releases: false, events: true },
+      scope: { playThreshold: 5, windowDays: 30 },
+      weekly: { enabled: true },
+      baselineAt: { releases: null, events: null },
+    });
+    expect(await fillMissingSettings()).toBe(1);
+    expect(await fillMissingSettings()).toBe(0);
+    const raw = await SettingsModel.collection.findOne({ userId: id });
+    expect(raw?.events).toMatchObject({ intervalHours: 24, lastSyncAt: null });
+    expect(raw?.weekly).toMatchObject({ enabled: true, total: 50, day: 5 });
+    expect(raw?.releases).toEqual({ intervalHours: 24, lastSyncAt: null });
+    // Existing values stay.
+    expect(raw?.ntfy).toEqual({ url: "https://ntfy.sh", topic: "t" });
+    expect(raw?.scope).toEqual({ playThreshold: 5, windowDays: 30 });
+  });
+
+  it("an events patch on a document without events keeps the other fields", async () => {
+    const id = new Types.ObjectId();
+    await SettingsModel.collection.insertOne({
+      userId: id,
+      ntfy: { url: null, topic: null },
+      notify: { releases: true, events: true },
+      scope: { playThreshold: 20, windowDays: 180 },
+      baselineAt: { releases: null, events: null },
+    });
+    await updateSettings(id, { events: { radiusKm: 100 } });
+    const raw = await SettingsModel.collection.findOne({ userId: id });
+    expect(raw?.events).toMatchObject({
+      radiusKm: 100,
+      intervalHours: 24,
+      lastSyncAt: null,
+    });
   });
 });

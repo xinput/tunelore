@@ -12,6 +12,7 @@ import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
 import { enrichPendingPlays } from "./pendingPlays";
 import { runReleaseSync } from "./releases";
+import { fillMissingSettings } from "./settings";
 import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
 import { ensureWrappedIndexes } from "./wrapped/indexes";
 
@@ -159,6 +160,10 @@ export async function startTunelore(): Promise<void> {
   try {
     // The tl_global singleton unique index must exist before getGlobal runs.
     await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
+    const filled = await fillMissingSettings();
+    if (filled > 0) {
+      logger.info(`Tunelore: filled missing settings in ${filled} documents`);
+    }
     await ensureWrappedIndexes();
     await initVapid();
   } catch (e) {

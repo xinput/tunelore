@@ -8,7 +8,7 @@ import { hiddenEventIds } from "../hidden";
 import { EventModel, WatchlistModel, type TlEvent } from "../models";
 import type { TlSettings } from "../models";
 import { notify } from "../notifications";
-import { getSettings, isIntervalDue, setEventsSyncedAt } from "../settings";
+import { getSettings, isSlotDue, setEventsSyncedAt } from "../settings";
 import { watchedIds } from "../watchlist";
 import { deduplicateEvents } from "./dedupe";
 import { fetchEventimEvents } from "./eventim";
@@ -21,7 +21,7 @@ export type EventSyncDeps = { notifier: Notifier; now: () => Date };
 const defaultDeps: EventSyncDeps = { notifier: notify, now: () => new Date() };
 
 export function isDue(settings: TlSettings, now: Date): boolean {
-  return isIntervalDue(settings.events, now);
+  return isSlotDue(settings.events, now);
 }
 
 function today(now: Date): string {
