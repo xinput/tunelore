@@ -25,5 +25,7 @@
 }
 
 .contentmobile {
-  padding-bottom: calc(var(--tl-tabbar-height) + env(safe-area-inset-bottom) + 16px);
+  padding-bottom: calc(
+    var(--tl-tabbar-height) + env(safe-area-inset-bottom) + 16px
+  );
 }

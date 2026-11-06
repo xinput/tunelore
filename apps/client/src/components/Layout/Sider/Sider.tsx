@@ -1,17 +1,19 @@
 import { useContext } from "react";
-import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { selectUser } from "../../../services/redux/modules/user/selector";
-import { LayoutContext } from "../LayoutContext";
-import SiderSearch from "../../SiderSearch";
-import { Album, Artist, Track } from "../../../services/types";
+import { useLocation } from "react-router-dom";
+
 import { useNavigate } from "../../../services/hooks/useNavigate";
-import SiderCategory from "./SiderCategory/SiderCategory";
-import SiderTitle from "./SiderTitle";
-import s from "./index.module.css";
-import { useLinks } from "./useLinks";
+import { selectUser } from "../../../services/redux/modules/user/selector";
+import { Album, Artist, Track } from "../../../services/types";
 import ProfileCard from "../../../tunelore/design/ProfileCard";
 import { useShareCopy } from "../../../tunelore/design/useShareCopy";
+import SiderSearch from "../../SiderSearch";
+import { LayoutContext } from "../LayoutContext";
+import SiderCategory from "./SiderCategory/SiderCategory";
+import SiderTitle from "./SiderTitle";
+import { useLinks } from "./useLinks";
+
+import s from "./index.module.css";
 
 interface SiderProps {
   className?: string;

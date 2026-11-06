@@ -1,12 +1,14 @@
-import { IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
 import { Close } from "@mui/icons-material";
+import { IconButton, Snackbar, SnackbarCloseReason } from "@mui/material";
 import clsx from "clsx";
 import React, { Ref, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
+
 import { AlertMessage } from "../../services/redux/modules/message/reducer";
 import { selectMessage } from "../../services/redux/modules/message/selector";
-import Text from "../Text";
 import { isLeavingPage } from "../../tunelore/session";
+import Text from "../Text";
+
 import s from "./index.module.css";
 
 interface AlertProps {

@@ -1,11 +1,12 @@
 import { useSelector } from "react-redux";
+
 import { api } from "../../../services/apis/api";
 import { useAPI } from "../../../services/hooks/hooks";
-import { Timesplit } from "../../../services/types";
-import { ImplementedCardProps } from "../types";
-import { getLastPeriod, getPercentMore } from "../../../services/stats";
 import { selectRawIntervalDetail } from "../../../services/redux/modules/user/selector";
+import { getLastPeriod, getPercentMore } from "../../../services/stats";
+import { Timesplit } from "../../../services/types";
 import StatTile from "../../../tunelore/design/StatTile";
+import { ImplementedCardProps } from "../types";
 
 interface SongsListenedProps extends ImplementedCardProps {}
 

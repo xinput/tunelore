@@ -6,12 +6,12 @@ import {
   getImporterState,
   getUserImporterState,
 } from "../database/queries/importer";
+import { getWithDefault } from "../tools/env";
 import {
   canUserImport,
   cleanupImport,
   runImporter,
 } from "../tools/importers/importer";
-import { getWithDefault } from "../tools/env";
 import { ImporterStateType } from "../tools/importers/types";
 import { logger } from "../tools/logger";
 import { logged, notAlreadyImporting, validate } from "../tools/middleware";

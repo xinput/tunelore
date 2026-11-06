@@ -26,11 +26,7 @@ export default function Bar({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <XAxis
-          dataKey="x"
-          tickFormatter={xFormat}
-          tick={customXTick}
-        />
+        <XAxis dataKey="x" tickFormatter={xFormat} tick={customXTick} />
         <YAxis dataKey="y" tickFormatter={yFormat} width="auto" />
         <RBar
           dataKey="y"

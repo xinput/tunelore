@@ -53,14 +53,9 @@ router.get("/:id/stats", isLoggedOrGuest, async (req, res) => {
     (sum, t) => sum + t.count,
     0,
   );
-  res.status(200).send({
-    album,
-    artists,
-    firstLast,
-    tracks,
-    bestPeriod,
-    total: { count },
-  });
+  res
+    .status(200)
+    .send({ album, artists, firstLast, tracks, bestPeriod, total: { count } });
 });
 
 router.get("/:id/rank", isLoggedOrGuest, async (req, res) => {

@@ -7,8 +7,8 @@ import { User } from "../database/schemas/user";
 import { HttpError } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
-import { recordHealth } from "../tunelore/health";
 import { retryPromise, wait } from "../tools/misc";
+import { recordHealth } from "../tunelore/health";
 import { getTracksAlbumsArtists, storeIterationOfLoop } from "./dbTools";
 import { PollScheduler } from "./pollSchedule";
 

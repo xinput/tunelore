@@ -1,12 +1,14 @@
+import { Checkbox } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Checkbox } from "@mui/material";
-import { selectUser } from "../../../services/redux/modules/user/selector";
-import { getSpotifyLogUrl } from "../../../services/tools";
-import s from "./Login.module.css";
-import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
+
 import { useNavigate } from "../../../services/hooks/useNavigate";
+import { selectUser } from "../../../services/redux/modules/user/selector";
+import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
+import { getSpotifyLogUrl } from "../../../services/tools";
 import { leaveTo } from "../../../tunelore/session";
+
+import s from "./Login.module.css";
 
 // Served from public/, so set inline: the CSS bundler would try to resolve it.
 const BACKGROUND =
@@ -40,7 +42,11 @@ export default function Login() {
   return (
     <main className={s.root} style={{ backgroundImage: BACKGROUND }}>
       <div className={s.card}>
-        <img src="/tunelore-splash-login.png" alt="Tunelore" className={s.splash} />
+        <img
+          src="/tunelore-splash-login.png"
+          alt="Tunelore"
+          className={s.splash}
+        />
         <div className={s.body}>
           <div>
             <h1 className={s.title}>Welcome back</h1>
@@ -61,7 +67,9 @@ export default function Login() {
             />
             Remember me
           </label>
-          <div className={s.tagline}>YOUR MUSIC. YOUR ARTISTS. ALWAYS IN TUNE.</div>
+          <div className={s.tagline}>
+            YOUR MUSIC. YOUR ARTISTS. ALWAYS IN TUNE.
+          </div>
         </div>
       </div>
     </main>

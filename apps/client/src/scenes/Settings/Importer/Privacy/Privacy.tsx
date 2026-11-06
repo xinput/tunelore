@@ -1,9 +1,11 @@
-import { useState } from "react";
 import { Button, CircularProgress } from "@mui/material";
-import { startImportPrivacy } from "../../../../services/redux/modules/import/thunk";
+import { useState } from "react";
+
 import Text from "../../../../components/Text";
-import { useAppDispatch } from "../../../../services/redux/tools";
+import { startImportPrivacy } from "../../../../services/redux/modules/import/thunk";
 import { ImporterStateType } from "../../../../services/redux/modules/import/types";
+import { useAppDispatch } from "../../../../services/redux/tools";
+
 import s from "./index.module.css";
 
 interface PrivacyProps {
@@ -80,8 +82,8 @@ export default function Privacy({ onSwitchType }: PrivacyProps) {
         <div className={s.alert}>
           <Text size="normal">
             These look like <b>Extended streaming history</b> files. Switch the
-            import type and select only the{" "}
-            <code>Streaming_History_Audio</code> files.
+            import type and select only the <code>Streaming_History_Audio</code>{" "}
+            files.
           </Text>
           <Button
             variant="contained"

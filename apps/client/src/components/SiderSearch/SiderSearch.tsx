@@ -1,15 +1,17 @@
-import { IconButton, Popover } from "@mui/material";
 import { Search } from "@mui/icons-material";
+import { IconButton, Popover } from "@mui/material";
 import clsx from "clsx";
 import { useRef, useState } from "react";
+
 import { api } from "../../services/apis/api";
 import { useConditionalAPI } from "../../services/hooks/hooks";
-import { Album, Artist, Track } from "../../services/types";
 import { useRegisterShortcut } from "../../services/shortcuts";
-import s from "./index.module.css";
-import { SearchPaper } from "./searchPaper/searchPaper";
-import { AbsoluteShortcut } from "../shortcut/shortcut";
 import { compact } from "../../services/tools";
+import { Album, Artist, Track } from "../../services/types";
+import { AbsoluteShortcut } from "../shortcut/shortcut";
+import { SearchPaper } from "./searchPaper/searchPaper";
+
+import s from "./index.module.css";
 
 interface SiderSearchProps {
   onTrackClick?: (track: Track) => void;
@@ -78,15 +80,15 @@ export default function SiderSearch({
           <Search />
         </IconButton>
       ) : (
-      <button
-        type="button"
-        className={clsx(s.input, inputClassname)}
-        onClick={() => setOpen(true)}>
-        Search artists, tracks…
-        {showShortcut && (
-          <AbsoluteShortcut sequence="Meta+k" right={8} top={10} />
-        )}
-      </button>
+        <button
+          type="button"
+          className={clsx(s.input, inputClassname)}
+          onClick={() => setOpen(true)}>
+          Search artists, tracks…
+          {showShortcut && (
+            <AbsoluteShortcut sequence="Meta+k" right={8} top={10} />
+          )}
+        </button>
       )}
 
       <div

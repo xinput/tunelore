@@ -1,8 +1,10 @@
 import { useContext } from "react";
 import { Link } from "react-router-dom";
+
 import Emblem from "../../../../tunelore/design/Emblem";
 import Wordmark from "../../../../tunelore/design/Wordmark";
 import { LayoutContext } from "../../LayoutContext";
+
 import s from "./index.module.css";
 
 export default function UpdateChecker() {

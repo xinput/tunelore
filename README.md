@@ -131,7 +131,7 @@ Settings are split into sections you pick with the pills at the top (Account, St
 
 ## Architecture
 
-Tunelore keeps the your_spotify layout, so upstream fixes stay easy to merge:
+Tunelore started from the your_spotify layout and is now developed on its own; upstream changes are no longer merged.
 
 | Container | Role |
 | --- | --- |
@@ -141,7 +141,7 @@ Tunelore keeps the your_spotify layout, so upstream fixes stay easy to merge:
 
 Images are built for `linux/amd64`.
 
-Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope in addition to the scopes your_spotify uses.
+Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope, which Tunelore requests at login.
 
 ## Run Tunelore
 

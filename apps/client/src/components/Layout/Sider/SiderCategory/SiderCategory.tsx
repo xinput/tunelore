@@ -1,9 +1,11 @@
+import clsx from "clsx";
 import { useContext } from "react";
 import { Link } from "react-router-dom";
-import clsx from "clsx";
-import { SiderCategory as SiderCategoryType } from "../types";
-import { LayoutContext } from "../../LayoutContext";
+
 import { User } from "../../../../services/redux/modules/user/types";
+import { LayoutContext } from "../../LayoutContext";
+import { SiderCategory as SiderCategoryType } from "../types";
+
 import s from "./index.module.css";
 
 interface SiderCategoryProps {

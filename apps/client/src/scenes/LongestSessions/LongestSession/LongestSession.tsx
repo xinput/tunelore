@@ -2,6 +2,7 @@ import { ExpandMore } from "@mui/icons-material";
 import { Accordion, AccordionDetails, AccordionSummary } from "@mui/material";
 import clsx from "clsx";
 import { useState } from "react";
+
 import ImageTwoLines from "../../../components/ImageTwoLines";
 import InlineArtist from "../../../components/InlineArtist";
 import InlineTrack from "../../../components/InlineTrack";
@@ -11,9 +12,10 @@ import { DateFormatter } from "../../../services/date";
 import { useLoadArtists } from "../../../services/hooks/artist";
 import { getAtLeastImage } from "../../../services/tools";
 import { Track, TrackInfo } from "../../../services/types";
-import tl from "../../../tunelore/concerts/index.module.css";
 import { dateTile, timeOf } from "../../../tunelore/concerts/listing";
 import { hoursMinutes } from "../../../tunelore/hoursMinutes";
+
+import tl from "../../../tunelore/concerts/index.module.css";
 import s from "./index.module.css";
 
 interface LongestSessionProps {

@@ -4,11 +4,11 @@ import { z } from "zod";
 
 import { setImporterStateCurrent } from "../../database/queries/importer";
 import { User } from "../../database/schemas/user";
-import { logger } from "../logger";
 import { readImportFile } from "../../tunelore/importFile";
 import { findMatch, matchByName, searchKey } from "../../tunelore/nameMatch";
 import { ImportedPlay, storePlays } from "../../tunelore/pendingPlays";
 import { triggerPendingPlays } from "../../tunelore/scheduler";
+import { logger } from "../logger";
 import { Unpack } from "../types";
 import { HistoryImporter, PrivacyImporterState } from "./types";
 
@@ -49,7 +49,7 @@ export class PrivacyImporter implements HistoryImporter<"privacy"> {
       return content;
     }
     logger.error(
-      "If you submitted the right files and this error comes up, please open an issue with the following logs at https://github.com/Yooooomi/your_spotify",
+      "The import files do not match the expected format. Check that you uploaded the right files from the Spotify export; the details follow.",
       JSON.stringify(value.error.issues, null, " "),
     );
     return null;

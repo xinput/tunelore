@@ -1,16 +1,18 @@
 import clsx from "clsx";
 import { Fragment } from "react";
-import s from "./index.module.css";
-import { msToDuration } from "../../../../services/stats";
-import { Artist, Album as AlbumType } from "../../../../services/types";
+
+import { ColumnDescription, GridRowWrapper } from "../../../../components/Grid";
+import IdealImage from "../../../../components/IdealImage";
+import InlineAlbum from "../../../../components/InlineAlbum";
 import InlineArtist from "../../../../components/InlineArtist";
 import Text from "../../../../components/Text";
 import { useMobile } from "../../../../services/hooks/hooks";
-import { ColumnDescription, GridRowWrapper } from "../../../../components/Grid";
-import IdealImage from "../../../../components/IdealImage";
-import { useAlbumGrid } from "./AlbumGrid";
-import InlineAlbum from "../../../../components/InlineAlbum";
+import { msToDuration } from "../../../../services/stats";
+import { Artist, Album as AlbumType } from "../../../../services/types";
 import { shortDuration } from "../../../../tunelore/format";
+import { useAlbumGrid } from "./AlbumGrid";
+
+import s from "./index.module.css";
 
 interface AlbumProps {
   artists: Artist[];
@@ -38,7 +40,10 @@ export default function Album({
     {
       ...albumGrid.rank,
       node: (
-        <Text size="normal" element="strong" className={clsx(s.mlrank, rank <= 3 && s.podium)}>
+        <Text
+          size="normal"
+          element="strong"
+          className={clsx(s.mlrank, rank <= 3 && s.podium)}>
           {rank}
         </Text>
       ),
