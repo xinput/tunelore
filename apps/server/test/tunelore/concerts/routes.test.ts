@@ -367,7 +367,7 @@ describe("concert routes", () => {
       .send({ username: "example-user" });
     expect(off.status).toBe(503);
     vi.stubEnv("SETLISTFM_API_KEY", "k");
-    const pages = fixture("setlistfm_attended.json");
+    const pages = fixture("setlistfm_user_attended.json");
     stubFetch((url) => {
       if (url.hostname !== "api.setlist.fm") return jsonResponse({}, 404);
       const body = pages[`page${url.searchParams.get("p") ?? "1"}`];

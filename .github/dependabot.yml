@@ -42,7 +42,7 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
-    # Node majors are bumped by hand to the current LTS (see Project Guidelines):
+    # Node majors are bumped by hand to the current LTS:
     # Dependabot cannot tell LTS from Current releases.
     ignore:
       - dependency-name: "node"

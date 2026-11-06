@@ -18,7 +18,7 @@ jobs:
   build:
     # A dispatch from a branch must never overwrite `latest`.
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: [self-hosted, linux, x64, docker]
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +45,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/xinput/tunelore-${{ matrix.name }}
+          images: ghcr.io/${{ github.repository_owner }}/tunelore-${{ matrix.name }}
           # value is passed explicitly so the version is right for both the tag
           # push and a workflow_dispatch run at a tag ref (ref_name is the tag).
           tags: |

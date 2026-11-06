@@ -19,7 +19,7 @@ const NOW = new Date("2026-11-01T12:00:00Z");
 // 16 shows on page 1, page 2: one festival (3 stages), one more act of the
 // last page-1 show, one new show.
 const EXPECTED_CONCERTS = 18;
-const PAGES = fixture("setlistfm_attended.json");
+const PAGES = fixture("setlistfm_user_attended.json");
 
 function attended() {
   return stubFetch((url) => {
@@ -56,11 +56,11 @@ describe("importAttended", () => {
     expect(
       entries.every((e) => e.status === "completed" && e.startDate !== null),
     ).toBe(true);
-    const essen = (await ConcertEventModel.findOne({
-      key: "setlistfm:3bd634e0_2023-09-23",
+    const club = (await ConcertEventModel.findOne({
+      key: "setlistfm:a880627d_2023-06-24",
     }).lean())!;
-    expect(new Set(Object.keys(essen.setlists))).toEqual(
-      new Set(["The Narrator", "Our Mirage", "Annisokay"]),
+    expect(new Set(Object.keys(club.setlists))).toEqual(
+      new Set(["Quiet Engines", "Ashen Choir", "Neon Orchard"]),
     );
   });
 
