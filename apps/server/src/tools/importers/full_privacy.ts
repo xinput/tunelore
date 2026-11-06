@@ -51,7 +51,7 @@ export class FullPrivacyImporter implements HistoryImporter<"full-privacy"> {
       return content;
     }
     logger.error(
-      "If you submitted the right files and this error comes up, please open an issue with the following logs at https://github.com/Yooooomi/your_spotify",
+      "The import files do not match the expected format. Check that you uploaded the right files from the Spotify export; the details follow.",
       JSON.stringify(value.error.issues, null, " "),
     );
     return null;

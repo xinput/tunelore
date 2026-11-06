@@ -1,17 +1,11 @@
 // PostToolUse hook (Edit|Write|MultiEdit): lint and format the file Claude just edited, the way CI does.
-// - oxlint on every JS/TS file in apps/server and apps/client (--fix only on Tunelore paths).
-// - oxfmt only on Tunelore paths: upstream files fail oxfmt and must never be reformatted.
+// - oxfmt and oxlint --fix on every JS/TS file in apps/server and apps/client.
 // Both run from the app directory with the shared config in apps/dev (root runs report false passes).
 // Problems that remain go to stderr with exit code 2, so Claude sees them and fixes them.
 // Silent when the file is elsewhere or node_modules is not installed.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-
-const TUNELORE_PATHS = {
-  server: [/^src\/tunelore\//, /^test\//],
-  client: [/^src\/tunelore\//, /^public\/sw\.js$/],
-};
 
 const input = JSON.parse(readFileSync(0, "utf8"));
 const file = input.tool_input?.file_path;
@@ -32,13 +26,9 @@ const run = (tool, args) => {
 };
 
 const problems = [];
-const ours = TUNELORE_PATHS[app].some((re) => re.test(inApp));
-if (ours) {
-  const fmt = run("oxfmt", ["-c", "../dev/.oxfmtrc.json", inApp]);
-  if (fmt && fmt.status !== 0) problems.push(`oxfmt:\n${fmt.stdout}${fmt.stderr}`);
-}
-// Upstream files are only checked, not auto-fixed, so upstream merges stay small.
-const lint = run("oxlint", ["-c", "../dev/.oxlintrc.json", ...(ours ? ["--fix"] : []), inApp]);
+const fmt = run("oxfmt", ["-c", "../dev/.oxfmtrc.json", inApp]);
+if (fmt && fmt.status !== 0) problems.push(`oxfmt:\n${fmt.stdout}${fmt.stderr}`);
+const lint = run("oxlint", ["-c", "../dev/.oxlintrc.json", "--fix", inApp]);
 if (lint && lint.status !== 0) problems.push(`oxlint:\n${lint.stdout}${lint.stderr}`);
 
 if (problems.length > 0) {

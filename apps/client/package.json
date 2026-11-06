@@ -1,5 +1,5 @@
 {
-  "name": "@your_spotify/client",
+  "name": "@tunelore/client",
   "version": "0.1.81",
   "private": true,
   "scripts": {
@@ -46,7 +46,7 @@
     "@types/react-copy-to-clipboard": "^5.0.7",
     "@types/react-date-range": "^1.4.10",
     "@types/react-dom": "^19.3.0",
-    "@your_spotify/dev": "workspace:*",
+    "@tunelore/dev": "workspace:*",
     "happy-dom": "^21.0.4",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

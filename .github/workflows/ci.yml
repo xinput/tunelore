@@ -41,30 +41,29 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Typecheck server
-        run: pnpm --filter @your_spotify/server typecheck
+        run: pnpm --filter @tunelore/server typecheck
 
       - name: Typecheck client
-        run: pnpm --filter @your_spotify/client typecheck
+        run: pnpm --filter @tunelore/client typecheck
 
-      # oxlint covers each whole app. oxfmt is limited to Tunelore paths: the
-      # upstream files are not oxfmt-clean and are not reformatted here.
+      # oxlint and oxfmt cover each whole app.
       - name: Lint server
         working-directory: apps/server
         run: |
           pnpm exec oxlint -c ../dev/.oxlintrc.json .
-          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check src/tunelore test
+          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check .
 
       - name: Lint client
         working-directory: apps/client
         run: |
           pnpm exec oxlint -c ../dev/.oxlintrc.json .
-          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check src/tunelore public/sw.js
+          pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check .
 
       - name: Test server
-        run: pnpm --filter @your_spotify/server test
+        run: pnpm --filter @tunelore/server test
 
       - name: Test client
-        run: pnpm --filter @your_spotify/client test
+        run: pnpm --filter @tunelore/client test
 
       - name: Build client
-        run: pnpm --filter @your_spotify/client build
+        run: pnpm --filter @tunelore/client build

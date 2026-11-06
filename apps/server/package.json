@@ -1,5 +1,5 @@
 {
-  "name": "@your_spotify/server",
+  "name": "@tunelore/server",
   "version": "0.1.81",
   "private": true,
   "scripts": {
@@ -43,7 +43,7 @@
     "@types/node": "^26.6.6",
     "@types/supertest": "^7.2.1",
     "@types/web-push": "^3.6.4",
-    "@your_spotify/dev": "workspace:*",
+    "@tunelore/dev": "workspace:*",
     "concurrently": "^10.0.6",
     "mongodb-memory-server": "^11.3.0",
     "oxfmt": "catalog:",
