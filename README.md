@@ -90,7 +90,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 Settings are split into sections you pick with the pills at the top (Account, Statistics, Radar, Concerts, …). Settings → Radar holds all Tunelore options for your account:
 
 - **Notifications:** release and concert switches, ntfy URL and topic, push on this device, test notification.
-- **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button.
+- **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button. Release checks run at fixed local hours counted from 06:00 (server `TZ`): every 6 hours at 00:00, 06:00, 12:00 and 18:00, every 12 hours at 06:00 and 18:00, and longer intervals at 06:00 on the due day. A failed check is retried every hour until it succeeds.
 - **Concerts:** latitude and longitude (or "Use my location"), radius in km, concert check interval (default 24 hours) and the fallback providers switch.
 - **Hidden concerts:** concerts hidden with "Not this artist", with restore.
 - **Weekly playlist:** on/off, track counts, weekday and hour, "Rebuild now", and "Recommended last build", which opens a sheet listing the artists the last build recommended, each with an "Ignore" button.
@@ -168,7 +168,7 @@ Data is stored in `./tunelore_db`. The database is called `tunelore`.
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
 | `IMPORT_SPOTIFY_REQUESTS_PER_DAY` | no | Spotify requests per day that history imports may use to look up unknown tracks, on top of the normal traffic (only the import's own requests count, spread as 1/24 per hour). Plays of unknown tracks wait until then. Default `2000`. |
 | `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations. Without it, Deezer (no key needed) is the only recommendation source. |
-| `TZ` | no | Server timezone, for example `Europe/Berlin`. The weekly playlist is rebuilt at the day and hour set in Settings → Radar in this timezone. Default `UTC`. |
+| `TZ` | no | Server timezone, for example `Europe/Berlin`. Release checks run at fixed hours from 06:00 and the weekly playlist is rebuilt at the day and hour set in Settings → Radar, both in this timezone. Default `UTC`. |
 | `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |
 | `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
 | `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. A bare number is read as milliseconds: `3600` is 3.6 seconds. The login is renewed while you use the app, so it only expires after that long without use. |
