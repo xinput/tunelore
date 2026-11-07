@@ -20,8 +20,6 @@ import {
   IconButton,
   Rating,
   TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
@@ -37,7 +35,8 @@ import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import { formatEventDateTime } from "../dates";
 import { downloadIcs } from "../ics";
 import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
-import type { ConcertEntryDto, ConcertStatus } from "../types";
+import type { ConcertEntryDto } from "../types";
+import { answerDidYouGo } from "./DidYouGoCard";
 import FestivalNameDialog from "./FestivalNameDialog";
 import ManualConcertForm from "./ManualConcertForm";
 import PosterPicker from "./PosterPicker";
@@ -50,14 +49,11 @@ import {
   listingNote,
   scoreFromStars,
   starsFromScore,
-  statusLabel,
   toIcsEvent,
   whenLabel,
 } from "./status";
 
 import s from "./index.module.css";
-
-const STATUSES: ConcertStatus[] = ["planning", "completed", "dropped"];
 
 /** A tracked or found concert: poster, lineup, setlists and the user's own entry. */
 export default function ConcertDetailPage() {
@@ -158,7 +154,13 @@ export default function ConcertDetailPage() {
           <section className={`${s.card} ${s.entryCard}`}>
             <h2 className={s.cardTitle}>Your concert</h2>
             {entry ? (
-              <EntryEditor key={entry._id} entry={entry} onSaved={reload} />
+              <EntryEditor
+                key={entry._id}
+                entry={entry}
+                awaitingAnswer={entry.status === "planning" && past}
+                onSaved={reload}
+                onRemoved={() => navigate("/concerts?tab=mine")}
+              />
             ) : (
               <TrackButton eventKey={key} onTracked={reload} />
             )}
@@ -392,11 +394,17 @@ function TrackButton({
 
 function EntryEditor({
   entry,
+  awaitingAnswer,
   onSaved,
+  onRemoved,
 }: {
   entry: ConcertEntryDto;
+  /** Planned and over: ask "Did you go?" instead of the rating. */
+  awaitingAnswer: boolean;
   onSaved: () => void;
+  onRemoved: () => void;
 }) {
+  const [answering, setAnswering] = useState(false);
   const [notes, setNotes] = useState(entry.notes);
   useEffect(() => setNotes(entry.notes), [entry.notes]);
   const save = (patch: Parameters<typeof concertsApi.updateEntry>[1]) =>
@@ -404,22 +412,37 @@ function EntryEditor({
 
   return (
     <div className={s.entry}>
-      <ToggleButtonGroup
-        exclusive
-        fullWidth
-        aria-label="Status"
-        className={s.statusToggle}
-        value={entry.status}
-        onChange={(_, v: ConcertStatus | null) =>
-          v && v !== entry.status && void save({ status: v })
-        }>
-        {STATUSES.map((st) => (
-          <ToggleButton key={st} value={st}>
-            {statusLabel(st)}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-      {entry.status === "completed" ? (
+      {awaitingAnswer ? (
+        <div className={s.didYouGoRow}>
+          <span>Did you go?</span>
+          <div className={s.chips}>
+            <Button
+              size="small"
+              variant="contained"
+              disabled={answering}
+              onClick={() => {
+                setAnswering(true);
+                void answerDidYouGo(entry._id, true)
+                  .then(onSaved)
+                  .finally(() => setAnswering(false));
+              }}>
+              I went
+            </Button>
+            <Button
+              size="small"
+              color="inherit"
+              disabled={answering}
+              onClick={() => {
+                setAnswering(true);
+                void answerDidYouGo(entry._id, false)
+                  .then(onRemoved)
+                  .finally(() => setAnswering(false));
+              }}>
+              Didn't go
+            </Button>
+          </div>
+        </div>
+      ) : entry.status === "completed" ? (
         <div className={s.ratingRow}>
           <Rating
             max={5}
@@ -437,7 +460,7 @@ function EntryEditor({
           )}
         </div>
       ) : entry.status === "planning" ? (
-        <p className={s.note}>Rating opens once you mark it as Went.</p>
+        <p className={s.note}>Rating opens after the concert.</p>
       ) : null}
       <TextField
         label="Notes"

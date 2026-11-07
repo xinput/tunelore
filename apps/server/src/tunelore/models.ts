@@ -522,11 +522,7 @@ const concertEventSchema = new Schema<ConcertEvent>(
 const concertSchema = new Schema<ConcertEntry>({
   userId: { type: Schema.Types.ObjectId, required: true },
   eventKey: { type: String, required: true, index: true },
-  status: {
-    type: String,
-    enum: ["planning", "completed", "dropped"],
-    required: true,
-  },
+  status: { type: String, enum: ["planning", "completed"], required: true },
   score: { type: Number, default: null, min: 0, max: 10 },
   notes: { type: String, default: "" },
   startDate: { type: Date, default: null },

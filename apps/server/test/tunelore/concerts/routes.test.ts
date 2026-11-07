@@ -119,12 +119,21 @@ describe("concert routes", () => {
     const patched = await request(app)
       .patch(`/tunelore/concerts/entries/${t.body._id}`)
       .set("Cookie", cookie)
-      .send({ status: "dropped", score: 7, notes: "x" });
+      .send({ status: "completed", score: 7, notes: "x" });
     expect(patched.body).toMatchObject({
-      status: "dropped",
+      status: "completed",
       score: 7,
       notes: "x",
     });
+    // "dropped" is retired: "Didn't go" deletes the entry.
+    expect(
+      (
+        await request(app)
+          .patch(`/tunelore/concerts/entries/${t.body._id}`)
+          .set("Cookie", cookie)
+          .send({ status: "dropped" })
+      ).status,
+    ).toBe(400);
     expect(
       (
         await request(app)
@@ -633,5 +642,17 @@ describe("manual concerts", () => {
       status: "completed",
     });
     expect((await put(cookie, "setlistfm:v_2010-04-14")).status).toBe(400);
+  });
+});
+
+describe("CORS", () => {
+  // The client is served from another origin; a method missing here fails
+  // silently in the browser (2026-11-07: every entry PATCH was refused).
+  it("allows PATCH in the preflight", async () => {
+    const r = await request(app)
+      .options("/tunelore/concerts/entries/x")
+      .set("Origin", "https://tunelore.example")
+      .set("Access-Control-Request-Method", "PATCH");
+    expect(r.headers["access-control-allow-methods"]).toContain("PATCH");
   });
 });

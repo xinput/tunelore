@@ -27,12 +27,13 @@ export type ImportSummary = {
   imported: number;
   updated: number;
   skipped: number;
-  entriesByStatus: Record<ConcertStatus, number>;
+  /** Medialore's statuses; dropped entries are counted but not imported. */
+  entriesByStatus: Record<ConcertStatus | "dropped", number>;
   posters: number;
   warnings: string[];
 };
 
-const STATUS: Record<string, ConcertStatus> = {
+const STATUS: Record<string, ConcertStatus | "dropped"> = {
   Planning: "planning",
   Completed: "completed",
   Dropped: "dropped",
@@ -271,6 +272,8 @@ async function importConcert(
   for (const entry of c.entries) {
     const status = STATUS[entry.status] ?? "planning";
     summary.entriesByStatus[status]++;
+    // Tunelore keeps only concerts you plan or went to.
+    if (status === "dropped") continue;
     const filter = { userId, eventKey: key, startDate: entry.start_date };
     const r = await ConcertModel.updateOne(
       filter,

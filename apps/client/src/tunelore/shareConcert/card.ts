@@ -87,7 +87,7 @@ export function upcomingNumber(
     (i) => i.entry.status === "completed" && sameYear(i),
   ).length;
   const ahead = mine.upcoming
-    .filter((i) => i.entry.status !== "dropped" && sameYear(i))
+    .filter(sameYear)
     .sort((a, b) => a.event.date.localeCompare(b.event.date));
   const index = ahead.findIndex((i) => i.event.key === key);
   return index < 0 ? null : went + index + 1;

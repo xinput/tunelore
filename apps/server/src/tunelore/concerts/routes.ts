@@ -99,7 +99,7 @@ const trackSchema = z.object({
   eventId: z.string().min(1).max(200).optional(),
 });
 const entryPatchSchema = z.object({
-  status: z.enum(["planning", "completed", "dropped"]).optional(),
+  status: z.enum(["planning", "completed"]).optional(),
   score: z.number().min(0).max(10).nullable().optional(),
   notes: z.string().max(5000).optional(),
   startDate: z.coerce.date().nullable().optional(),

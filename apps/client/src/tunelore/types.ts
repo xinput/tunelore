@@ -224,7 +224,8 @@ export interface WrappedPlaylistDto {
 
 // Concert tracking
 
-export type ConcertStatus = "planning" | "completed" | "dropped";
+/** "Did you go?" turns a past planned concert into "completed" or deletes it. */
+export type ConcertStatus = "planning" | "completed";
 
 export interface SetlistSongDto {
   name: string;
@@ -383,7 +384,8 @@ export interface ImportSummaryDto {
   imported: number;
   updated: number;
   skipped: number;
-  entriesByStatus: Record<ConcertStatus, number>;
+  /** Medialore's statuses; dropped entries are counted but not imported. */
+  entriesByStatus: Record<ConcertStatus | "dropped", number>;
   posters: number;
   warnings: string[];
 }

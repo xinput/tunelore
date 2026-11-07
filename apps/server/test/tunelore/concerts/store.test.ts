@@ -6,6 +6,7 @@ import {
   type Snapshot,
 } from "../../../src/tunelore/concerts/snapshot";
 import {
+  deleteDroppedEntries,
   deleteEntry,
   getDetail,
   hideStage,
@@ -120,18 +121,37 @@ describe("concert store", () => {
     const e = await trackConcert(u, snap("eventim:1", "2026-12-01"), NOW, TZ);
     expect(await updateEntry(other, e._id, { notes: "x" })).toBeNull();
     const updated = await updateEntry(u, e._id, {
-      status: "dropped",
+      status: "completed",
       score: 7.5,
       notes: "meh",
     });
     expect(updated).toMatchObject({
-      status: "dropped",
+      status: "completed",
       score: 7.5,
       notes: "meh",
     });
     expect(await deleteEntry(other, e._id)).toBe(false);
     expect(await deleteEntry(u, e._id)).toBe(true);
     expect(await ConcertModel.countDocuments()).toBe(0);
+  });
+
+  it("deleteDroppedEntries removes entries with the retired dropped status", async () => {
+    const u = new Types.ObjectId();
+    const keep = await trackConcert(
+      u,
+      snap("eventim:1", "2026-12-01"),
+      NOW,
+      TZ,
+    );
+    await ConcertModel.collection.insertOne({
+      userId: u,
+      eventKey: "eventim:2",
+      status: "dropped",
+      startDate: null,
+    });
+    expect(await deleteDroppedEntries()).toBe(1);
+    expect(await ConcertModel.countDocuments()).toBe(1);
+    expect(await ConcertModel.exists({ _id: keep._id })).not.toBeNull();
   });
 
   it("hideStage removes the venue's setlists", async () => {

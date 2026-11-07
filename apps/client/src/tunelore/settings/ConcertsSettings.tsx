@@ -150,7 +150,7 @@ export default function ConcertsSettings() {
               <li>Skipped: {summary.skipped}</li>
               <li>
                 Went: {summary.entriesByStatus.completed} · Planning:{" "}
-                {summary.entriesByStatus.planning} · Dropped:{" "}
+                {summary.entriesByStatus.planning} · Dropped (not imported):{" "}
                 {summary.entriesByStatus.dropped}
               </li>
               <li>Posters: {summary.posters}</li>
