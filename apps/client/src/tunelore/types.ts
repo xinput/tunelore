@@ -380,16 +380,6 @@ export interface LiveDto {
   concerts: LiveConcertDto[];
 }
 
-export interface ImportSummaryDto {
-  imported: number;
-  updated: number;
-  skipped: number;
-  /** Medialore's statuses; dropped entries are counted but not imported. */
-  entriesByStatus: Record<ConcertStatus | "dropped", number>;
-  posters: number;
-  warnings: string[];
-}
-
 /** Settings → Admin → Health (GET /tunelore/admin/health). */
 export interface HealthEntryDto {
   key: string;

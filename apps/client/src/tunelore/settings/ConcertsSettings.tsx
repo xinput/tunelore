@@ -1,6 +1,6 @@
 import { Button, FormControlLabel, Switch, TextField } from "@mui/material";
 import { isAxiosError } from "axios";
-import { ChangeEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import Masonry from "../../components/Masonry";
 import Text from "../../components/Text";
@@ -10,18 +10,16 @@ import { useAppDispatch } from "../../services/redux/tools";
 import { concertsApi, tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import { bookmarkletHref } from "../concerts/concertArchives";
-import type { ImportSummaryDto } from "../types";
 
 import s from "./index.module.css";
 
-/** Settings → Concerts: setlist.fm attended import and the Medialore import. */
+/** Settings → Concerts: setlist.fm attended import and the Concert Archives bookmarklet. */
 export default function ConcertsSettings() {
   const dispatch = useAppDispatch();
   const { data: settings, reload } = useTuneloreFeed(tuneloreApi.settings);
   const { data: status } = useTuneloreFeed(concertsApi.status);
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
-  const [summary, setSummary] = useState<ImportSummaryDto | null>(null);
   const concerts = settings?.settings.concerts;
   useEffect(
     () => setUsername(concerts?.setlistfmUsername ?? ""),
@@ -70,20 +68,6 @@ export default function ConcertsSettings() {
     }
   };
 
-  const importMedialore = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setBusy(true);
-    try {
-      setSummary((await concertsApi.importMedialore(file)).data);
-    } catch (err) {
-      fail(err, "The import failed.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <Masonry>
       <TitleCard title="setlist.fm">
@@ -127,39 +111,6 @@ export default function ConcertsSettings() {
             )}
           </div>
         )}
-      </TitleCard>
-      <TitleCard title="Import from Medialore">
-        <div className={s.stack}>
-          <Text size="normal">
-            Upload the file from Medialore (Settings → Export → Export concerts
-            for Tunelore). Running it again adds nothing twice.
-          </Text>
-          <Button component="label" variant="outlined" disabled={busy}>
-            Import from Medialore
-            <input
-              hidden
-              type="file"
-              accept=".zip,application/zip"
-              onChange={(e) => void importMedialore(e)}
-            />
-          </Button>
-          {summary && (
-            <ul>
-              <li>Imported: {summary.imported}</li>
-              <li>Updated: {summary.updated}</li>
-              <li>Skipped: {summary.skipped}</li>
-              <li>
-                Went: {summary.entriesByStatus.completed} · Planning:{" "}
-                {summary.entriesByStatus.planning} · Dropped (not imported):{" "}
-                {summary.entriesByStatus.dropped}
-              </li>
-              <li>Posters: {summary.posters}</li>
-              {summary.warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
-          )}
-        </div>
       </TitleCard>
       <TitleCard title="Concert Archives bookmarklet">
         <div className={s.stack}>

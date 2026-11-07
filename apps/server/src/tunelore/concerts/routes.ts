@@ -25,7 +25,6 @@ import { inBackground } from "./background";
 import { concertsEnv } from "./env";
 import { fanStats } from "./fan";
 import { forecast } from "./forecast";
-import { importMedialoreZip, MedialoreImportError } from "./importMedialore";
 import { importAttended } from "./importSetlistfm";
 import { linkStats, liveForArtist, liveForSong } from "./live";
 import { manualKey } from "./manual";
@@ -61,14 +60,9 @@ import type { ConcertEvent } from "./types";
 
 export const router = Router();
 
-const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 const posterUpload = multer({
   storage: multer.memoryStorage(),
   limits: { files: 1, fileSize: MAX_UPLOAD_BYTES },
-});
-const importUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { files: 1, fileSize: MAX_IMPORT_BYTES },
 });
 
 /** Multer as a route step that answers 413 for a file over the limit. */
@@ -527,28 +521,3 @@ router.post("/import/setlistfm", logged, async (req, res) => {
   inBackground("poster search", triggerPosterJob);
   res.send(result);
 });
-
-router.post(
-  "/import/medialore",
-  logged,
-  single(importUpload),
-  async (req, res) => {
-    const { user } = req as LoggedRequest;
-    const file = (req as Request & { file?: Express.Multer.File }).file;
-    if (!file) {
-      res.status(400).send({ error: "No file uploaded" });
-      return;
-    }
-    try {
-      const summary = await importMedialoreZip(
-        user._id,
-        new Uint8Array(file.buffer),
-      );
-      inBackground("poster search", triggerPosterJob);
-      res.send(summary);
-    } catch (e) {
-      if (!(e instanceof MedialoreImportError)) throw e;
-      res.status(400).send({ error: e.message });
-    }
-  },
-);

@@ -46,8 +46,8 @@ export async function upsertEvent(s: Snapshot): Promise<ConcertEvent> {
 }
 
 /**
- * Entries with the retired status "dropped" (Medialore imports, old "Did you
- * go? No" answers). The status is gone: a concert you did not go to is deleted.
+ * Entries with the retired status "dropped" (old imports and "Did you go?
+ * No" answers). The status is gone: a concert you did not go to is deleted.
  */
 export async function deleteDroppedEntries(): Promise<number> {
   // The raw collection: the schema no longer knows the value.

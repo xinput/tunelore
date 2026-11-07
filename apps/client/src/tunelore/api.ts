@@ -17,7 +17,6 @@ import type {
   FanStatsDto,
   ForecastDto,
   LiveDto,
-  ImportSummaryDto,
   PosterCandidateDto,
   AffinitySaveBody,
   ArtistRadar,
@@ -207,11 +206,6 @@ export const concertsApi = {
   ): Promise<{
     data: { imported: number; skipped: number; warnings: string[] };
   }> => axios.post("/tunelore/concerts/import/setlistfm", { username }),
-  importMedialore: (file: File): Promise<{ data: ImportSummaryDto }> => {
-    const form = new FormData();
-    form.append("file", file);
-    return axios.post("/tunelore/concerts/import/medialore", form);
-  },
 };
 
 /** Absolute URL of a stored poster (the API runs on its own origin). */

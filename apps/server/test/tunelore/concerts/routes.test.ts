@@ -1,4 +1,3 @@
-import { strToU8, zipSync } from "fflate";
 import sharp from "sharp";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -357,40 +356,6 @@ describe("concert routes", () => {
         )
       ).status,
     ).toBe(404);
-  });
-
-  it("medialore import with wrong format returns 400", async () => {
-    const { cookie } = await login();
-    const bad = zipSync({
-      "manifest.json": strToU8(
-        JSON.stringify({ format: "x", version: 1, concerts: [] }),
-      ),
-    });
-    const r = await request(app)
-      .post("/tunelore/concerts/import/medialore")
-      .set("Cookie", cookie)
-      .attach("file", Buffer.from(bad), "x.zip");
-    expect(r.status).toBe(400);
-    expect(r.body.error).toMatch(/Medialore/);
-  });
-
-  it("medialore import returns the summary", async () => {
-    const { cookie } = await login();
-    const ok = zipSync({
-      "manifest.json": strToU8(
-        JSON.stringify({
-          format: "medialore-concerts",
-          version: 1,
-          concerts: [],
-        }),
-      ),
-    });
-    const r = await request(app)
-      .post("/tunelore/concerts/import/medialore")
-      .set("Cookie", cookie)
-      .attach("file", Buffer.from(ok), "x.zip");
-    expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ imported: 0, skipped: 0 });
   });
 
   it("setlist.fm import is 503 without a key and imports with one", async () => {

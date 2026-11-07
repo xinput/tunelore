@@ -73,7 +73,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - **Updates:** the concert sync keeps date, time and venue of upcoming Eventim shows current and marks shows Eventim drops as "Not on Eventim anymore".
 - **Share:** "Share" on a concert (detail page, or the next-show card) makes an image for Instagram Stories. Before the show it is "I'm going" with the poster and a countdown ("38 days to go", with a bar in the last week); after it, "I was there" with your rating, the first songs of the setlist (can be turned off) and the concert number ("Concert #42"). The whole poster is shown, whatever its shape.
 - **Stats (Concerts → Stats):** number of concerts and songs heard live, top artists, the songs you heard most, concerts per year, top venues and cities. Artists and songs in your Spotify library link to their pages.
-- **Imports (Settings → Concerts):** your setlist.fm "I was there" list (once or every night), and the concert export of Medialore.
+- **Imports (Settings → Concerts):** your setlist.fm "I was there" list (once or every night).
 - The home page shows your next concerts first and asks "Did you go?" after a planned show.
 
 ### Notifications
