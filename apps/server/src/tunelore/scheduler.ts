@@ -8,7 +8,7 @@ import { logger } from "../tools/logger";
 import { backfillAvatars } from "./avatars";
 import { runScheduledSetlistfmImports } from "./concerts/importSetlistfm";
 import { runPosterJob } from "./concerts/posters/search";
-import { runSetlistSync } from "./concerts/setlists";
+import { dedupeStoredLineups, runSetlistSync } from "./concerts/setlists";
 import { deleteDroppedEntries } from "./concerts/store";
 import { runEventSync, syncUserEvents } from "./events/sync";
 import {
@@ -219,6 +219,10 @@ export async function startTunelore(): Promise<void> {
       logger.info(`Tunelore: filled missing settings in ${filled} documents`);
     }
     await ensureWrappedIndexes();
+    const lineups = await dedupeStoredLineups();
+    if (lineups > 0) {
+      logger.info(`Tunelore: merged duplicate acts in ${lineups} lineups`);
+    }
     const dropped = await deleteDroppedEntries();
     if (dropped > 0) {
       logger.info(`Tunelore: deleted ${dropped} dropped concert entries`);
