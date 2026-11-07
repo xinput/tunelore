@@ -19,6 +19,9 @@ export function useAPI<Fn extends (...ags: any[]) => Promise<{ data: D }>, D>(
   const [value, setValue] = useState<
     UnboxPromise<ReturnType<Fn>>["data"] | null
   >(null);
+  // By value, not identity: callers build arrays (user ids) and dates on every render, and a new
+  // identity would refetch, re-render and refetch again forever.
+  const key = JSON.stringify(args);
   useEffect(() => {
     async function fetch() {
       const result = await call(...args);
@@ -28,7 +31,7 @@ export function useAPI<Fn extends (...ags: any[]) => Promise<{ data: D }>, D>(
     setValue(null);
     fetch().catch(console.error);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...args, call]);
+  }, [key, call]);
 
   return value;
 }

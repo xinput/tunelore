@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 
@@ -218,20 +219,24 @@ export function useOldestListenedAtFromUsers(
   const user = useSelector(selectUser);
   const users = useSelector(selectAccounts);
   const [query] = useSearchParams();
+  const search = query.toString();
+  const idsKey = userIds.join(",");
 
-  const detail = queryToIntervalDetail(query, prefix);
+  // Presets compute their dates when read ("now"), so a fresh object on every render would change the
+  // dates on every render: callers pass them to useAPI, which then refetches forever (Affinity stuck on
+  // "Loading your data"). Compute once per query, users and accounts.
+  return useMemo(() => {
+    const detail = queryToIntervalDetail(new URLSearchParams(search), prefix);
+    const wanted = [user?._id, ...idsKey.split(",")];
+    const filtered = users.filter((us) => wanted.includes(us.id));
+    const mins = getMinOfArray(filtered, (item) =>
+      new Date(item.firstListenedAt).getTime(),
+    );
+    const account = filtered[mins?.minIndex ?? 0];
 
-  const filtered = users.filter((us) =>
-    [user?._id, ...userIds].includes(us.id),
-  );
-  const mins = getMinOfArray(filtered, (item) =>
-    new Date(item.firstListenedAt).getTime(),
-  );
-  const account = filtered[mins?.minIndex ?? 0];
-  const accountInterval = getRawIntervalDetail(detail, account);
-
-  if (!account && detail.type === "userbased") {
-    return getRawIntervalDetail(presetIntervals[0], undefined);
-  }
-  return accountInterval;
+    if (!account && detail.type === "userbased") {
+      return getRawIntervalDetail(presetIntervals[0], undefined);
+    }
+    return getRawIntervalDetail(detail, account);
+  }, [search, prefix, user?._id, idsKey, users]);
 }
