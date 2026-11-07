@@ -48,6 +48,10 @@ vi.mock("../../src/tunelore/weekly/run", () => ({
   runWeeklyBuild: vi.fn().mockResolvedValue(undefined),
   defaultWeeklyDeps: vi.fn(() => ({ syncReleases: vi.fn() })),
 }));
+vi.mock("../../src/tunelore/concerts/setlists", async (importOriginal) => ({
+  ...(await importOriginal()),
+  dedupeStoredLineups: vi.fn(async () => 0),
+}));
 vi.mock("../../src/tunelore/concerts/store", async (importOriginal) => ({
   ...(await importOriginal()),
   deleteDroppedEntries: vi.fn(async () => 0),

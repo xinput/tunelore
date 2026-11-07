@@ -5,6 +5,7 @@
  * hide unrelated stages). Ported from Medialore `app/concerts/sync.py`.
  */
 import { logger } from "../../tools/logger";
+import { normName } from "../events/eventim";
 import { ConcertEventModel, ConcertModel } from "../models";
 import { serverTimezone } from "./env";
 import {
@@ -17,7 +18,8 @@ import {
   type SfmSetlist,
 } from "./setlistfm";
 import { lastDay, localDate } from "./snapshot";
-import type { ConcertEvent, ParsedSetlist } from "./types";
+import { actName } from "./stats";
+import type { ConcertArtist, ConcertEvent, ParsedSetlist } from "./types";
 
 /** Days after the last day on which setlist.fm is checked again. */
 export const CHECK_OFFSETS = [1, 3, 7, 14, 30];
@@ -66,6 +68,59 @@ function keyed(raws: SfmSetlist[]): [string, SfmSetlist, ParsedSetlist][] {
     });
 }
 
+/**
+ * One lineup row per act: names that differ only in case, accents or "&"
+ * (Eventim "Erra", setlist.fm "ERRA") are merged in place. The kept row is the
+ * first one, headliner if any of them was, with the first non-empty mbid and
+ * the spelling of `preferred` (setlist.fm names, which key the setlists).
+ * True when the lineup changed.
+ */
+export function dedupeArtists(
+  artists: ConcertArtist[],
+  preferred: Iterable<string> = [],
+): boolean {
+  const spelling = new Map([...preferred].map((n) => [normName(n), n]));
+  const byName = new Map<string, ConcertArtist>();
+  const kept: ConcertArtist[] = [];
+  let changed = false;
+  for (const a of artists) {
+    const key = normName(a.name);
+    const first = byName.get(key);
+    if (!first) {
+      const row = { ...a };
+      byName.set(key, row);
+      kept.push(row);
+      continue;
+    }
+    changed = true;
+    first.headliner ||= a.headliner;
+    if (!first.mbid) first.mbid = a.mbid;
+  }
+  if (!changed) return false;
+  for (const row of kept)
+    row.name = spelling.get(normName(row.name)) ?? row.name;
+  artists.splice(0, artists.length, ...kept);
+  return true;
+}
+
+/** Lineups stored before dedupeArtists ran in the setlist sync; returns the events fixed. */
+export async function dedupeStoredLineups(): Promise<number> {
+  let fixed = 0;
+  const events = ConcertEventModel.find(
+    { "artists.1": { $exists: true } },
+    { artists: 1, setlists: 1 },
+  ).lean<(Pick<ConcertEvent, "artists" | "setlists"> & { _id: unknown })[]>();
+  for await (const e of events.cursor()) {
+    const artists = [...e.artists];
+    if (!dedupeArtists(artists, Object.keys(e.setlists ?? {}).map(actName))) {
+      continue;
+    }
+    await ConcertEventModel.updateOne({ _id: e._id }, { $set: { artists } });
+    fixed++;
+  }
+  return fixed;
+}
+
 /** Merge new setlists into the event; true when anything changed. */
 function merge(e: ConcertEvent, raws: SfmSetlist[]): boolean {
   let changed = false;
@@ -89,6 +144,9 @@ function merge(e: ConcertEvent, raws: SfmSetlist[]): boolean {
     if (newest && (!e.setlistsLastUpdated || newest > e.setlistsLastUpdated)) {
       e.setlistsLastUpdated = newest;
     }
+  }
+  if (dedupeArtists(e.artists, Object.keys(e.setlists).map(actName))) {
+    changed = true;
   }
   return changed;
 }

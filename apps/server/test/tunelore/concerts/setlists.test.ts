@@ -2,6 +2,8 @@ import { Types } from "mongoose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  dedupeArtists,
+  dedupeStoredLineups,
   isDue,
   promoteFestival,
   refreshSetlists,
@@ -238,5 +240,53 @@ describe("promoteFestival", () => {
     });
     await promoteFestival(e.key, new Date());
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe("dedupeArtists", () => {
+  const row = (name: string, headliner = false, mbid = "") => ({
+    name,
+    headliner,
+    mbid,
+  });
+
+  it("merges acts that differ only in case, keeping the headliner and setlist.fm's spelling", () => {
+    const artists = [
+      row("Erra", true),
+      row("Aviana"),
+      row("Currents"),
+      row("ERRA", false, "mbid-erra"),
+    ];
+    expect(dedupeArtists(artists, ["ERRA", "Currents"])).toBe(true);
+    expect(artists).toEqual([
+      row("ERRA", true, "mbid-erra"),
+      row("Aviana"),
+      row("Currents"),
+    ]);
+  });
+
+  it("leaves a lineup without duplicates alone", () => {
+    const artists = [row("Erra", true), row("Aviana")];
+    expect(dedupeArtists(artists, ["ERRA"])).toBe(false);
+    expect(artists).toEqual([row("Erra", true), row("Aviana")]);
+  });
+});
+
+describe("dedupeStoredLineups", () => {
+  it("fixes stored events with a duplicate act", async () => {
+    await ConcertEventModel.create(
+      eventDoc("eventim:9", {
+        artists: [
+          { name: "Erra", mbid: "", headliner: true },
+          { name: "ERRA", mbid: "", headliner: false },
+        ],
+      }),
+    );
+    expect(await dedupeStoredLineups()).toBe(1);
+    const e = await ConcertEventModel.findOne({ key: "eventim:9" }).lean();
+    expect(e?.artists.map((a) => [a.name, a.headliner])).toEqual([
+      ["Erra", true],
+    ]);
+    expect(await dedupeStoredLineups()).toBe(0);
   });
 });
