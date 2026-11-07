@@ -127,11 +127,10 @@ describe("concertStats", () => {
     ).toEqual(["E-Werk (Erlangen)", "E-Werk (Köln)"]);
   });
 
-  it("ignores planning and dropped entries and other users", async () => {
+  it("ignores planning entries and other users", async () => {
     const u = new Types.ObjectId();
     await concert(u, "eventim:1", {});
     await concert(u, "eventim:2", {}, "planning");
-    await concert(u, "eventim:3", {}, "dropped");
     await concert(new Types.ObjectId(), "eventim:4", {});
     expect((await concertStats(u))!.count).toBe(1);
   });

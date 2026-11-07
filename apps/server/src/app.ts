@@ -75,7 +75,7 @@ app.use(measureRequestDuration);
 app.use(
   cors({
     origin: corsValue ?? true,
-    methods: ["GET", "PUT", "POST", "DELETE"],
+    methods: ["GET", "PUT", "PATCH", "POST", "DELETE"],
     credentials: true,
   }),
 );

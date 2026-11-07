@@ -1,19 +1,8 @@
 import type {
   ConcertEventDto,
   ConcertListItemDto,
-  ConcertStatus,
   EventFeedItem,
 } from "../types";
-
-const LABELS: Record<ConcertStatus, string> = {
-  planning: "Planning",
-  completed: "Went",
-  dropped: "Dropped",
-};
-
-export function statusLabel(s: ConcertStatus): string {
-  return LABELS[s];
-}
 
 function localIsoDate(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");

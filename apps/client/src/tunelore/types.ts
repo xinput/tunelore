@@ -224,7 +224,8 @@ export interface WrappedPlaylistDto {
 
 // Concert tracking
 
-export type ConcertStatus = "planning" | "completed" | "dropped";
+/** "Did you go?" turns a past planned concert into "completed" or deletes it. */
+export type ConcertStatus = "planning" | "completed";
 
 export interface SetlistSongDto {
   name: string;
@@ -377,15 +378,6 @@ export interface LiveDto {
   /** Artists only. */
   songsHeard?: number;
   concerts: LiveConcertDto[];
-}
-
-export interface ImportSummaryDto {
-  imported: number;
-  updated: number;
-  skipped: number;
-  entriesByStatus: Record<ConcertStatus, number>;
-  posters: number;
-  warnings: string[];
 }
 
 /** Settings → Admin → Health (GET /tunelore/admin/health). */

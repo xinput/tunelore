@@ -9,7 +9,17 @@ import { concertStart } from "./status";
 
 import s from "./index.module.css";
 
-/** Planned concerts that are over: "Did you go?" marks them completed or dropped. */
+/** "I went" marks the concert as went; "Didn't go" removes it from My concerts. */
+export function answerDidYouGo(
+  entryId: string,
+  went: boolean,
+): Promise<unknown> {
+  return went
+    ? concertsApi.updateEntry(entryId, { status: "completed" })
+    : concertsApi.deleteEntry(entryId);
+}
+
+/** Planned concerts that are over: "Did you go?" (answerDidYouGo). */
 export default function DidYouGoCard({
   items,
   onAnswered,
@@ -21,9 +31,7 @@ export default function DidYouGoCard({
   const answer = async (item: ConcertListItemDto, went: boolean) => {
     setBusy(item.entry._id);
     try {
-      await concertsApi.updateEntry(item.entry._id, {
-        status: went ? "completed" : "dropped",
-      });
+      await answerDidYouGo(item.entry._id, went);
       onAnswered();
     } finally {
       setBusy(null);

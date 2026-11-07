@@ -1,4 +1,3 @@
-import { strToU8, zipSync } from "fflate";
 import sharp from "sharp";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,12 +118,21 @@ describe("concert routes", () => {
     const patched = await request(app)
       .patch(`/tunelore/concerts/entries/${t.body._id}`)
       .set("Cookie", cookie)
-      .send({ status: "dropped", score: 7, notes: "x" });
+      .send({ status: "completed", score: 7, notes: "x" });
     expect(patched.body).toMatchObject({
-      status: "dropped",
+      status: "completed",
       score: 7,
       notes: "x",
     });
+    // "dropped" is retired: "Didn't go" deletes the entry.
+    expect(
+      (
+        await request(app)
+          .patch(`/tunelore/concerts/entries/${t.body._id}`)
+          .set("Cookie", cookie)
+          .send({ status: "dropped" })
+      ).status,
+    ).toBe(400);
     expect(
       (
         await request(app)
@@ -348,40 +356,6 @@ describe("concert routes", () => {
         )
       ).status,
     ).toBe(404);
-  });
-
-  it("medialore import with wrong format returns 400", async () => {
-    const { cookie } = await login();
-    const bad = zipSync({
-      "manifest.json": strToU8(
-        JSON.stringify({ format: "x", version: 1, concerts: [] }),
-      ),
-    });
-    const r = await request(app)
-      .post("/tunelore/concerts/import/medialore")
-      .set("Cookie", cookie)
-      .attach("file", Buffer.from(bad), "x.zip");
-    expect(r.status).toBe(400);
-    expect(r.body.error).toMatch(/Medialore/);
-  });
-
-  it("medialore import returns the summary", async () => {
-    const { cookie } = await login();
-    const ok = zipSync({
-      "manifest.json": strToU8(
-        JSON.stringify({
-          format: "medialore-concerts",
-          version: 1,
-          concerts: [],
-        }),
-      ),
-    });
-    const r = await request(app)
-      .post("/tunelore/concerts/import/medialore")
-      .set("Cookie", cookie)
-      .attach("file", Buffer.from(ok), "x.zip");
-    expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ imported: 0, skipped: 0 });
   });
 
   it("setlist.fm import is 503 without a key and imports with one", async () => {
@@ -633,5 +607,17 @@ describe("manual concerts", () => {
       status: "completed",
     });
     expect((await put(cookie, "setlistfm:v_2010-04-14")).status).toBe(400);
+  });
+});
+
+describe("CORS", () => {
+  // The client is served from another origin; a method missing here fails
+  // silently in the browser (2026-11-07: every entry PATCH was refused).
+  it("allows PATCH in the preflight", async () => {
+    const r = await request(app)
+      .options("/tunelore/concerts/entries/x")
+      .set("Origin", "https://tunelore.example")
+      .set("Access-Control-Request-Method", "PATCH");
+    expect(r.headers["access-control-allow-methods"]).toContain("PATCH");
   });
 });

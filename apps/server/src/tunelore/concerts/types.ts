@@ -1,7 +1,8 @@
 import type { Types } from "mongoose";
 
 export type ConcertSource = "eventim" | "setlistfm" | "manual";
-export type ConcertStatus = "planning" | "completed" | "dropped";
+/** "Did you go?" turns a past planned concert into "completed" or deletes it. */
+export type ConcertStatus = "planning" | "completed";
 
 export interface ConcertArtist {
   name: string;

@@ -10,7 +10,6 @@ import {
   listingNote,
   scoreFromStars,
   starsFromScore,
-  statusLabel,
   whenLabel,
 } from "./status";
 
@@ -37,12 +36,6 @@ function item(
 const NOW = new Date(2026, 10, 1, 12); // 1 Nov 2026, local
 
 describe("concert status helpers", () => {
-  it("labels statuses", () => {
-    expect(statusLabel("planning")).toBe("Planning");
-    expect(statusLabel("completed")).toBe("Went");
-    expect(statusLabel("dropped")).toBe("Dropped");
-  });
-
   it("asks 'Did you go?' for planning concerts whose last day passed", () => {
     expect(isAwaitingAnswer(item("planning", "2026-10-31"), NOW)).toBe(true);
     expect(isAwaitingAnswer(item("planning", "2026-11-01"), NOW)).toBe(false);

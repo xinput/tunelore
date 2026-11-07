@@ -69,7 +69,7 @@ describe("fanStats seenLive", () => {
     for (const [key, status] of [
       ["eventim:1", "completed"],
       ["eventim:2", "completed"],
-      ["eventim:3", "dropped"],
+      ["eventim:3", "planning"],
     ] as const) {
       await ConcertEventModel.create(
         eventDoc(key, {

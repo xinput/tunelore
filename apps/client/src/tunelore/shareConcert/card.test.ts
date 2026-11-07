@@ -118,7 +118,7 @@ describe("concertNumber", () => {
   it("counts the concerts the user went to that year, oldest first", () => {
     const past = [
       item("c", "2026-10-02"),
-      item("x", "2026-09-01", "dropped"),
+      item("x", "2026-09-01", "planning"),
       item("b", "2026-05-01"),
       item("a", "2025-12-30"),
     ];
@@ -127,8 +127,10 @@ describe("concertNumber", () => {
     expect(concertNumber(past, "a")).toBe(1);
   });
 
-  it("is null for a concert the user did not go to", () => {
-    expect(concertNumber([item("x", "2026-09-01", "dropped")], "x")).toBeNull();
+  it("is null for a concert that is not marked as went yet", () => {
+    expect(
+      concertNumber([item("x", "2026-09-01", "planning")], "x"),
+    ).toBeNull();
   });
 });
 
@@ -178,13 +180,12 @@ describe("upcomingNumber", () => {
     item("old", "2025-06-01", "completed"),
     item("a", "2026-01-01", "completed"),
     item("b", "2026-06-01", "completed"),
-    item("x", "2026-09-01", "dropped"),
+    item("x", "2026-09-01", "planning"),
   ];
 
   it("counts the shows gone to and the ones ahead of it that year", () => {
     const upcoming = [
       item("late", "2026-12-20"),
-      item("skip", "2026-12-01", "dropped"),
       item("soon", "2026-11-14"),
       item("next", "2027-03-01"),
     ];
