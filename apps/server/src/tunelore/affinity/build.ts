@@ -15,18 +15,12 @@ import {
   affinityPlaylistName,
 } from "./naming";
 import { type AffinityPlaylistApi, writeAffinityPlaylist } from "./playlist";
-import { isSpokenWord } from "./spokenWord";
+import { isSpokenWord, SPOKEN_WORD_HEADROOM } from "./spokenWord";
 import {
   findAffinityById,
   setAffinityState,
   upsertAffinitySettings,
 } from "./store";
-
-/**
- * Extra rows fetched so ignored artists and spoken word can be dropped and nb
- * still met. One shared audiobook can fill dozens of rows (one per chapter).
- */
-const IGNORED_HEADROOM = 200;
 
 export class NoTracksError extends Error {
   constructor() {
@@ -113,7 +107,7 @@ export async function buildAffinityPlaylist(
       start,
       end,
       input.mode,
-      input.nb + IGNORED_HEADROOM,
+      input.nb + SPOKEN_WORD_HEADROOM,
     );
     const uris = rows
       // Minima ranks by the user who played a song least; minima 0 means

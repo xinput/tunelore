@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { isSpokenWord } from "../../../src/tunelore/affinity/spokenWord";
+import {
+  isSpokenWord,
+  isSpokenWordAlbum,
+  isSpokenWordArtist,
+  withoutSpokenWord,
+} from "../../../src/tunelore/affinity/spokenWord";
 
 const row = (track: string, album = "Album", genres: string[] = []) => ({
   track: { name: track },
@@ -44,5 +49,39 @@ describe("isSpokenWord", () => {
         artist: {},
       }),
     ).toBe(false);
+  });
+
+  it("checks albums by album name and artist genre only", () => {
+    expect(
+      isSpokenWordAlbum({
+        album: { name: "Der Schwarm (ungekürzt)" },
+        artist: {},
+      }),
+    ).toBe(true);
+    expect(
+      isSpokenWordAlbum({
+        album: { name: "Kapitel 1" },
+        artist: { genres: ["pop"] },
+      }),
+    ).toBe(false);
+  });
+
+  it("checks artists by genre", () => {
+    expect(isSpokenWordArtist({ genres: ["kinderhörspiel"] })).toBe(true);
+    expect(isSpokenWordArtist({ genres: ["german pop"] })).toBe(false);
+    expect(isSpokenWordArtist({})).toBe(false);
+  });
+
+  it("keeps the first nb rows that are not spoken word", () => {
+    const rows = [
+      row("Kapitel 1"),
+      row("Song A"),
+      row("Kapitel 2"),
+      row("Song B"),
+      row("Song C"),
+    ];
+    expect(
+      withoutSpokenWord(rows, isSpokenWord, 2).map((r) => r.track.name),
+    ).toEqual(["Song A", "Song B"]);
   });
 });

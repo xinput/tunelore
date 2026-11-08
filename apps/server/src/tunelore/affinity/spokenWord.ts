@@ -20,16 +20,42 @@ const ALBUM =
 /** Track names: "Kapitel 12", "Teil 3 - ...", "... - Chapter 4", "Folge 1". */
 const TRACK = /(^|[-–:(] *)(kapitel|chapter|teil|folge|episode) *\d+/i;
 
-export interface SpokenWordRow {
-  track: { name: string };
-  album: { name: string };
-  artist: { genres?: string[] };
+type Artist = { genres?: string[] };
+
+/** An artist with an audiobook, audio drama or podcast genre. */
+export function isSpokenWordArtist(artist: Artist): boolean {
+  return (artist.genres ?? []).some((g) => GENRE.test(g));
 }
 
-export function isSpokenWord(row: SpokenWordRow): boolean {
-  return (
-    TRACK.test(row.track.name) ||
-    ALBUM.test(row.album.name) ||
-    (row.artist.genres ?? []).some((g) => GENRE.test(g))
-  );
+/** An album row (Affinity by album): album name or artist genre. */
+export function isSpokenWordAlbum(row: {
+  album: { name: string };
+  artist: Artist;
+}): boolean {
+  return ALBUM.test(row.album.name) || isSpokenWordArtist(row.artist);
+}
+
+/** A song row (Affinity by song, the affinity playlist). */
+export function isSpokenWord(row: {
+  track: { name: string };
+  album: { name: string };
+  artist: Artist;
+}): boolean {
+  return TRACK.test(row.track.name) || isSpokenWordAlbum(row);
+}
+
+/**
+ * Rows fetched beyond the wanted count so spoken word can be dropped and the
+ * count still met. One shared audiobook can fill dozens of rows (one per
+ * chapter).
+ */
+export const SPOKEN_WORD_HEADROOM = 200;
+
+/** The first `nb` rows that are not spoken word. */
+export function withoutSpokenWord<T>(
+  rows: T[],
+  test: (row: NoInfer<T>) => boolean,
+  nb: number,
+): T[] {
+  return rows.filter((row) => !test(row)).slice(0, nb);
 }

@@ -38,6 +38,13 @@ import {
 import { uniq } from "../tools/misc";
 import { SpotifyRequest, LoggedRequest, Timesplit } from "../tools/types";
 import { toDate, toNumber } from "../tools/zod";
+import {
+  isSpokenWord,
+  isSpokenWordAlbum,
+  isSpokenWordArtist,
+  SPOKEN_WORD_HEADROOM,
+  withoutSpokenWord,
+} from "../tunelore/affinity/spokenWord";
 
 export const router = Router();
 
@@ -263,9 +270,9 @@ router.get(
       start,
       end,
       mode,
-      50,
+      50 + SPOKEN_WORD_HEADROOM,
     );
-    res.status(200).send(result);
+    res.status(200).send(withoutSpokenWord(result, isSpokenWord, 50));
   },
 );
 
@@ -286,8 +293,9 @@ router.get(
       start,
       end,
       mode,
+      50 + SPOKEN_WORD_HEADROOM,
     );
-    res.status(200).send(result);
+    res.status(200).send(withoutSpokenWord(result, isSpokenWordAlbum, 50));
   },
 );
 
@@ -308,8 +316,13 @@ router.get(
       start,
       end,
       mode,
+      50 + SPOKEN_WORD_HEADROOM,
     );
-    res.status(200).send(result);
+    res
+      .status(200)
+      .send(
+        withoutSpokenWord(result, (row) => isSpokenWordArtist(row.artist), 50),
+      );
   },
 );
 
@@ -454,9 +467,11 @@ router.post("/playlist/create", logged, withHttpClient, async (req, res) => {
       body.interval.start,
       body.interval.end,
       body.mode,
-      body.nb,
+      body.nb + SPOKEN_WORD_HEADROOM,
     );
-    spotifyIds = affinity.map((item) => item.track.id);
+    spotifyIds = withoutSpokenWord(affinity, isSpokenWord, body.nb).map(
+      (item) => item.track.id,
+    );
   } else if (body.type === "top-artist") {
     const [artist] = await getArtists([body.artistId]);
     if (!artist) {
