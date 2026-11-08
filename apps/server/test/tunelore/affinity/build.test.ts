@@ -132,6 +132,40 @@ describe("buildAffinityPlaylist", () => {
     expect(doc.lastTrackCount).toBe(10);
   });
 
+  it("leaves out audiobooks and audio dramas released as music", async () => {
+    const owner = await makeUser();
+    const other = await makeUser();
+    const ids = [owner._id, other._id];
+    await shared(ids, "t1", "a1", 9);
+    await TrackModel.updateOne(
+      { id: "t1" },
+      { name: "Kapitel 12 - Die Höhle" },
+    );
+    await shared(ids, "t2", "a2", 8);
+    await AlbumModel.updateOne(
+      { id: "al-t2" },
+      { name: "Der Schwarm (ungekürzt)" },
+    );
+    await shared(ids, "t3", "a3", 7);
+    await ArtistModel.updateOne({ id: "a3" }, { genres: ["hörspiel"] });
+    await shared(ids, "t4", "a4", 1);
+    const spotify = fakeSpotify();
+    await buildAffinityPlaylist(
+      owner,
+      {
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: CollaborativeMode.AVERAGE,
+        nb: 10,
+      },
+      spotify,
+      NOW,
+    );
+    expect(spotify.replacePlaylist).toHaveBeenCalledWith("pl-new", [
+      "spotify:track:t4",
+    ]);
+  });
+
   it("throws NoTracksError without touching Spotify or the stored playlist", async () => {
     const owner = await makeUser();
     const other = await makeUser();

@@ -15,14 +15,12 @@ import {
   affinityPlaylistName,
 } from "./naming";
 import { type AffinityPlaylistApi, writeAffinityPlaylist } from "./playlist";
+import { isSpokenWord, SPOKEN_WORD_HEADROOM } from "./spokenWord";
 import {
   findAffinityById,
   setAffinityState,
   upsertAffinitySettings,
 } from "./store";
-
-/** Extra rows fetched so ignored artists can be dropped and nb still met. */
-const IGNORED_HEADROOM = 50;
 
 export class NoTracksError extends Error {
   constructor() {
@@ -54,7 +52,8 @@ const running = new Set<string>();
 
 /**
  * Builds the playlist of `owner` for the selected users: ranks shared songs,
- * drops the owner's ignored artists, writes the playlist and stores the
+ * drops the owner's ignored artists and spoken word (audiobooks, audio dramas,
+ * podcasts released as music; see spokenWord.ts), writes the playlist and stores the
  * settings. A second build of the same playlist while one runs throws
  * BuildRunningError; an empty result throws NoTracksError before Spotify is
  * touched.
@@ -108,7 +107,7 @@ export async function buildAffinityPlaylist(
       start,
       end,
       input.mode,
-      input.nb + IGNORED_HEADROOM,
+      input.nb + SPOKEN_WORD_HEADROOM,
     );
     const uris = rows
       // Minima ranks by the user who played a song least; minima 0 means
@@ -117,7 +116,8 @@ export async function buildAffinityPlaylist(
       .filter(
         (row) =>
           (input.mode !== CollaborativeMode.MINIMA || row.minima > 0) &&
-          !ignored.ids.has(row.artist.id),
+          !ignored.ids.has(row.artist.id) &&
+          !isSpokenWord(row),
       )
       .slice(0, input.nb)
       .map((row) => `spotify:track:${row.track.id}`);

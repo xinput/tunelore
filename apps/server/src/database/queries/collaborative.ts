@@ -111,6 +111,7 @@ export const getCollaborativeBestAlbums = (
   start: Date,
   end: Date,
   mode: CollaborativeMode,
+  limit = 50,
 ) => {
   const users = _users.map((u) => new mongoose.Types.ObjectId(u));
   return InfosModel.aggregate([
@@ -180,7 +181,7 @@ export const getCollaborativeBestAlbums = (
           -1,
       },
     },
-    { $limit: 50 },
+    { $limit: limit },
     { $lookup: lightAlbumLookupPipeline("_id") },
     { $unwind: "$album" },
     { $lookup: lightArtistLookupPipeline("album.artists") },
@@ -193,6 +194,7 @@ export const getCollaborativeBestArtists = (
   start: Date,
   end: Date,
   mode: CollaborativeMode,
+  limit = 50,
 ) => {
   const users = _users.map((u) => new mongoose.Types.ObjectId(u));
   return InfosModel.aggregate([
@@ -263,7 +265,7 @@ export const getCollaborativeBestArtists = (
           -1,
       },
     },
-    { $limit: 50 },
+    { $limit: limit },
     { $lookup: lightArtistLookupPipeline("_id", false) },
     { $unwind: "$artist" },
   ]);
