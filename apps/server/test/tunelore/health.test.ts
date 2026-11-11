@@ -146,9 +146,15 @@ describe("GET /tunelore/admin/health", () => {
       blockedUntil: null,
       sentLastHour: expect.any(Number),
       sentLastDay: expect.any(Number),
-      importLastHour: expect.any(Number),
       bySource: expect.any(Array),
       topPaths: expect.any(Array),
+    });
+    expect(res.body.import).toMatchObject({
+      waitingPlays: 0,
+      waitingTracks: 0,
+      perDay: expect.any(Number),
+      perHour: expect.any(Number),
+      etaMs: null,
     });
     expect(res.body.jobs.map((j: { key: string }) => j.key)).toEqual([
       "job:releases",

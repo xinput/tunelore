@@ -1,7 +1,7 @@
 .root {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
 }
 
 .section {
@@ -35,7 +35,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  margin-top: 5px;
+  margin-top: 6px;
   flex-shrink: 0;
 }
 
@@ -90,6 +90,7 @@
 .rowText {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
 }
 
@@ -106,4 +107,125 @@
   color: var(--tl-danger);
   font-size: 0.9em;
   overflow-wrap: anywhere;
+}
+
+.faint {
+  color: var(--tl-text-faint);
+  font-size: 0.8em;
+}
+
+/* Overall status on top */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--tl-radius-control);
+  border: 1px solid var(--tl-border);
+}
+
+.banner_ok {
+  background: rgba(0, 229, 171, 0.08);
+}
+
+.banner_paused {
+  background: rgba(224, 166, 58, 0.1);
+}
+
+.banner_bad {
+  background: rgba(242, 109, 109, 0.1);
+}
+
+.bannerTitle {
+  font-weight: 600;
+}
+
+/* Label left, time or count right */
+.rowLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.when {
+  color: var(--tl-text-muted);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+
+.stack {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 6px;
+  gap: 2px;
+}
+
+.legend,
+.paths {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9em;
+}
+
+.legend li,
+.paths li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legendLabel {
+  flex: 1;
+  min-width: 0;
+}
+
+.legendCount {
+  margin-left: auto;
+  color: var(--tl-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tl-border-strong);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  background: var(--tl-teal);
+}
+
+.details {
+  margin-top: 4px;
+}
+
+/* Inside a wrapper: Safari before 17 ignores flex on <details> itself. */
+.detailsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.details summary {
+  cursor: pointer;
+  color: var(--tl-text-muted);
+  font-size: 0.9em;
 }

@@ -135,6 +135,25 @@ describe("enrichPendingPlays", () => {
     expect(r).toMatchObject({ looked: 1, waiting: 1, stoppedBy: "budget" });
   });
 
+  it("spends at most the per-run share of the hourly budget", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("a", "2020-01-01T09:00:00Z"),
+      play("b", "2020-01-01T10:00:00Z"),
+      play("c", "2020-01-01T11:00:00Z"),
+    ]);
+    let left = 100;
+    const d = deps({
+      budget: () => ({ left, blockedMs: 0, perRun: 2 * REQUESTS_PER_TRACK }),
+      storeTrack: async (_o, t) => {
+        left -= REQUESTS_PER_TRACK;
+        await storedTrack(t.id);
+      },
+    });
+    const r = await enrichPendingPlays(d);
+    expect(r).toMatchObject({ looked: 2, waiting: 1, stoppedBy: "budget" });
+  });
+
   it("stops at a 429 and keeps the plays pending", async () => {
     const user = await makeUser();
     await storePlays(user._id.toString(), [play("a", "2020-01-01T09:00:00Z")]);
