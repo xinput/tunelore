@@ -408,7 +408,6 @@ export interface HealthReportDto {
     } | null;
     sentLastHour: number;
     sentLastDay: number;
-    importLastHour: number;
     bySource: {
       source: string;
       label: string;
@@ -417,6 +416,20 @@ export interface HealthReportDto {
     }[];
     topPaths: { path: string; count: number }[];
   };
+  import: ImportStatusDto;
   jobs: HealthEntryDto[];
   users: HealthEntryDto[];
+}
+
+/** Track info for imported plays, as the server's importStatus reports it. */
+export interface ImportStatusDto {
+  waitingPlays: number;
+  waitingTracks: number;
+  perDay: number;
+  perHour: number;
+  usedLastHour: number;
+  usedLastDay: number;
+  tracksLastDay: number;
+  requestsPerTrack: number;
+  etaMs: number | null;
 }

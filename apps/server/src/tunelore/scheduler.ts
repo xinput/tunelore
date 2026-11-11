@@ -134,7 +134,7 @@ const pendingPlaysJob = withLock(
   async () => {
     await enrichPendingPlays();
   },
-  { key: "pending-plays", label: "Imported plays lookup" },
+  { key: "pending-plays", label: "History import" },
 );
 
 /** Track info for imported plays right after an import; skipped while a run is busy. */

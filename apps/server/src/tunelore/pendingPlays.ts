@@ -7,7 +7,10 @@
  * The import therefore stores plays of known tracks at once and parks the rest
  * as pending plays. enrichPendingPlays then looks those tracks up, most-played
  * first, only while its own Spotify requests of the last hour stay below 1/24
- * of IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Other
+ * of IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Each run
+ * (every 10 minutes) spends at most 1/6 of that hour's share, so the lookups
+ * are spread over the hour instead of one burst followed by 50 idle minutes
+ * (the hour is a sliding window: a burst only frees up an hour later). Other
  * traffic (polling, release radar) does not count: it would leave the import
  * nothing, and it goes first in the queue anyway. Plays from the
  * account-data export have no track id; theirs is a search key (nameMatch.ts)
@@ -58,6 +61,8 @@ export const REQUESTS_PER_SEARCH = 4;
 /** Pause between two track lookups of one run. */
 export const LOOKUP_PACE_MS = 2000;
 const HOUR_MS = 60 * 60 * 1000;
+/** enrichPendingPlays runs every 10 minutes (scheduler PENDING_PLAYS_TICK). */
+export const RUNS_PER_HOUR = 6;
 /** Tracks looked at per run; the hourly budget usually stops a run earlier. */
 const TRACKS_PER_RUN = 200;
 /**
@@ -166,8 +171,11 @@ export type EnrichDeps = {
   ) => Promise<SpotifyTrack | null>;
   /** Stores the track with its album and artists. */
   storeTrack: (owner: string, track: SpotifyTrack) => Promise<void>;
-  /** Import requests left this hour, and ms until a long 429 ends. */
-  budget: () => { left: number; blockedMs: number };
+  /**
+   * Import requests left this hour, ms until a long 429 ends, and the most
+   * one run may spend (unset: no limit per run).
+   */
+  budget: () => { left: number; blockedMs: number; perRun?: number };
   sleep?: (ms: number) => Promise<unknown>;
 };
 
@@ -192,6 +200,7 @@ export function defaultEnrichDeps(): EnrichDeps {
       left:
         perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
       blockedMs: spotifyHttpClientFactory.blockedForMs(),
+      perRun: Math.ceil(perHour / RUNS_PER_HOUR),
     }),
   };
 }
@@ -227,6 +236,20 @@ async function storeTrack(owner: string, track: SpotifyTrack) {
     });
   }
   await storeTrackAlbumArtist(related);
+}
+
+/** When each track of a run was looked up (found or gone), last 24 hours. */
+const lookups: number[] = [];
+
+function noteLookup(now = Date.now()) {
+  lookups.push(now);
+  while (lookups.length > 0 && lookups[0]! < now - 24 * HOUR_MS)
+    lookups.shift();
+}
+
+/** Tracks looked up within the last `windowMs`; counts start at the last restart. */
+export function lookupsWithin(windowMs: number, now = Date.now()) {
+  return lookups.filter((t) => t >= now - windowMs).length;
 }
 
 export type EnrichResult = {
@@ -304,14 +327,20 @@ export async function enrichPendingPlays(
 
   let tried = 0;
   let failuresInARow = 0;
+  const leftAtStart = deps.budget().left;
   for (const { _id: trackId, owner, trackName, artistName } of next) {
     const search = isSearchKey(trackId);
-    const { left, blockedMs } = deps.budget();
+    const cost = search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK;
+    const { left, blockedMs, perRun } = deps.budget();
     if (blockedMs > 0) {
       result.stoppedBy = "rate limit";
       break;
     }
-    if (left < (search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK)) {
+    const leftThisRun =
+      perRun === undefined
+        ? left
+        : Math.min(left, perRun - (leftAtStart - left));
+    if (leftThisRun < cost) {
       result.stoppedBy = "budget";
       break;
     }
@@ -322,12 +351,14 @@ export async function enrichPendingPlays(
         ? await deps.search(owner.toString(), trackName, artistName)
         : await deps.lookup(owner.toString(), trackId);
       if (!track) {
+        noteLookup();
         await PendingPlayModel.deleteMany({ trackId });
         result.gone += 1;
         failuresInARow = 0;
         continue;
       }
       await deps.storeTrack(owner.toString(), track);
+      noteLookup();
       result.looked += 1;
       result.added += await resolveTrack(trackId, track);
       failuresInARow = 0;
@@ -353,6 +384,15 @@ export async function enrichPendingPlays(
     `[import] Track info: ${result.looked} tracks from Spotify, ${result.added} plays added, ${result.gone} tracks gone, ${result.waiting} plays still waiting (stopped: ${result.stoppedBy})`,
   );
   return result;
+}
+
+/** All pending plays and their distinct tracks, for Health. */
+export async function pendingTotals() {
+  const [plays, tracks] = await Promise.all([
+    PendingPlayModel.countDocuments(),
+    PendingPlayModel.distinct("trackId").then((ids) => ids.length),
+  ]);
+  return { plays, tracks };
 }
 
 /** Pending plays of one user, for the import screen. */

@@ -2,6 +2,7 @@ import { UserModel } from "../database/Models";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
 import type { BlockCause } from "../tools/apis/queueHttpClient";
 import { logger } from "../tools/logger";
+import { getTuneloreEnv } from "./env";
 import {
   GlobalModel,
   HealthModel,
@@ -14,7 +15,12 @@ import {
   sendPush,
   type PushPayload,
 } from "./notifications";
-import { IMPORT_BUDGET } from "./pendingPlays";
+import {
+  IMPORT_BUDGET,
+  lookupsWithin,
+  pendingTotals,
+  REQUESTS_PER_TRACK,
+} from "./pendingPlays";
 import { getSettings } from "./settings";
 
 /** A job alerts after this many failed runs in a row. */
@@ -41,7 +47,7 @@ const SOURCE_LABELS: Record<string, string> = {
   poll: "Play polling",
   releases: "Release sync",
   weekly: "Weekly playlist build",
-  import: "Imported plays lookup and history import",
+  import: "History import",
   other: "Other (logins, pages, Sync now)",
 };
 
@@ -210,14 +216,63 @@ export interface HealthReport {
     } | null;
     sentLastHour: number;
     sentLastDay: number;
-    importLastHour: number;
     /** Requests since the last restart, by the job that sent them. */
     bySource: RequestCount[];
     /** Most requested endpoints in the last 24 hours (ids replaced). */
     topPaths: { path: string; count: number }[];
   };
+  /** Track info for imported plays (pendingPlays.ts). */
+  import: ImportStatus;
   jobs: HealthEntryDto[];
   users: HealthEntryDto[];
+}
+
+export interface ImportStatus {
+  /** Plays still waiting for track info, and their distinct tracks. */
+  waitingPlays: number;
+  waitingTracks: number;
+  /** IMPORT_SPOTIFY_REQUESTS_PER_DAY and its hourly share. */
+  perDay: number;
+  perHour: number;
+  usedLastHour: number;
+  usedLastDay: number;
+  /** Tracks looked up in the last 24 hours (since the last restart). */
+  tracksLastDay: number;
+  /** Measured requests per track, or the worst case before enough lookups. */
+  requestsPerTrack: number;
+  /** Estimated time until every waiting track is looked up; null when none wait. */
+  etaMs: number | null;
+}
+
+/** Lookups needed before the measured requests per track replaces the worst case. */
+const MIN_LOOKUPS_FOR_RATE = 10;
+
+export async function importStatus(now = Date.now()): Promise<ImportStatus> {
+  const perDay = getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY;
+  const { plays, tracks } = await pendingTotals();
+  const usedLastDay = spotifyHttpClientFactory.sentWithin(
+    24 * HOUR_MS,
+    IMPORT_BUDGET,
+  );
+  const tracksLastDay = lookupsWithin(24 * HOUR_MS, now);
+  const requestsPerTrack =
+    tracksLastDay >= MIN_LOOKUPS_FOR_RATE
+      ? Math.max(1, usedLastDay / tracksLastDay)
+      : REQUESTS_PER_TRACK;
+  return {
+    waitingPlays: plays,
+    waitingTracks: tracks,
+    perDay,
+    perHour: Math.ceil(perDay / 24),
+    usedLastHour: spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
+    usedLastDay,
+    tracksLastDay,
+    requestsPerTrack: Math.round(requestsPerTrack * 10) / 10,
+    etaMs:
+      tracks === 0
+        ? null
+        : Math.round(((tracks * requestsPerTrack) / perDay) * 24 * HOUR_MS),
+  };
 }
 
 export type HealthEntryDto = Omit<HealthEntry, "kind"> & {
@@ -284,11 +339,8 @@ export async function healthReport(now = Date.now()): Promise<HealthReport> {
       topPaths,
       sentLastHour: spotifyHttpClientFactory.sentWithin(HOUR_MS),
       sentLastDay: spotifyHttpClientFactory.sentWithin(24 * HOUR_MS),
-      importLastHour: spotifyHttpClientFactory.sentWithin(
-        HOUR_MS,
-        IMPORT_BUDGET,
-      ),
     },
+    import: await importStatus(now),
     jobs: entries.filter((e) => e.kind === "job").map(dto),
     users: entries.filter((e) => e.kind === "user").map(dto),
   };
