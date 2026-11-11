@@ -416,7 +416,8 @@ export interface HealthReportDto {
     }[];
     topPaths: { path: string; count: number }[];
   };
-  import: ImportStatusDto;
+  /** null when the server could not load it. */
+  import: ImportStatusDto | null;
   jobs: HealthEntryDto[];
   users: HealthEntryDto[];
 }
@@ -427,9 +428,14 @@ export interface ImportStatusDto {
   waitingTracks: number;
   perDay: number;
   perHour: number;
+  /** null: the budget is too small to split, runs keep to the hourly share. */
+  perRun: number | null;
+  runEveryMinutes: number;
   usedLastHour: number;
   usedLastDay: number;
   tracksLastDay: number;
   requestsPerTrack: number;
+  /** Songs the budget looks up per hour; 0 when it is too small for any. */
+  tracksPerHour: number;
   etaMs: number | null;
 }

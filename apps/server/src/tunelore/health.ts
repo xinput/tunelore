@@ -2,7 +2,6 @@ import { UserModel } from "../database/Models";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
 import type { BlockCause } from "../tools/apis/queueHttpClient";
 import { logger } from "../tools/logger";
-import { getTuneloreEnv } from "./env";
 import {
   GlobalModel,
   HealthModel,
@@ -17,9 +16,12 @@ import {
 } from "./notifications";
 import {
   IMPORT_BUDGET,
-  lookupsWithin,
+  importBudget,
+  lookupStats,
+  PENDING_PLAYS_EVERY_MINUTES,
   pendingTotals,
   REQUESTS_PER_TRACK,
+  tracksPerHour,
 } from "./pendingPlays";
 import { getSettings } from "./settings";
 
@@ -221,8 +223,8 @@ export interface HealthReport {
     /** Most requested endpoints in the last 24 hours (ids replaced). */
     topPaths: { path: string; count: number }[];
   };
-  /** Track info for imported plays (pendingPlays.ts). */
-  import: ImportStatus;
+  /** Track info for imported plays (pendingPlays.ts); null when it failed to load. */
+  import: ImportStatus | null;
   jobs: HealthEntryDto[];
   users: HealthEntryDto[];
 }
@@ -231,16 +233,21 @@ export interface ImportStatus {
   /** Plays still waiting for track info, and their distinct tracks. */
   waitingPlays: number;
   waitingTracks: number;
-  /** IMPORT_SPOTIFY_REQUESTS_PER_DAY and its hourly share. */
+  /** IMPORT_SPOTIFY_REQUESTS_PER_DAY, its hourly share and the share of one run. */
   perDay: number;
   perHour: number;
+  /** null: the budget is too small to split, runs keep to the hourly share. */
+  perRun: number | null;
+  runEveryMinutes: number;
   usedLastHour: number;
   usedLastDay: number;
   /** Tracks looked up in the last 24 hours (since the last restart). */
   tracksLastDay: number;
-  /** Measured requests per track, or the worst case before enough lookups. */
+  /** Measured requests per found track, or the worst case before enough lookups. */
   requestsPerTrack: number;
-  /** Estimated time until every waiting track is looked up; null when none wait. */
+  /** Tracks the budget looks up per hour; 0 when it is too small for any. */
+  tracksPerHour: number;
+  /** Estimated time until every waiting track is looked up; null when none wait or none can be looked up. */
   etaMs: number | null;
 }
 
@@ -248,31 +255,45 @@ export interface ImportStatus {
 const MIN_LOOKUPS_FOR_RATE = 10;
 
 export async function importStatus(now = Date.now()): Promise<ImportStatus> {
-  const perDay = getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY;
+  const budget = importBudget();
   const { plays, tracks } = await pendingTotals();
-  const usedLastDay = spotifyHttpClientFactory.sentWithin(
-    24 * HOUR_MS,
-    IMPORT_BUDGET,
-  );
-  const tracksLastDay = lookupsWithin(24 * HOUR_MS, now);
+  const stats = lookupStats(24 * HOUR_MS, now);
+  // Only found tracks: failed lookups and gone tracks (one request) would skew it.
   const requestsPerTrack =
-    tracksLastDay >= MIN_LOOKUPS_FOR_RATE
-      ? Math.max(1, usedLastDay / tracksLastDay)
+    stats.found >= MIN_LOOKUPS_FOR_RATE && stats.requestsPerFound !== null
+      ? Math.max(1, stats.requestsPerFound)
       : REQUESTS_PER_TRACK;
+  const perHourTracks = tracksPerHour(budget, requestsPerTrack);
   return {
     waitingPlays: plays,
     waitingTracks: tracks,
-    perDay,
-    perHour: Math.ceil(perDay / 24),
+    perDay: budget.perDay,
+    perHour: budget.perHour,
+    perRun: budget.perRun,
+    runEveryMinutes: PENDING_PLAYS_EVERY_MINUTES,
     usedLastHour: spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
-    usedLastDay,
-    tracksLastDay,
+    usedLastDay: spotifyHttpClientFactory.sentWithin(
+      24 * HOUR_MS,
+      IMPORT_BUDGET,
+    ),
+    tracksLastDay: stats.tracks,
     requestsPerTrack: Math.round(requestsPerTrack * 10) / 10,
+    tracksPerHour: perHourTracks,
     etaMs:
-      tracks === 0
+      tracks === 0 || perHourTracks === 0
         ? null
-        : Math.round(((tracks * requestsPerTrack) / perDay) * 24 * HOUR_MS),
+        : Math.round((tracks / perHourTracks) * HOUR_MS),
   };
+}
+
+/** importStatus, or null when its queries fail: the rest of Health still loads. */
+async function importStatusOrNull(now: number) {
+  try {
+    return await importStatus(now);
+  } catch (e) {
+    logger.warn("[health] Import status failed", e);
+    return null;
+  }
 }
 
 export type HealthEntryDto = Omit<HealthEntry, "kind"> & {
@@ -340,7 +361,7 @@ export async function healthReport(now = Date.now()): Promise<HealthReport> {
       sentLastHour: spotifyHttpClientFactory.sentWithin(HOUR_MS),
       sentLastDay: spotifyHttpClientFactory.sentWithin(24 * HOUR_MS),
     },
-    import: await importStatus(now),
+    import: await importStatusOrNull(now),
     jobs: entries.filter((e) => e.kind === "job").map(dto),
     users: entries.filter((e) => e.kind === "user").map(dto),
   };

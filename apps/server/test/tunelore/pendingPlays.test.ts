@@ -6,12 +6,18 @@ import { HttpError } from "../../src/tools/apis/queueHttpClient";
 import { PendingPlayModel } from "../../src/tunelore/models";
 import { searchKey } from "../../src/tunelore/nameMatch";
 import {
+  clearLookupStats,
   type EnrichDeps,
   enrichPendingPlays,
   type ImportedPlay,
+  importBudget,
+  lookupStats,
   MAX_FAILURES_IN_A_ROW,
+  pendingTotals,
+  REQUESTS_PER_SEARCH,
   REQUESTS_PER_TRACK,
   storePlays,
+  tracksPerHour,
 } from "../../src/tunelore/pendingPlays";
 import { makeUser, playTrack } from "./helpers";
 import { useMemoryMongo } from "./helpers";
@@ -142,16 +148,73 @@ describe("enrichPendingPlays", () => {
       play("b", "2020-01-01T10:00:00Z"),
       play("c", "2020-01-01T11:00:00Z"),
     ]);
-    let left = 100;
+    let spent = 0;
     const d = deps({
-      budget: () => ({ left, blockedMs: 0, perRun: 2 * REQUESTS_PER_TRACK }),
+      // Requests of an hour ago expire as fast as this run sends new ones:
+      // `left` stays the same, only the run's own count shows the spend.
+      budget: () => ({
+        left: 100,
+        blockedMs: 0,
+        perRun: 2 * REQUESTS_PER_TRACK,
+        spentThisRun: spent,
+      }),
       storeTrack: async (_o, t) => {
-        left -= REQUESTS_PER_TRACK;
+        spent += REQUESTS_PER_TRACK;
         await storedTrack(t.id);
       },
     });
     const r = await enrichPendingPlays(d);
     expect(r).toMatchObject({ looked: 2, waiting: 1, stoppedBy: "budget" });
+  });
+
+  it("skips a search the run cannot pay for and looks up a cheaper track", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      {
+        trackId: searchKey("Song", "Band"),
+        playedAt: new Date("2020-01-01T09:00:00Z"),
+        trackName: "Song",
+        artistName: "Band",
+      },
+      {
+        trackId: searchKey("Song", "Band"),
+        playedAt: new Date("2020-01-02T09:00:00Z"),
+        trackName: "Song",
+        artistName: "Band",
+      },
+      play("a", "2020-01-01T10:00:00Z"),
+    ]);
+    const d = deps({
+      budget: () => ({
+        left: 100,
+        blockedMs: 0,
+        perRun: REQUESTS_PER_TRACK,
+        spentThisRun: 0,
+      }),
+    });
+    const r = await enrichPendingPlays(d);
+    expect(d.search).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ looked: 1, waiting: 2, stoppedBy: "budget" });
+  });
+
+  it("records the requests of found tracks only", async () => {
+    clearLookupStats();
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("a", "2020-01-01T09:00:00Z"),
+      play("gone", "2020-01-01T10:00:00Z"),
+    ]);
+    const d = deps({
+      lookup: vi.fn(async (_o: string, id: string) =>
+        id === "gone" ? null : spotifyTrack(id),
+      ),
+    });
+    await enrichPendingPlays(d);
+    expect(lookupStats(60_000)).toEqual({
+      tracks: 2,
+      found: 1,
+      requestsPerFound: REQUESTS_PER_TRACK,
+    });
   });
 
   it("stops at a 429 and keeps the plays pending", async () => {
@@ -264,5 +327,54 @@ describe("storePlays sameAs", () => {
       },
     ]);
     expect(r).toEqual({ stored: 0, waiting: 0, duplicates: 1 });
+  });
+});
+
+describe("importBudget", () => {
+  it("splits the hourly share over the runs", () => {
+    expect(importBudget(2000)).toEqual({
+      perDay: 2000,
+      perHour: 84,
+      perRun: 14,
+    });
+  });
+
+  it("keeps to the hourly share when one run could not pay for a search", () => {
+    expect(importBudget(400)).toEqual({
+      perDay: 400,
+      perHour: 17,
+      perRun: null,
+    });
+  });
+});
+
+describe("tracksPerHour", () => {
+  it("counts whole lookups per run", () => {
+    // 14 requests a run: 4 lookups of 3, six runs an hour.
+    expect(tracksPerHour(importBudget(2000), REQUESTS_PER_TRACK)).toBe(24);
+  });
+
+  it("counts whole lookups of the hourly share when runs are not split", () => {
+    expect(tracksPerHour(importBudget(400), REQUESTS_PER_TRACK)).toBe(5);
+  });
+
+  it("is 0 when the budget cannot pay for one lookup", () => {
+    expect(tracksPerHour(importBudget(24), REQUESTS_PER_SEARCH)).toBe(0);
+  });
+});
+
+describe("pendingTotals", () => {
+  it("counts pending plays and their distinct tracks", async () => {
+    const user = await makeUser();
+    await storePlays(user._id.toString(), [
+      play("a", "2020-01-01T09:00:00Z"),
+      play("a", "2020-01-02T09:00:00Z"),
+      play("b", "2020-01-01T10:00:00Z"),
+    ]);
+    expect(await pendingTotals()).toEqual({ plays: 3, tracks: 2 });
+  });
+
+  it("is zero without pending plays", async () => {
+    expect(await pendingTotals()).toEqual({ plays: 0, tracks: 0 });
   });
 });
