@@ -8,12 +8,7 @@ import type {
   HealthReportDto,
   ImportStatusDto,
 } from "../types";
-import {
-  overallStatus,
-  roughDuration,
-  songsPerHour,
-  type Tone,
-} from "./healthSummary";
+import { overallStatus, roughDuration, type Tone } from "./healthSummary";
 import { formatDuration, relativeTime } from "./relativeTime";
 
 import s from "./HealthCard.module.css";
@@ -197,9 +192,18 @@ function SpotifySection({ spotify }: { spotify: HealthReportDto["spotify"] }) {
   );
 }
 
-function ImportSection({ status }: { status: ImportStatusDto }) {
+function ImportSection({ status }: { status: ImportStatusDto | null }) {
+  if (status === null) {
+    return (
+      <section className={s.section}>
+        <Text element="h4" size="normal" className={s.sectionTitle}>
+          History import
+        </Text>
+        <span className={s.meta}>Could not load the import status.</span>
+      </section>
+    );
+  }
   if (status.waitingTracks === 0 && status.usedLastDay === 0) return null;
-  const perHour = songsPerHour(status);
   return (
     <section className={s.section}>
       <Text element="h4" size="normal" className={s.sectionTitle}>
@@ -216,8 +220,9 @@ function ImportSection({ status }: { status: ImportStatusDto }) {
               ` (${n(status.waitingPlays)} plays)`}
           </span>
           <span className={s.meta}>
-            About {n(perHour)} songs per hour, done in{" "}
-            {status.etaMs === null ? "–" : roughDuration(status.etaMs)}.
+            {status.tracksPerHour === 0 || status.etaMs === null
+              ? "The budget is too small to look up any song; raise IMPORT_SPOTIFY_REQUESTS_PER_DAY."
+              : `About ${n(status.tracksPerHour)} songs per hour, done in ${roughDuration(status.etaMs)}.`}
           </span>
         </>
       )}
@@ -230,8 +235,11 @@ function ImportSection({ status }: { status: ImportStatusDto }) {
       <Meter used={status.usedLastHour} total={status.perHour} />
       <span className={s.faint}>
         {n(status.perDay)} requests a day (IMPORT_SPOTIFY_REQUESTS_PER_DAY),
-        spread over runs every 10 minutes. A song costs about{" "}
-        {status.requestsPerTrack} requests (track, album, artist if new).
+        {status.perRun === null
+          ? ` checked every ${status.runEveryMinutes} minutes, too few to spread over the runs.`
+          : ` spread over runs every ${status.runEveryMinutes} minutes.`}{" "}
+        A song costs about {status.requestsPerTrack} requests (track, album,
+        artist if new).
       </span>
     </section>
   );

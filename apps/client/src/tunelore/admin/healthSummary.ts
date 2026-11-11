@@ -1,4 +1,4 @@
-import type { HealthReportDto, ImportStatusDto } from "../types";
+import type { HealthReportDto } from "../types";
 
 export type Tone = "ok" | "paused" | "bad";
 
@@ -37,9 +37,4 @@ export function roughDuration(ms: number): string {
   }
   const d = Math.round(hours / 24);
   return `about ${d} days`;
-}
-
-/** Songs the import looks up per hour at the current budget. */
-export function songsPerHour(status: ImportStatusDto): number {
-  return Math.max(1, Math.floor(status.perHour / status.requestsPerTrack));
 }

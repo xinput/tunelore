@@ -19,7 +19,10 @@ import {
 } from "./health";
 import { getGlobal, tuneloreModels } from "./models";
 import { initVapid } from "./notifications";
-import { enrichPendingPlays } from "./pendingPlays";
+import {
+  enrichPendingPlays,
+  PENDING_PLAYS_EVERY_MINUTES,
+} from "./pendingPlays";
 import { runReleaseSync } from "./releases";
 import { fillMissingSettings } from "./settings";
 import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
@@ -35,7 +38,7 @@ const SETLIST_TICK = "0 4 * * *";
 const POSTER_TICK = "30 4 * * *";
 const SETLISTFM_IMPORT_TICK = "45 4 * * *";
 // Imported plays waiting for track info; each run stays in the hourly budget.
-const PENDING_PLAYS_TICK = "*/10 * * * *";
+const PENDING_PLAYS_TICK = `*/${PENDING_PLAYS_EVERY_MINUTES} * * * *`;
 
 const releaseLock = new Lock("Tunelore_ReleaseSync");
 const eventLock = new Lock("Tunelore_EventSync");

@@ -10,7 +10,9 @@
  * of IMPORT_SPOTIFY_REQUESTS_PER_DAY, and stops at the first 429. Each run
  * (every 10 minutes) spends at most 1/6 of that hour's share, so the lookups
  * are spread over the hour instead of one burst followed by 50 idle minutes
- * (the hour is a sliding window: a burst only frees up an hour later). Other
+ * (the hour is a sliding window: a burst only frees up an hour later). When
+ * that share cannot pay for the dearest lookup, runs only keep to the hourly
+ * budget, or the import would never move (see importBudget). Other
  * traffic (polling, release radar) does not count: it would leave the import
  * nothing, and it goes first in the queue anyway. Plays from the
  * account-data export have no track id; theirs is a search key (nameMatch.ts)
@@ -61,8 +63,9 @@ export const REQUESTS_PER_SEARCH = 4;
 /** Pause between two track lookups of one run. */
 export const LOOKUP_PACE_MS = 2000;
 const HOUR_MS = 60 * 60 * 1000;
-/** enrichPendingPlays runs every 10 minutes (scheduler PENDING_PLAYS_TICK). */
-export const RUNS_PER_HOUR = 6;
+/** Minutes between two enrichPendingPlays runs; the scheduler's tick is built from it. */
+export const PENDING_PLAYS_EVERY_MINUTES = 10;
+export const RUNS_PER_HOUR = 60 / PENDING_PLAYS_EVERY_MINUTES;
 /** Tracks looked at per run; the hourly budget usually stops a run earlier. */
 const TRACKS_PER_RUN = 200;
 /**
@@ -172,10 +175,16 @@ export type EnrichDeps = {
   /** Stores the track with its album and artists. */
   storeTrack: (owner: string, track: SpotifyTrack) => Promise<void>;
   /**
-   * Import requests left this hour, ms until a long 429 ends, and the most
-   * one run may spend (unset: no limit per run).
+   * Import requests left this hour, ms until a long 429 ends, the most one
+   * run may spend (unset: no limit per run), and the import requests sent
+   * since `runStartedAt` (unset: the loop counts each lookup's worst case).
    */
-  budget: () => { left: number; blockedMs: number; perRun?: number };
+  budget: (runStartedAt: number) => {
+    left: number;
+    blockedMs: number;
+    perRun?: number;
+    spentThisRun?: number;
+  };
   sleep?: (ms: number) => Promise<unknown>;
 };
 
@@ -186,21 +195,73 @@ export const IMPORT_BUDGET = "import";
 const asImport = <T>(fn: () => Promise<T>) =>
   requestBudget.run(IMPORT_BUDGET, fn);
 
-export function defaultEnrichDeps(): EnrichDeps {
-  const perHour = Math.ceil(
-    getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY / 24,
+export type ImportBudget = {
+  /** IMPORT_SPOTIFY_REQUESTS_PER_DAY. */
+  perDay: number;
+  /** The import's share of one sliding hour. */
+  perHour: number;
+  /** The most one run may spend; null: runs only keep to the hourly share. */
+  perRun: number | null;
+};
+
+/**
+ * The import's request budget. A run stops at the first lookup its share
+ * cannot pay for, so a share below the dearest lookup (a search) would stop
+ * every run at the first search and the import would never finish; such small
+ * budgets keep to the hourly share only.
+ */
+export function importBudget(
+  perDay = getTuneloreEnv().IMPORT_SPOTIFY_REQUESTS_PER_DAY,
+): ImportBudget {
+  const perHour = Math.ceil(perDay / 24);
+  const perRun = Math.ceil(perHour / RUNS_PER_HOUR);
+  return {
+    perDay,
+    perHour,
+    perRun: perRun >= REQUESTS_PER_SEARCH ? perRun : null,
+  };
+}
+
+/**
+ * Tracks that `requests` pay for: a lookup only starts while its worst case
+ * still fits, and costs `avgCost` on average.
+ */
+function tracksFor(requests: number, avgCost: number, worstCost: number) {
+  if (requests < worstCost) return 0;
+  return Math.floor((requests - worstCost) / avgCost) + 1;
+}
+
+/** Tracks the import looks up per hour at `budget` and `avgCost` requests each. */
+export function tracksPerHour(budget: ImportBudget, avgCost: number) {
+  const cost = Math.max(1, avgCost);
+  const worst =
+    cost > REQUESTS_PER_TRACK ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK;
+  const hourly = tracksFor(budget.perHour, cost, worst);
+  if (budget.perRun === null) return hourly;
+  return Math.min(
+    hourly,
+    RUNS_PER_HOUR * tracksFor(budget.perRun, cost, worst),
   );
+}
+
+export function defaultEnrichDeps(): EnrichDeps {
+  const { perHour, perRun } = importBudget();
   return {
     lookup: (owner, trackId) =>
       asImport(() => new SpotifyAPI(owner).lookupTrack(trackId)),
     search: (owner, trackName, artistName) =>
       asImport(() => searchTrack(owner, trackName, artistName)),
     storeTrack: (owner, track) => asImport(() => storeTrack(owner, track)),
-    budget: () => ({
+    budget: (runStartedAt) => ({
       left:
         perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
       blockedMs: spotifyHttpClientFactory.blockedForMs(),
-      perRun: Math.ceil(perHour / RUNS_PER_HOUR),
+      perRun: perRun ?? undefined,
+      // sentWithin counts requests after now - window: from runStartedAt on.
+      spentThisRun: spotifyHttpClientFactory.sentWithin(
+        Date.now() - runStartedAt + 1,
+        IMPORT_BUDGET,
+      ),
     }),
   };
 }
@@ -238,18 +299,39 @@ async function storeTrack(owner: string, track: SpotifyTrack) {
   await storeTrackAlbumArtist(related);
 }
 
-/** When each track of a run was looked up (found or gone), last 24 hours. */
-const lookups: number[] = [];
+type Lookup = {
+  at: number;
+  /** Requests the lookup sent; only set for found tracks. */
+  requests?: number;
+};
 
-function noteLookup(now = Date.now()) {
-  lookups.push(now);
-  while (lookups.length > 0 && lookups[0]! < now - 24 * HOUR_MS)
-    lookups.shift();
+/** Finished lookups of the last 24 hours (found or gone), oldest first. */
+const lookups: Lookup[] = [];
+
+function noteLookup(requests?: number, now = Date.now()) {
+  lookups.push({ at: now, requests });
+  const firstKept = lookups.findIndex((l) => l.at >= now - 24 * HOUR_MS);
+  if (firstKept > 0) lookups.splice(0, firstKept);
 }
 
-/** Tracks looked up within the last `windowMs`; counts start at the last restart. */
-export function lookupsWithin(windowMs: number, now = Date.now()) {
-  return lookups.filter((t) => t >= now - windowMs).length;
+/**
+ * Tracks looked up within the last `windowMs`, and the average requests of
+ * those Spotify still had (null before any); counts start at the last restart.
+ */
+export function lookupStats(windowMs: number, now = Date.now()) {
+  const recent = lookups.filter((l) => l.at >= now - windowMs);
+  const found = recent.filter((l) => l.requests !== undefined);
+  const requests = found.reduce((sum, l) => sum + l.requests!, 0);
+  return {
+    tracks: recent.length,
+    found: found.length,
+    requestsPerFound: found.length > 0 ? requests / found.length : null,
+  };
+}
+
+/** For tests. */
+export function clearLookupStats() {
+  lookups.length = 0;
 }
 
 export type EnrichResult = {
@@ -327,40 +409,50 @@ export async function enrichPendingPlays(
 
   let tried = 0;
   let failuresInARow = 0;
-  const leftAtStart = deps.budget().left;
+  let skipped = false;
+  const runStartedAt = Date.now();
+  // Requests sent this run: measured when the deps can, else the worst cases.
+  let estimated = 0;
+  const spent = () => deps.budget(runStartedAt).spentThisRun ?? estimated;
   for (const { _id: trackId, owner, trackName, artistName } of next) {
     const search = isSearchKey(trackId);
     const cost = search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK;
-    const { left, blockedMs, perRun } = deps.budget();
+    const { left, blockedMs, perRun } = deps.budget(runStartedAt);
     if (blockedMs > 0) {
       result.stoppedBy = "rate limit";
       break;
     }
     const leftThisRun =
-      perRun === undefined
-        ? left
-        : Math.min(left, perRun - (leftAtStart - left));
-    if (leftThisRun < cost) {
+      perRun === undefined ? left : Math.min(left, perRun - spent());
+    if (leftThisRun < REQUESTS_PER_TRACK) {
       result.stoppedBy = "budget";
       break;
     }
+    // A search does not fit, but a cheaper track lookup further down may.
+    if (leftThisRun < cost) {
+      skipped = true;
+      continue;
+    }
     if (tried > 0) await sleep(LOOKUP_PACE_MS);
     tried += 1;
+    const spentBefore = spent();
+    estimated += cost;
     try {
       const track = search
         ? await deps.search(owner.toString(), trackName, artistName)
         : await deps.lookup(owner.toString(), trackId);
       if (!track) {
-        noteLookup();
         await PendingPlayModel.deleteMany({ trackId });
+        noteLookup();
         result.gone += 1;
         failuresInARow = 0;
         continue;
       }
       await deps.storeTrack(owner.toString(), track);
-      noteLookup();
-      result.looked += 1;
+      const requests = spent() - spentBefore;
       result.added += await resolveTrack(trackId, track);
+      noteLookup(requests);
+      result.looked += 1;
       failuresInARow = 0;
     } catch (e) {
       if (e instanceof HttpError && e.status === 429) {
@@ -379,6 +471,7 @@ export async function enrichPendingPlays(
     }
   }
 
+  if (result.stoppedBy === "done" && skipped) result.stoppedBy = "budget";
   result.waiting = await PendingPlayModel.countDocuments();
   logger.info(
     `[import] Track info: ${result.looked} tracks from Spotify, ${result.added} plays added, ${result.gone} tracks gone, ${result.waiting} plays still waiting (stopped: ${result.stoppedBy})`,
@@ -390,7 +483,13 @@ export async function enrichPendingPlays(
 export async function pendingTotals() {
   const [plays, tracks] = await Promise.all([
     PendingPlayModel.countDocuments(),
-    PendingPlayModel.distinct("trackId").then((ids) => ids.length),
+    // Counted in the database: distinct() returns every id in one document.
+    PendingPlayModel.aggregate<{ n: number }>([
+      { $group: { _id: "$trackId" } },
+      { $count: "n" },
+    ])
+      .allowDiskUse(true)
+      .then(([row]) => row?.n ?? 0),
   ]);
   return { plays, tracks };
 }

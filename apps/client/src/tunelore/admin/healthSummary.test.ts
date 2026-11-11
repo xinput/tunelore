@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { HealthEntryDto, HealthReportDto } from "../types";
-import { overallStatus, roughDuration, songsPerHour } from "./healthSummary";
+import { overallStatus, roughDuration } from "./healthSummary";
 
 const entry = (label: string, failuresInARow = 0): HealthEntryDto => ({
   key: label,
@@ -30,10 +30,13 @@ const report = (over: Partial<HealthReportDto> = {}): HealthReportDto => ({
     waitingTracks: 0,
     perDay: 2000,
     perHour: 84,
+    perRun: 14,
+    runEveryMinutes: 10,
     usedLastHour: 0,
     usedLastDay: 0,
     tracksLastDay: 0,
     requestsPerTrack: 2,
+    tracksPerHour: 42,
     etaMs: null,
   },
   jobs: [entry("Release sync")],
@@ -72,11 +75,5 @@ describe("roughDuration", () => {
     expect(roughDuration(20 * 60_000)).toBe("less than an hour");
     expect(roughDuration(3.2 * 3_600_000)).toBe("about 3 hours");
     expect(roughDuration(108 * 3_600_000)).toBe("about 5 days");
-  });
-});
-
-describe("songsPerHour", () => {
-  it("divides the hourly budget by the requests per song", () => {
-    expect(songsPerHour(report().import)).toBe(42);
   });
 });

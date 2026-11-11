@@ -10,7 +10,7 @@ import {
   USER_ALERT_AFTER,
   recordHealth,
 } from "../../src/tunelore/health";
-import { HealthModel } from "../../src/tunelore/models";
+import { HealthModel, PendingPlayModel } from "../../src/tunelore/models";
 import { withLock } from "../../src/tunelore/scheduler";
 import { authCookie, makeUser, useMemoryMongo } from "./helpers";
 
@@ -164,5 +164,25 @@ describe("GET /tunelore/admin/health", () => {
       failuresInARow: 1,
       lastError: "invalid_client",
     });
+  });
+
+  it("still loads when the import status fails", async () => {
+    const admin = await makeUser({ admin: true });
+    await recordHealth("job:releases", undefined, job());
+    const spy = vi
+      .spyOn(PendingPlayModel, "countDocuments")
+      .mockRejectedValue(new Error("timeout"));
+    try {
+      const res = await request(app)
+        .get("/tunelore/admin/health")
+        .set("Cookie", await authCookie(admin._id.toString()))
+        .expect(200);
+      expect(res.body.import).toBeNull();
+      expect(res.body.jobs.map((j: { key: string }) => j.key)).toEqual([
+        "job:releases",
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
