@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { Switch } from "@mui/material";
 
 import Text from "../../../components/Text";
 import TitleCard from "../../../components/TitleCard";
@@ -16,11 +16,11 @@ export default function AllowRegistration({
 }: AllowRegistrationProps) {
   const dispatch = useAppDispatch();
 
-  const allowRegistration = () => {
+  const allowRegistration = (checked: boolean) => {
     if (!settings) {
       return;
     }
-    dispatch(changeRegistrations(!settings.allowRegistrations));
+    dispatch(changeRegistrations(checked));
   };
 
   return (
@@ -28,9 +28,10 @@ export default function AllowRegistration({
       <SettingLine
         left={<Text size="normal">Allow new registrations</Text>}
         right={
-          <Button onClick={allowRegistration}>
-            {settings.allowRegistrations ? "YES" : "NO"}
-          </Button>
+          <Switch
+            checked={settings.allowRegistrations}
+            onChange={(_, checked) => allowRegistration(checked)}
+          />
         }
       />
     </TitleCard>

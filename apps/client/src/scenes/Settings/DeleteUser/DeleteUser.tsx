@@ -56,7 +56,11 @@ export default function DeleteUser() {
         <SettingLine
           key={user.id}
           left={user.username}
-          right={<Button onClick={() => askDelete(user.id)}>Delete</Button>}
+          right={
+            <Button color="error" onClick={() => askDelete(user.id)}>
+              Delete
+            </Button>
+          }
         />
       ))}
     </TitleCard>
