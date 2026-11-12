@@ -1,4 +1,4 @@
-import { Button } from "@mui/material";
+import { Switch } from "@mui/material";
 
 import Text from "../../../components/Text";
 import TitleCard from "../../../components/TitleCard";
@@ -14,13 +14,11 @@ interface EnableAffinityProps {
 export default function EnableAffinity({ settings }: EnableAffinityProps) {
   const dispatch = useAppDispatch();
 
-  console.log("affiinity", settings);
-
-  const handleEnable = () => {
+  const handleEnable = (checked: boolean) => {
     if (!settings) {
       return;
     }
-    dispatch(enableAffinity(!settings.allowAffinity)).catch(console.error);
+    dispatch(enableAffinity(checked)).catch(console.error);
   };
 
   return (
@@ -28,9 +26,10 @@ export default function EnableAffinity({ settings }: EnableAffinityProps) {
       <SettingLine
         left={<Text size="normal">Enable affinity feature</Text>}
         right={
-          <Button onClick={handleEnable}>
-            {settings.allowAffinity ? "YES" : "NO"}
-          </Button>
+          <Switch
+            checked={settings.allowAffinity}
+            onChange={(_, checked) => handleEnable(checked)}
+          />
         }
       />
     </TitleCard>
