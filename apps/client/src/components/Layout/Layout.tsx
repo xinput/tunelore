@@ -14,7 +14,9 @@ import MobileTopBar from "../../tunelore/design/MobileTopBar";
 import MoreSheet from "../../tunelore/design/MoreSheet";
 import { splitNav } from "../../tunelore/design/nav";
 import PullToRefresh from "../../tunelore/design/PullToRefresh";
+import PushBanner from "../../tunelore/design/PushBanner";
 import { useReleaseBadge } from "../../tunelore/design/useReleaseBadge";
+import { usePushRecheck } from "../../tunelore/usePushRecheck";
 import Text from "../Text";
 import { LayoutContext } from "./LayoutContext";
 import Sider from "./Sider";
@@ -39,6 +41,9 @@ export default function Layout({ children }: LayoutProps) {
   const links = useLinks();
   const isGuest = user?.isGuest ?? true;
   const releaseBadge = useReleaseBadge(isGuest);
+  // Guests and shared-link viewers have no account to register a device
+  // against, so they are never checked and never prompted.
+  const push = usePushRecheck(!isGuest && !publicToken);
 
   const mobileNav = Boolean(siderAllowed && siderIsDrawer && user);
   const { tabs, more } = splitNav(links, isGuest);
@@ -72,6 +77,11 @@ export default function Layout({ children }: LayoutProps) {
               <Text size="normal">You are viewing as guest</Text>
             </div>
           )}
+          <PushBanner
+            show={push.showBanner}
+            onTurnOn={() => void push.turnOn()}
+            onNotNow={() => void push.notNow()}
+          />
           {children}
         </section>
         {mobileNav && user && (

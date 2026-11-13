@@ -61,6 +61,21 @@ export async function enablePush(): Promise<
     if (permission === "default") return "dismissed";
     if (permission !== "granted") return "denied";
   }
+  return resubscribe();
+}
+
+/**
+ * Registers this device's push subscription with the server, without ever
+ * asking for permission — so it is safe to call outside a click handler, from
+ * the startup check. Creates a subscription when the browser has dropped it or
+ * when its key no longer matches the server's.
+ *
+ * Safe to call when the server already has the subscription:
+ * `POST /push/subscribe` upserts on the endpoint. That is the point — the
+ * server deletes a subscription when the push service answers 410, while the
+ * browser keeps holding a usable one, and nothing else ever notices.
+ */
+export async function resubscribe(): Promise<"enabled" | "unsupported"> {
   let registration = await navigator.serviceWorker.getRegistration();
   if (!registration) {
     try {
