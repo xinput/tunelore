@@ -36,6 +36,13 @@ export type RecommendDeps = {
   deezer: DeezerClient | null;
   spotify: Pick<SpotifyAPI, "searchTracks">;
   random: () => number;
+  /**
+   * Waits between two Spotify searches. A whole build searched back to back,
+   * which a 429 could not stop because `orElse` swallows it.
+   */
+  pause: () => Promise<unknown>;
+  /** True while a long 429 blocks every Spotify call. */
+  blocked: () => boolean;
 };
 
 type TopTrack = { title: string; artist: string };
@@ -147,8 +154,15 @@ export async function recommendTracks(
 
   const result: WeeklyTrack[] = [];
   const taken = new Set<string>();
+  let searched = 0;
   for (const artist of artists) {
     if (result.length >= limit) break;
+    if (deps.blocked()) {
+      logger.warn(
+        "Tunelore weekly: Spotify is rate limited, stopping recommendations",
+      );
+      break;
+    }
     const fresh = (await topTracksOf(artist, deps)).filter(
       (t) => !played.keys.has(trackKey(t.artist, t.title)),
     );
@@ -160,6 +174,11 @@ export async function recommendTracks(
     );
     for (const track of picks) {
       if (result.length >= limit) break;
+      // Paced like the release sync: a burst earned the whole app a 429.
+      if (searched > 0) await deps.pause();
+      // Checked after the pause: a block can start while this one waits.
+      if (deps.blocked()) break;
+      searched += 1;
       const match = pickSpotifyMatch(
         track.title,
         track.artist,

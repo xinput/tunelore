@@ -73,6 +73,8 @@ function deps(
     random: () => 0.5,
     syncReleases: vi.fn(async () => {}),
     now: () => NOW,
+    pause: async () => {},
+    blocked: () => false,
     ...overrides,
     spotifyFor,
   };

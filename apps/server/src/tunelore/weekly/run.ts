@@ -1,8 +1,10 @@
 import type { Types } from "mongoose";
 
 import { getAllUsers } from "../../database/queries/user";
+import { spotifyHttpClientFactory } from "../../tools/apis/queuedHttpClient.providers";
 import { SpotifyAPI } from "../../tools/apis/spotifyApi";
 import { logger } from "../../tools/logger";
+import { wait } from "../../tools/misc";
 import { getTuneloreEnv } from "../env";
 import type { TlSettings } from "../models";
 import { runReleaseSync } from "../releases";
@@ -29,6 +31,11 @@ const FALLBACK_SLACK = 5;
 /** Seeds for recommendations: top artists of the last 28 days. */
 const SEED_DAYS = 28;
 const SEED_COUNT = 15;
+/**
+ * Pause between two Spotify searches of the recommendations (1 request each),
+ * the same rate the release sync settled on after the 2026-11-02 day-long 429.
+ */
+export const WEEKLY_PACE_MS = 1500;
 
 export type WeeklySpotify = AlbumTracksApi &
   PlaylistApi &
@@ -41,6 +48,10 @@ export type WeeklyDeps = {
   random(): number;
   syncReleases(userId: Types.ObjectId): Promise<void>;
   now(): Date;
+  /** Waits between two Spotify searches of the recommendations. */
+  pause(): Promise<unknown>;
+  /** True while a long 429 blocks every Spotify call. */
+  blocked(): boolean;
 };
 
 export function defaultWeeklyDeps(): WeeklyDeps {
@@ -52,6 +63,8 @@ export function defaultWeeklyDeps(): WeeklyDeps {
     random: Math.random,
     syncReleases: (userId) => runReleaseSync({}, { userIds: [userId] }),
     now: () => new Date(),
+    pause: () => wait(WEEKLY_PACE_MS),
+    blocked: () => spotifyHttpClientFactory.blockedForMs() > 0,
   };
 }
 
@@ -119,7 +132,14 @@ async function buildForUser(
               played: await playedSince(userId, 90, now),
               limit: remaining,
             },
-            { lastfm, deezer, spotify, random: () => deps.random() },
+            {
+              lastfm,
+              deezer,
+              spotify,
+              random: () => deps.random(),
+              pause: () => deps.pause(),
+              blocked: () => deps.blocked(),
+            },
           ),
         )
       : [];

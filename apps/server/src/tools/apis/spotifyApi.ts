@@ -7,7 +7,7 @@ import { SpotifyTrack } from "../../database/schemas/track";
 import { logger } from "../logger";
 import { chunk } from "../misc";
 import { spotifyProvider } from "../oauth/Provider";
-import { HttpError } from "./queueHttpClient";
+import { HttpError, isBulkImport } from "./queueHttpClient";
 
 export interface SpotifyMe {
   id: string;
@@ -186,12 +186,24 @@ export class SpotifyAPI {
     return tracks;
   }
 
+  /**
+   * Tunelore: under the history import's budget this is bulk work, so it goes
+   * out at low priority (a 429 is handed back instead of sleeping the shared
+   * queue and blocking the app) and the 429 reaches the caller, which pays for
+   * it out of the import budget. Elsewhere it stays as it was: foreground
+   * priority, every error swallowed.
+   */
   async getAlbum(id: string) {
+    const bulk = isBulkImport();
     try {
       const client = await this.checkToken();
-      const res = await client.get(`/albums/${id}`);
+      const res = await client.get(
+        `/albums/${id}`,
+        bulk ? { priority: "low" } : undefined,
+      );
       return res.data as SpotifyAlbum;
-    } catch {
+    } catch (e) {
+      if (bulk && e instanceof HttpError && e.status === 429) throw e;
       return undefined;
     }
   }
@@ -205,12 +217,18 @@ export class SpotifyAPI {
     return albums;
   }
 
+  /** Tunelore: low priority and a 429 for the caller under the import budget; see `getAlbum`. */
   async getArtist(id: string) {
+    const bulk = isBulkImport();
     try {
       const client = await this.checkToken();
-      const res = await client.get(`/artists/${id}`);
+      const res = await client.get(
+        `/artists/${id}`,
+        bulk ? { priority: "low" } : undefined,
+      );
       return res.data as SpotifyArtist;
-    } catch {
+    } catch (e) {
+      if (bulk && e instanceof HttpError && e.status === 429) throw e;
       return undefined;
     }
   }
