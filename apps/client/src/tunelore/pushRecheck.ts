@@ -1,3 +1,5 @@
+import { tuneloreApi } from "./api";
+import { getDeviceId } from "./device";
 import type { PushSupport } from "./push";
 
 /** What this device has recorded; null = it has never answered. */
@@ -35,4 +37,26 @@ export function nextPushAction(input: {
   if (permission === "granted") return "repair";
   if (permission === "default") return "prompt";
   return "nothing";
+}
+
+/**
+ * Records this device's intent, so later startup checks honour it.
+ *
+ * Never throws. By the time this runs, push has already been turned on or off,
+ * so a caller must be able to tell "the switch failed" from "only the memory of
+ * the choice failed" and word its message accordingly. `skipped` means there is
+ * no device id, so there was nothing to key a decision on.
+ */
+export async function recordPushDecision(
+  decision: "enabled" | "declined",
+): Promise<"saved" | "failed" | "skipped"> {
+  const deviceId = getDeviceId();
+  if (deviceId === null) return "skipped";
+  try {
+    await tuneloreApi.setPushPrompt(deviceId, decision);
+    return "saved";
+  } catch (error) {
+    console.error("Could not record the push decision", error);
+    return "failed";
+  }
 }

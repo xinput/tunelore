@@ -19,7 +19,6 @@ import { useAppDispatch } from "../../services/redux/tools";
 import { getSpotifyLogUrl } from "../../services/tools";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
-import { getDeviceId } from "../device";
 import {
   currentPushState,
   disablePush,
@@ -27,6 +26,7 @@ import {
   isIos,
   pushSupport,
 } from "../push";
+import { recordPushDecision } from "../pushRecheck";
 import type { IntervalHours, SettingsPatch, SettingsResponse } from "../types";
 import HiddenConcerts from "./HiddenConcerts";
 import LinkBrowserSetting from "./LinkBrowserSetting";
@@ -148,18 +148,13 @@ export default function RadarSettings() {
   /**
    * Records this device's intent, so the startup check honours it.
    *
-   * Its own failure is reported separately: push itself has already been
-   * turned on or off by this point, so "Could not change push notifications"
-   * would be plain wrong. What is lost is only the memory of the choice, which
-   * means the startup check may revisit it.
+   * Its own failure is reported separately: push itself has already been turned
+   * on or off by this point, so "Could not change push notifications" would be
+   * plain wrong. What is lost is only the memory of the choice, which means the
+   * startup check may revisit it.
    */
   const recordDecision = async (decision: "enabled" | "declined") => {
-    const deviceId = getDeviceId();
-    if (deviceId === null) return;
-    try {
-      await tuneloreApi.setPushPrompt(deviceId, decision);
-    } catch (e) {
-      console.error(e);
+    if ((await recordPushDecision(decision)) === "failed") {
       dispatch(
         alertMessage({
           level: "error",

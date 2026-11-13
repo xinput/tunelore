@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { tuneloreApi } from "./api";
 import { getDeviceId } from "./device";
 import { enablePush, pushSupport, resubscribe } from "./push";
-import { nextPushAction } from "./pushRecheck";
+import { nextPushAction, recordPushDecision } from "./pushRecheck";
 
 /**
  * Once per page load, not once per mount: Layout re-renders on every route
@@ -14,13 +14,6 @@ let ran = false;
 /** Lets the tests start from a clean slate. */
 export function resetPushRecheck(): void {
   ran = false;
-}
-
-/** Records this device's intent, so later startup checks honour it. */
-async function record(decision: "enabled" | "declined"): Promise<void> {
-  const deviceId = getDeviceId();
-  if (deviceId === null) return;
-  await tuneloreApi.setPushPrompt(deviceId, decision);
 }
 
 /**
@@ -65,8 +58,8 @@ export async function turnOnPush(): Promise<void> {
     // "dismissed" means the browser's own prompt was closed without an answer.
     // That is not a decision, so nothing is recorded and the banner comes back
     // on the next load.
-    if (result === "enabled") await record("enabled");
-    if (result === "denied") await record("declined");
+    if (result === "enabled") await recordPushDecision("enabled");
+    if (result === "denied") await recordPushDecision("declined");
   } catch (error) {
     console.error("Could not turn push notifications on", error);
   }
@@ -75,7 +68,7 @@ export async function turnOnPush(): Promise<void> {
 /** The banner's "Not now". */
 export async function declinePush(): Promise<void> {
   try {
-    await record("declined");
+    await recordPushDecision("declined");
   } catch (error) {
     console.error("Could not record the push decision", error);
   }
