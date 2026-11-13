@@ -92,6 +92,8 @@ describe("recommendTracks", () => {
       deezer,
       spotify: fakeSpotify(),
       random: seeded(1),
+      pause: async () => {},
+      blocked: () => false,
     });
     expect(tracks).toHaveLength(6);
     for (const t of tracks) {
@@ -108,6 +110,8 @@ describe("recommendTracks", () => {
       deezer: null,
       spotify: fakeSpotify(),
       random: seeded(2),
+      pause: async () => {},
+      blocked: () => false,
     });
     expect(tracks.filter((t) => t.artistName === "X")).toHaveLength(2);
     expect(tracks.filter((t) => t.artistName === "Y")).toHaveLength(2);
@@ -119,6 +123,8 @@ describe("recommendTracks", () => {
       deezer: fakeDeezer({ Seed1: many("D", 5) }),
       spotify: fakeSpotify(),
       random: seeded(3),
+      pause: async () => {},
+      blocked: () => false,
     });
     expect(tracks.length).toBeGreaterThan(0);
   });
@@ -129,6 +135,8 @@ describe("recommendTracks", () => {
       deezer: null,
       spotify: fakeSpotify(),
       random: seeded(3),
+      pause: async () => {},
+      blocked: () => false,
     });
     expect(tracks.length).toBeGreaterThan(0);
   });
@@ -142,6 +150,8 @@ describe("recommendTracks", () => {
       deezer: fakeDeezer({ Seed1: many("D", 5) }),
       spotify: fakeSpotify(),
       random: seeded(4),
+      pause: async () => {},
+      blocked: () => false,
     });
     expect(tracks.length).toBeGreaterThan(0);
   });
@@ -164,6 +174,8 @@ describe("recommendTracks", () => {
         deezer: null,
         spotify: fakeSpotify(),
         random: seeded(5),
+        pause: async () => {},
+        blocked: () => false,
       },
     );
     expect(tracks.map((t) => t.title).sort()).toEqual(["Ok 2", "Ok 3"]);
@@ -176,6 +188,8 @@ describe("recommendTracks", () => {
         deezer: null,
         spotify: fakeSpotify(),
         random: seeded(seed),
+        pause: async () => {},
+        blocked: () => false,
       });
     const a = (await run(10)).map((t) => t.id);
     const b = (await run(99)).map((t) => t.id);
@@ -192,10 +206,64 @@ describe("recommendTracks", () => {
         deezer,
         spotify,
         random: seeded(6),
+        pause: async () => {},
+        blocked: () => false,
       }),
     ).toEqual([]);
     expect(lastfm.similarArtists).not.toHaveBeenCalled();
     expect(deezer.searchArtist).not.toHaveBeenCalled();
     expect(spotify.searchTracks).not.toHaveBeenCalled();
+  });
+  it("waits between two Spotify searches, but not before the first", async () => {
+    const lastfm = fakeLastfm({ Seed1: many("L", 5), Seed2: many("B", 5) });
+    const spotify = fakeSpotify();
+    const pause = vi.fn(async () => {});
+    const tracks = await recommendTracks(input(), {
+      lastfm,
+      deezer: null,
+      spotify,
+      random: seeded(7),
+      pause,
+      blocked: () => false,
+    });
+    expect(tracks.length).toBeGreaterThan(1);
+    expect(spotify.searchTracks.mock.calls.length).toBeGreaterThan(1);
+    expect(pause).toHaveBeenCalledTimes(
+      spotify.searchTracks.mock.calls.length - 1,
+    );
+  });
+
+  it("stops searching while a 429 blocks Spotify", async () => {
+    const lastfm = fakeLastfm({ Seed1: many("L", 5), Seed2: many("B", 5) });
+    const spotify = fakeSpotify();
+    expect(
+      await recommendTracks(input(), {
+        lastfm,
+        deezer: null,
+        spotify,
+        random: seeded(8),
+        pause: async () => {},
+        blocked: () => true,
+      }),
+    ).toEqual([]);
+    expect(spotify.searchTracks).not.toHaveBeenCalled();
+  });
+
+  it("stops at the first search once a block starts mid-build", async () => {
+    const lastfm = fakeLastfm({ Seed1: many("L", 5), Seed2: many("B", 5) });
+    const spotify = fakeSpotify();
+    let blocked = false;
+    const tracks = await recommendTracks(input(), {
+      lastfm,
+      deezer: null,
+      spotify,
+      random: seeded(9),
+      pause: async () => {
+        blocked = true;
+      },
+      blocked: () => blocked,
+    });
+    expect(spotify.searchTracks).toHaveBeenCalledTimes(1);
+    expect(tracks.length).toBeLessThanOrEqual(1);
   });
 });
