@@ -18,6 +18,16 @@ export type RequestPriority = "low" | "normal" | "high";
  */
 export const requestBudget = new AsyncLocalStorage<string>();
 
+/**
+ * Tunelore: requestBudget name of the history import's Spotify requests. Here
+ * rather than with the import, so the Spotify client can recognise bulk work
+ * without importing from the Tunelore layer.
+ */
+export const IMPORT_BUDGET = "import";
+
+/** Tunelore: true while the caller runs under the history import's budget. */
+export const isBulkImport = () => requestBudget.getStore() === IMPORT_BUDGET;
+
 interface HttpClientRequestConfig {
   method: string;
   url: string;

@@ -29,7 +29,11 @@ import {
   storeTrackAlbumArtist,
 } from "../spotify/dbTools";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
-import { HttpError, requestBudget } from "../tools/apis/queueHttpClient";
+import {
+  HttpError,
+  IMPORT_BUDGET,
+  requestBudget,
+} from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
@@ -189,7 +193,7 @@ export type EnrichDeps = {
 };
 
 /** requestBudget name of the import's Spotify requests. */
-export const IMPORT_BUDGET = "import";
+export { IMPORT_BUDGET };
 
 /** Runs `fn` with its Spotify requests counted toward the import budget. */
 const asImport = <T>(fn: () => Promise<T>) =>
