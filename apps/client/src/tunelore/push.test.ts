@@ -69,6 +69,12 @@ describe("resubscribe", () => {
 
     expect(tuneloreApi.subscribe).toHaveBeenCalledOnce();
     expect(subscribe).not.toHaveBeenCalled();
+    // Deliberately against spec 9.3's "skip the key fetch when a subscription
+    // already exists": keyMatches() cannot compare without the server key, and
+    // skipping the check means that after a VAPID key change the server prunes
+    // the unusable subscription on each 410 while this re-registers the same
+    // one on each load — a loop only the Radar toggle escapes.
+    expect(tuneloreApi.pushKey).toHaveBeenCalledOnce();
   });
 
   it("creates a subscription the browser dropped", async () => {

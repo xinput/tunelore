@@ -199,11 +199,21 @@ it.
 
 ### 9.3 Request cost — builder's call, settled here
 
-A healthy load costs one `GET /push/prompt` and one `POST /push/subscribe`.
-The `GET /push/key` is skipped when the browser already has a subscription,
-since the key is only needed to create one. No local caching of the result:
-the unconditional upsert is the mechanism that fixes the reported failure, so
-weakening it would defeat the feature.
+A healthy load costs one `GET /push/prompt`, one `GET /push/key` and one
+`POST /push/subscribe`. No local caching of the result: the unconditional
+upsert is the mechanism that fixes the reported failure, so weakening it would
+defeat the feature.
+
+**Amended 2026-11-13, during implementation.** This section originally said the
+`GET /push/key` was skipped when the browser already had a subscription, since
+the key is only needed to create one. That contradicts the requirement to
+re-create a subscription whose VAPID key no longer matches: `keyMatches()`
+cannot compare without the server's key. Skipping the fetch would mean that
+after a key change the server prunes the unusable subscription on each 410
+while the startup check re-registers the same unusable subscription on the
+next load — a loop whose only escape is the Radar toggle. The key is therefore
+always fetched, and `push.test.ts` asserts the call so the optimisation cannot
+be reintroduced by someone reading the original wording.
 
 ### 9.4 The banner — builder's call, settled here
 
