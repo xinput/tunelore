@@ -92,6 +92,20 @@ describe("push prompt", () => {
     expect(await PushPromptModel.countDocuments({})).toBe(0);
   });
 
+  // Review Focus 5 for the read side: the GET's query schema caps deviceId
+  // exactly as the POST's body schema does.
+  it.each([
+    ["empty", ""],
+    ["10000 characters", "x".repeat(10_000)],
+  ])("rejects a GET for a deviceId that is %s", async (_label, deviceId) => {
+    const { cookie } = await login();
+    await request(app)
+      .get("/tunelore/push/prompt")
+      .query({ deviceId })
+      .set("Cookie", cookie)
+      .expect(400);
+  });
+
   it("rejects an unknown decision", async () => {
     const { cookie } = await login();
     await request(app)

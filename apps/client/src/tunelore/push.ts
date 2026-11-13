@@ -76,6 +76,9 @@ export async function enablePush(): Promise<
  * browser keeps holding a usable one, and nothing else ever notices.
  */
 export async function resubscribe(): Promise<"enabled" | "unsupported"> {
+  // Guards itself rather than trusting callers: without this, a browser with
+  // no service worker gets a TypeError instead of "unsupported".
+  if (pushSupport() !== "supported") return "unsupported";
   let registration = await navigator.serviceWorker.getRegistration();
   if (!registration) {
     try {

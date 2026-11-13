@@ -113,6 +113,17 @@ describe("resubscribe", () => {
     expect(requestPermission).not.toHaveBeenCalled();
   });
 
+  it("reports unsupported when the browser has no service worker at all", async () => {
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (X11; Linux x86_64)",
+      maxTouchPoints: 0,
+    });
+
+    expect(await resubscribe()).toBe("unsupported");
+    expect(tuneloreApi.subscribe).not.toHaveBeenCalled();
+    expect(tuneloreApi.pushKey).not.toHaveBeenCalled();
+  });
+
   it("reports unsupported when the service worker will not register", async () => {
     vi.stubGlobal("navigator", {
       serviceWorker: {
