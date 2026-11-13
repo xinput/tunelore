@@ -19,6 +19,7 @@ import { useAppDispatch } from "../../services/redux/tools";
 import { getSpotifyLogUrl } from "../../services/tools";
 import { tuneloreApi } from "../api";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
+import { getDeviceId } from "../device";
 import {
   currentPushState,
   disablePush,
@@ -144,6 +145,13 @@ export default function RadarSettings() {
       return save(apply(v));
     };
 
+  /** Records this device's intent, so the startup check honours it. */
+  const recordDecision = async (decision: "enabled" | "declined") => {
+    const deviceId = getDeviceId();
+    if (deviceId === null) return;
+    await tuneloreApi.setPushPrompt(deviceId, decision);
+  };
+
   const togglePush = async (checked: boolean) => {
     setPushBusy(true);
     try {
@@ -151,6 +159,7 @@ export default function RadarSettings() {
         const result = await enablePush();
         setPushOn(result === "enabled");
         setPushDenied(result === "denied");
+        if (result === "enabled") await recordDecision("enabled");
         if (result === "dismissed") {
           dispatch(
             alertMessage({
@@ -162,6 +171,10 @@ export default function RadarSettings() {
       } else {
         await disablePush();
         setPushOn(false);
+        // disablePush() leaves Notification.permission at "granted", so
+        // without this row the startup check would read the opt-out as damage
+        // and silently turn push back on.
+        await recordDecision("declined");
       }
     } catch (e) {
       console.error(e);
