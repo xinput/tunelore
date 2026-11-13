@@ -83,13 +83,13 @@ describe("push prompt", () => {
     ["empty", ""],
     ["10000 characters", "x".repeat(10_000)],
   ])("rejects a deviceId that is %s", async (_label, deviceId) => {
-      const { cookie } = await login();
-      await request(app)
-        .post("/tunelore/push/prompt")
-        .set("Cookie", cookie)
-        .send({ deviceId, decision: "enabled" })
-        .expect(400);
-      expect(await PushPromptModel.countDocuments({})).toBe(0);
+    const { cookie } = await login();
+    await request(app)
+      .post("/tunelore/push/prompt")
+      .set("Cookie", cookie)
+      .send({ deviceId, decision: "enabled" })
+      .expect(400);
+    expect(await PushPromptModel.countDocuments({})).toBe(0);
   });
 
   it("rejects an unknown decision", async () => {
