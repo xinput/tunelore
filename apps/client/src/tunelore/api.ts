@@ -74,6 +74,15 @@ export const tuneloreApi = {
     axios.post("/tunelore/push/subscribe", sub),
   unsubscribe: (endpoint: string): Promise<{ data: void }> =>
     axios.delete("/tunelore/push/subscribe", { data: { endpoint } }),
+  pushPrompt: (
+    deviceId: string,
+  ): Promise<{ data: { decision: "enabled" | "declined" | null } }> =>
+    axios.get("/tunelore/push/prompt", { params: { deviceId } }),
+  setPushPrompt: (
+    deviceId: string,
+    decision: "enabled" | "declined",
+  ): Promise<{ data: void }> =>
+    axios.post("/tunelore/push/prompt", { deviceId, decision }),
   testNotification: (): Promise<{ data: { push: number; ntfy: boolean } }> =>
     axios.post("/tunelore/notify/test"),
   playAlbum: (uri: string): Promise<{ data: void }> =>

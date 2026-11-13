@@ -150,6 +150,15 @@ export interface PushSubscription {
   createdAt: Date;
 }
 
+/** One device's recorded intent about push, from the banner or the toggle. */
+export interface PushPrompt {
+  userId: Types.ObjectId;
+  /** Client-generated id from localStorage; not an endpoint. */
+  deviceId: string;
+  decision: "enabled" | "declined";
+  at: Date;
+}
+
 /** An event the user marked as "not this artist"; hidden from their feed and alerts. */
 export interface HiddenEvent {
   userId: Types.ObjectId;
@@ -364,6 +373,14 @@ const pushSubscriptionSchema = new Schema<PushSubscription>({
   createdAt: { type: Date, default: () => new Date() },
 });
 
+const pushPromptSchema = new Schema<PushPrompt>({
+  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  deviceId: { type: String, required: true },
+  decision: { type: String, enum: ["enabled", "declined"], required: true },
+  at: { type: Date, default: () => new Date() },
+});
+pushPromptSchema.index({ userId: 1, deviceId: 1 }, { unique: true });
+
 const hiddenEventSchema = new Schema<HiddenEvent>({
   userId: { type: Schema.Types.ObjectId, required: true },
   eventId: { type: String, required: true },
@@ -446,6 +463,12 @@ export const PushSubscriptionModel = model(
   "TlPushSubscription",
   pushSubscriptionSchema,
   "tl_push_subscriptions",
+);
+
+export const PushPromptModel = model(
+  "TlPushPrompt",
+  pushPromptSchema,
+  "tl_push_prompts",
 );
 
 export const HiddenEventModel = model(
@@ -596,6 +619,7 @@ export const tuneloreModels = [
   WatchlistModel,
   AlertModel,
   PushSubscriptionModel,
+  PushPromptModel,
   HiddenEventModel,
   UntrackedArtistModel,
   AffinityPlaylistModel,

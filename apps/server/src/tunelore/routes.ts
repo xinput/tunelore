@@ -32,6 +32,7 @@ import { healthReport } from "./health";
 import { hideEvents, listHiddenEvents, unhideEvents } from "./hidden";
 import {
   getGlobal,
+  PushPromptModel,
   PushSubscriptionModel,
   WatchlistModel,
   type AffinityPlaylist,
@@ -72,6 +73,14 @@ const subscribeSchema = z.object({
   keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
 });
 const unsubscribeSchema = z.object({ endpoint: z.string() });
+const pushPromptQuerySchema = z.object({
+  deviceId: z.string().min(1).max(100),
+});
+// Not `pushPromptSchema`: that name belongs to the Mongoose schema in models.ts.
+const pushPromptBodySchema = z.object({
+  deviceId: z.string().min(1).max(100),
+  decision: z.enum(["enabled", "declined"]),
+});
 const eventIdsSchema = z.object({
   eventIds: z.array(z.string().min(1).max(200)).min(1).max(100),
 });
@@ -198,6 +207,32 @@ router.delete("/push/subscribe", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   const { endpoint } = validate(req.body, unsubscribeSchema);
   await PushSubscriptionModel.deleteOne({ endpoint, userId: user._id });
+  res.status(204).end();
+});
+
+/**
+ * This device's recorded intent about push. `null` means it has never
+ * answered, so the startup check may ask. Written by the startup banner and
+ * by the Radar toggle; a "declined" row stops the silent repair.
+ */
+router.get("/push/prompt", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { deviceId } = validate(req.query, pushPromptQuerySchema);
+  const prompt = await PushPromptModel.findOne({
+    userId: user._id,
+    deviceId,
+  }).lean();
+  res.status(200).send({ decision: prompt?.decision ?? null });
+});
+
+router.post("/push/prompt", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { deviceId, decision } = validate(req.body, pushPromptBodySchema);
+  await PushPromptModel.updateOne(
+    { userId: user._id, deviceId },
+    { $set: { decision, at: new Date() } },
+    { upsert: true },
+  );
   res.status(204).end();
 });
 

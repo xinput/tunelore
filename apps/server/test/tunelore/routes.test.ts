@@ -82,6 +82,8 @@ const routes: [string, string][] = [
   ["get", "/tunelore/settings"],
   ["put", "/tunelore/settings"],
   ["get", "/tunelore/push/key"],
+  ["get", "/tunelore/push/prompt"],
+  ["post", "/tunelore/push/prompt"],
   ["post", "/tunelore/push/subscribe"],
   ["delete", "/tunelore/push/subscribe"],
   ["post", "/tunelore/notify/test"],
