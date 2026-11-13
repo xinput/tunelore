@@ -1,6 +1,6 @@
 {
   "name": "@tunelore/server",
-  "version": "0.1.91",
+  "version": "0.1.92",
   "private": true,
   "scripts": {
     "build": "rsbuild build",
