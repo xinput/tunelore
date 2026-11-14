@@ -113,7 +113,7 @@ async function buildForUser(
   }
 
   const release = await orEmpty("releases", () =>
-    releaseTracks(userId, spotify, now, weekly.releasesCap),
+    releaseTracks(userId, spotify, now, weekly.releasesCap, deps.random),
   );
   const top = await orEmpty("top tracks", () =>
     topTracks(userId, now, weekly.topCap),
