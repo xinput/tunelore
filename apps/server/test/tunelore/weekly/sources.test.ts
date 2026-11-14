@@ -9,7 +9,7 @@ import { artistKey } from "../../../src/tunelore/weekly/normalize";
 import {
   fallbackTracks,
   knownArtistKeys,
-  pickReleaseTrack,
+  pickReleaseTracks,
   playedSince,
   releaseTracks,
   topArtists,
@@ -58,30 +58,76 @@ function watch(userId: Types.ObjectId, ids: string[]) {
   });
 }
 
-describe("pickReleaseTrack", () => {
+const RANDOM = () => 0;
+
+/** `n` album tracks named "<prefix> 1" .. "<prefix> n". */
+function album(prefix: string, n: number): SpotifyAlbumTrack[] {
+  return Array.from({ length: n }, (_, i) =>
+    albumTrack(`${prefix}-${i + 1}`, `${prefix} ${i + 1}`),
+  );
+}
+
+describe("pickReleaseTracks", () => {
   const intro = albumTrack("intro", "Intro", 30_000);
-  it("prefers the title track", () => {
-    const halo = albumTrack("halo", "Halo");
-    expect(
-      pickReleaseTrack({ title: "Halo (Deluxe)" }, [intro, halo])?.id,
-    ).toBe("halo");
+  it("puts the title track first", () => {
+    const tracks = [intro, ...album("t", 6), albumTrack("halo", "Halo")];
+    const picked = pickReleaseTracks(
+      { title: "Halo (Deluxe)" },
+      tracks,
+      RANDOM,
+    );
+    expect(picked[0]?.id).toBe("halo");
   });
-  it("falls back to the first track longer than 60 s", () => {
-    const song = albumTrack("song", "Song");
-    expect(pickReleaseTrack({ title: "Album" }, [intro, song])?.id).toBe(
-      "song",
+
+  it("takes 3 tracks at the low end of the random range", () => {
+    expect(
+      pickReleaseTracks({ title: "Album" }, album("t", 10), () => 0),
+    ).toHaveLength(3);
+  });
+
+  it("takes 4 tracks at the high end of the random range", () => {
+    expect(
+      pickReleaseTracks({ title: "Album" }, album("t", 10), () => 0.99),
+    ).toHaveLength(4);
+  });
+
+  it("picks different tracks for different random sources", () => {
+    const tracks = album("t", 12);
+    const a = pickReleaseTracks({ title: "Album" }, tracks, () => 0.1);
+    const b = pickReleaseTracks({ title: "Album" }, tracks, () => 0.9);
+    expect(a.map((t) => t.id)).not.toEqual(b.map((t) => t.id));
+  });
+
+  it("leaves out tracks under 60 s while longer ones are left", () => {
+    const picked = pickReleaseTracks(
+      { title: "Album" },
+      [intro, ...album("t", 4)],
+      RANDOM,
+    );
+    expect(picked.map((t) => t.id)).not.toContain("intro");
+  });
+
+  it("falls back to short tracks when the release has nothing longer", () => {
+    const tracks = [intro, albumTrack("skit", "Skit", 20_000)];
+    expect(
+      pickReleaseTracks({ title: "Album" }, tracks, RANDOM).map((t) => t.id),
+    ).toEqual(expect.arrayContaining(["intro", "skit"]));
+  });
+
+  it("returns every track of a release shorter than the pick count", () => {
+    const single = album("s", 2);
+    expect(pickReleaseTracks({ title: "Single" }, single, RANDOM)).toHaveLength(
+      2,
     );
   });
-  it("falls back to the first track", () => {
-    expect(pickReleaseTrack({ title: "Album" }, [intro])?.id).toBe("intro");
-  });
-  it("returns undefined for an empty album", () => {
-    expect(pickReleaseTrack({ title: "Album" }, [])).toBeUndefined();
+
+  it("returns nothing for an empty album", () => {
+    expect(pickReleaseTracks({ title: "Album" }, [], RANDOM)).toEqual([]);
   });
 });
 
 describe("releaseTracks", () => {
-  it("returns one track per watched release of the last 7 days, newest first", async () => {
+  it("returns tracks of each watched release of the last 7 days, newest first", async () => {
     const user = await makeUser();
     await watch(user._id, ["a"]);
     await ReleaseModel.insertMany([
@@ -103,7 +149,7 @@ describe("releaseTracks", () => {
         albumTrack(`${id}-t`, id === "r-fri" ? "Fri" : "Mon"),
       ]),
     };
-    const result = await releaseTracks(user._id, spotify, NOW, 15);
+    const result = await releaseTracks(user._id, spotify, NOW, 15, RANDOM);
     expect(result.map((t) => t.id)).toEqual(["r-fri-t", "r-mon-t"]);
     expect(result[0]).toMatchObject({
       source: "release",
@@ -111,6 +157,33 @@ describe("releaseTracks", () => {
       title: "Fri",
       artistName: "Artist",
     });
+  });
+
+  it("takes 3 to 4 tracks per release, round-robin over the releases", async () => {
+    const user = await makeUser();
+    await watch(user._id, ["a"]);
+    await ReleaseModel.insertMany([
+      releaseFixture("r1", { artistId: "a", releaseDate: "2026-10-09" }),
+      releaseFixture("r2", { artistId: "a", releaseDate: "2026-10-08" }),
+    ]);
+    const spotify = { albumTracks: vi.fn(async (id: string) => album(id, 10)) };
+    const result = await releaseTracks(user._id, spotify, NOW, 15, RANDOM);
+    const releaseOf = result.map((t) => t.id.split("-")[0]);
+    expect(releaseOf).toEqual(["r1", "r2", "r1", "r2", "r1", "r2"]);
+    expect(new Set(result.map((t) => t.id)).size).toBe(result.length);
+  });
+
+  it("gives every release a track before any gets a second one", async () => {
+    const user = await makeUser();
+    await watch(user._id, ["a"]);
+    await ReleaseModel.insertMany([
+      releaseFixture("r1", { artistId: "a", releaseDate: "2026-10-09" }),
+      releaseFixture("r2", { artistId: "a", releaseDate: "2026-10-08" }),
+      releaseFixture("r3", { artistId: "a", releaseDate: "2026-10-07" }),
+    ]);
+    const spotify = { albumTracks: vi.fn(async (id: string) => album(id, 10)) };
+    const result = await releaseTracks(user._id, spotify, NOW, 3, RANDOM);
+    expect(result.map((t) => t.id.split("-")[0])).toEqual(["r1", "r2", "r3"]);
   });
 
   it("leaves out last week's release day, which the previous build used", async () => {
@@ -126,7 +199,7 @@ describe("releaseTracks", () => {
     const spotify = {
       albumTracks: vi.fn(async (id: string) => [albumTrack(`${id}-t`, "x")]),
     };
-    const result = await releaseTracks(user._id, spotify, NOW, 15);
+    const result = await releaseTracks(user._id, spotify, NOW, 15, RANDOM);
     expect(result.map((t) => t.id)).toEqual(["r-sat-t"]);
   });
 
@@ -143,7 +216,7 @@ describe("releaseTracks", () => {
         .mockRejectedValueOnce(new Error("boom"))
         .mockResolvedValueOnce([albumTrack("t2", "Song")]),
     };
-    const result = await releaseTracks(user._id, spotify, NOW, 15);
+    const result = await releaseTracks(user._id, spotify, NOW, 15, RANDOM);
     expect(result.map((t) => t.id)).toEqual(["t2"]);
   });
 
@@ -157,14 +230,16 @@ describe("releaseTracks", () => {
     const spotify = {
       albumTracks: vi.fn(async (id: string) => [albumTrack(`${id}-t`, "x")]),
     };
-    expect(await releaseTracks(user._id, spotify, NOW, 1)).toHaveLength(1);
+    expect(await releaseTracks(user._id, spotify, NOW, 1, RANDOM)).toHaveLength(
+      1,
+    );
     expect(spotify.albumTracks).toHaveBeenCalledTimes(1);
   });
 
   it("returns nothing without a watchlist", async () => {
     const user = await makeUser();
     expect(
-      await releaseTracks(user._id, { albumTracks: vi.fn() }, NOW, 15),
+      await releaseTracks(user._id, { albumTracks: vi.fn() }, NOW, 15, RANDOM),
     ).toEqual([]);
   });
 });

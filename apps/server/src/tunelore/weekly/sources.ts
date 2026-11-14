@@ -141,34 +141,90 @@ async function albumTracksOrEmpty(
   }
 }
 
-/** Title track, else the first track over 60 s, else the first track. */
-export function pickReleaseTrack(
-  release: { title: string },
-  tracks: SpotifyAlbumTrack[],
-): SpotifyAlbumTrack | undefined {
-  const title = normalizeText(release.title);
-  return (
-    tracks.find((t) => normalizeText(t.name) === title) ??
-    tracks.find((t) => t.duration_ms > 60_000) ??
-    tracks[0]
-  );
+/** How many tracks a single release contributes, when it has enough. */
+const MIN_RELEASE_TRACKS = 3;
+const MAX_RELEASE_TRACKS = 4;
+
+/** Fisher-Yates, on a copy, with the injected random source. */
+function shuffled<T>(list: T[], random: () => number): T[] {
+  const result = [...list];
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.floor(random() * (i + 1)));
+    const atI = result[i] as T;
+    result[i] = result[j] as T;
+    result[j] = atI;
+  }
+  return result;
 }
 
+/**
+ * 3 to 4 tracks of a release, in playlist order: the title track when the
+ * release has one, then other tracks over 60 s at random, then short tracks
+ * (intros, interludes) only if nothing longer is left. A release with fewer
+ * tracks contributes all of them.
+ */
+export function pickReleaseTracks(
+  release: { title: string },
+  tracks: SpotifyAlbumTrack[],
+  random: () => number,
+): SpotifyAlbumTrack[] {
+  const title = normalizeText(release.title);
+  const titleTrack = tracks.find((t) => normalizeText(t.name) === title);
+  const rest = tracks.filter((t) => t !== titleTrack);
+  const wanted =
+    MIN_RELEASE_TRACKS +
+    Math.min(
+      MAX_RELEASE_TRACKS - MIN_RELEASE_TRACKS,
+      Math.floor(random() * (MAX_RELEASE_TRACKS - MIN_RELEASE_TRACKS + 1)),
+    );
+  return [
+    ...(titleTrack ? [titleTrack] : []),
+    ...shuffled(
+      rest.filter((t) => t.duration_ms > 60_000),
+      random,
+    ),
+    ...shuffled(
+      rest.filter((t) => t.duration_ms <= 60_000),
+      random,
+    ),
+  ].slice(0, wanted);
+}
+
+/**
+ * Tracks of the watched releases of the last 7 days, round-robin: every
+ * release contributes its first pick before any contributes a second, so a
+ * cap smaller than the week's releases still represents them all.
+ */
 export async function releaseTracks(
   userId: Types.ObjectId,
   spotify: AlbumTracksApi,
   now: Date,
   limit: number,
+  random: () => number,
 ): Promise<WeeklyTrack[]> {
-  const result: WeeklyTrack[] = [];
+  const queues: { release: Release; picks: SpotifyAlbumTrack[] }[] = [];
   for (const release of await watchedReleases(userId, daysBefore(now, 7))) {
-    if (result.length >= limit) break;
-    const pick = pickReleaseTrack(
+    // Past `limit` releases the later ones cannot win a round-robin slot.
+    if (queues.length >= limit) break;
+    const picks = pickReleaseTracks(
       release,
       await albumTracksOrEmpty(spotify, release),
+      random,
     );
-    if (pick) {
-      result.push(fromAlbumTrack(pick, release, "release"));
+    if (picks.length > 0) {
+      queues.push({ release, picks });
+    }
+  }
+
+  const result: WeeklyTrack[] = [];
+  const rounds = Math.max(0, ...queues.map((q) => q.picks.length));
+  for (let round = 0; round < rounds; round += 1) {
+    for (const { release, picks } of queues) {
+      if (result.length >= limit) return result;
+      const track = picks[round];
+      if (track) {
+        result.push(fromAlbumTrack(track, release, "release"));
+      }
     }
   }
   return result;

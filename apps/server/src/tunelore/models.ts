@@ -320,7 +320,7 @@ const settingsSchema = new Schema<TlSettings>(
     weekly: {
       enabled: { type: Boolean, default: false },
       total: { type: Number, default: 50 },
-      releasesCap: { type: Number, default: 15 },
+      releasesCap: { type: Number, default: 20 },
       topCap: { type: Number, default: 20 },
       day: { type: Number, default: 5 },
       hour: { type: Number, default: 6 },

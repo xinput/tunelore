@@ -124,12 +124,12 @@ describe("release interval setting", () => {
 });
 
 describe("weekly settings", () => {
-  it("defaults to off, Friday 06:00, 50/15/20", async () => {
+  it("defaults to off, Friday 06:00, 50/20/20", async () => {
     const s = await getSettings(new Types.ObjectId());
     expect(s.weekly).toEqual({
       enabled: false,
       total: 50,
-      releasesCap: 15,
+      releasesCap: 20,
       topCap: 20,
       day: 5,
       hour: 6,
@@ -186,7 +186,7 @@ describe("weekly settings", () => {
     expect(weekly).toEqual({
       enabled: true,
       total: 50,
-      releasesCap: 15,
+      releasesCap: 20,
       topCap: 20,
       day: 5,
       hour: 6,
