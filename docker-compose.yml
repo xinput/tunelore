@@ -1,5 +1,7 @@
 # Tunelore: copy .env.example to .env, fill it in, then `docker compose up -d`.
 # See the README for the Spotify app setup and a reverse proxy example.
+# The images come from the upstream repository. A fork's CI publishes under
+# its own owner, so replace `xinput` below if you run images you built.
 services:
   server:
     image: ghcr.io/xinput/tunelore-server:latest

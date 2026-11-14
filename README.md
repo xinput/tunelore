@@ -178,7 +178,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Every push to `main` that passes CI is released as a new version and published as the `latest` image, plus a version tag such as `v0.1.84`. Pin a version tag in `docker-compose.yml` if you prefer to update on your own schedule.
+Every push to `main` that passes CI is released as a new version and published as the `latest` image, plus the version tag of that build (`v0.1.92` at the time of writing). Pin a version tag in `docker-compose.yml` if you prefer to update on your own schedule.
 
 ### Back up
 
