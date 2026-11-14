@@ -1,3 +1,7 @@
+# Tunelore: copy .env.example to .env, fill it in, then `docker compose up -d`.
+# See the README for the Spotify app setup and a reverse proxy example.
+# The images come from the upstream repository. A fork's CI publishes under
+# its own owner, so replace `xinput` below if you run images you built.
 services:
   server:
     image: ghcr.io/xinput/tunelore-server:latest
@@ -10,19 +14,21 @@ services:
       # Uploaded import files, kept until their import is done.
       - imports:/app/data/imports
     environment:
-      API_ENDPOINT: ${API_ENDPOINT} # public URL of the server, e.g. http://localhost:8080
-      CLIENT_ENDPOINT: ${CLIENT_ENDPOINT} # public URL of the client, e.g. http://localhost:3000
+      API_ENDPOINT: ${API_ENDPOINT} # public URL of the server, e.g. http://127.0.0.1:8080
+      CLIENT_ENDPOINT: ${CLIENT_ENDPOINT} # public URL of the client, e.g. http://127.0.0.1:3000
       SPOTIFY_PUBLIC: ${SPOTIFY_PUBLIC}
       SPOTIFY_SECRET: ${SPOTIFY_SECRET}
       MONGO_ENDPOINT: mongodb://mongo:27017/tunelore
-      # Optional Tunelore settings:
+      TZ: ${TZ:-UTC}
+      TIMEZONE: ${TZ:-UTC}
+      # Optional, see the README for all variables:
+      # SETLISTFM_API_KEY: ${SETLISTFM_API_KEY}
+      # LASTFM_API_KEY: ${LASTFM_API_KEY}
       # TICKETMASTER_API_KEY: ${TICKETMASTER_API_KEY}
       # JAMBASE_API_KEY: ${JAMBASE_API_KEY}
+      # DEGOOG_URL: https://search.example.com
       # EVENTS_DEFAULT_RADIUS_KM: "65"
       # IMPORT_SPOTIFY_REQUESTS_PER_DAY: "2000"
-      # Concert tracking (optional):
-      # SETLISTFM_API_KEY: ${SETLISTFM_API_KEY}
-      # DEGOOG_URL: https://search.example.com
 
   client:
     image: ghcr.io/xinput/tunelore-client:latest

@@ -14,7 +14,7 @@ export function affinityKey(
 }
 
 /**
- * "Tunelore Anna x Ben x Cleo": owner first, others by username. Five or
+ * "Tunelore Alex x Ben x Cleo": owner first, others by username. Five or
  * more users show two names and "+N". Cut on code points to 100 characters.
  */
 export function affinityPlaylistName(owner: string, others: string[]): string {

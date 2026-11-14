@@ -157,7 +157,7 @@ describe("setlist.fm client", () => {
 
   it("encodes the username of the attended list", async () => {
     const f = stubFetch(() =>
-      jsonResponse(fixture("setlistfm_attended.json").page1),
+      jsonResponse(fixture("setlistfm_user_attended.json").page1),
     );
     await client().userAttended("a b/c", 1);
     expect(new URL(f.mock.calls[0]![0] as string).pathname).toBe(

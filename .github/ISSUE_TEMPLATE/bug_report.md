@@ -17,12 +17,12 @@ A clear and concise description of what you expected to happen.
 
 **Additional context**
 
-Please paste the docker-compose file you're using to host YourSpotify and their logs (you can skip mongo logs). If your issue have anything related to other tools, please paste their config too.
+Please paste the Docker Compose file you use to host Tunelore (remove secrets such as SPOTIFY_SECRET) and the server and client logs (you can skip the Mongo logs). If the issue involves other tools, such as a reverse proxy, paste their config too.
 
 **Screenshots**
 
 If applicable, add screenshots to help explain your problem.
 
-**Shared link**
+**Version**
 
-If you don't mind, you can add a Shared link to this issue by clicking **Share this page** on your YourSpotify application so that I can identify the issue quicker.
+The Tunelore version (shown under your name in the sidebar).

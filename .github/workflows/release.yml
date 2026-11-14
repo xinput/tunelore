@@ -27,12 +27,13 @@ jobs:
     # is kept as a safety net in case the push credential ever changes. It
     # checks the author, not the message, so a version bumped by hand is
     # still released (see the Bump version step).
+    # Forks never release: they have no use for the version bump and tag.
     if: |
       github.repository == 'xinput/tunelore' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_commit.author.email != '41898282+github-actions[bot]@users.noreply.github.com'
-    runs-on: [self-hosted, linux, x64, docker]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -42,7 +43,7 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
-      # The self-hosted runner image has no npm, which the bump needs.
+      # The bump below uses npm version with this Node.
       - name: Set up Node
         uses: actions/setup-node@v7
         with:

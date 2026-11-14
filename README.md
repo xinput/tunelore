@@ -1,206 +1,258 @@
 # Tunelore
 
-**Tunelore** is a self-hosted companion for your Spotify account. It keeps a full record of what you listen to, tells you when artists you care about release new music, and alerts you when they play near you.
+**Tunelore** is a self-hosted companion for your Spotify account. It keeps a full record of what you listen to, tells you when artists you care about release new music, finds their concerts near you, and keeps a diary of the shows you went to.
+
+It runs as three containers (server, web app, MongoDB) and is built for a small group: you, your family or your friends, each with their own Spotify login.
+
+![Home dashboard with listening statistics](docs/screenshots/home.png)
 
 ## Why
 
-Two gaps led to Tunelore:
+- **Spotify forgets your history.** The API only exposes your last 50 plays. Long-term statistics need a service that records every play.
+- **New music is easy to miss.** Spotify has no reliable "new releases from artists you follow" feed, and concert announcements get lost.
+- **Your listening already knows what you care about.** Tunelore watches the artists you follow *and* the artists you play a lot, so release and concert alerts match your real taste.
 
-- **Spotify forgets your history.** The API only exposes the last 50 played tracks. Long-term statistics need a service that records every play.
-- **Spotify dropped the "new releases from artists you follow" feed.** Release radar playlists are hit and miss. Concert announcements are easy to miss.
-
-[your_spotify](https://github.com/Yooooomi/your_spotify) solves the first gap. Spotinews, a small personal app, solves the second. Tunelore merges both behind one login. Each side also makes the other better: listening history shows which artists matter to you, and that drives which releases and concerts you hear about.
+Tunelore started as a fork of [your_spotify](https://github.com/Yooooomi/your_spotify) by Yooooomi, merged with Spotinews, a small release and concert radar. It is now developed on its own; see [Credits](#credits-and-license).
 
 ## Screenshots
 
-The screenshots use made-up artists, releases and venues.
+All screenshots use a demo account with made-up artists, releases and venues.
 
-| Home | Releases |
+| Releases | Concerts near you |
 | --- | --- |
-| ![Home dashboard with listening statistics](docs/screenshots/home.png) | ![Feed of new releases with Followed and play-count badges](docs/screenshots/releases.png) |
+| ![Feed of new releases with Followed and play-count badges](docs/screenshots/releases.png) | ![Upcoming concerts near you, with distance](docs/screenshots/concerts.png) |
 
-| Concerts | Radar settings |
+| My concerts | Concert page |
 | --- | --- |
-| ![List of upcoming concerts near you](docs/screenshots/concerts.png) | ![Radar settings for notifications, alert scope and concerts](docs/screenshots/radar-settings.png) |
+| ![Upcoming and past concerts you track](docs/screenshots/my-concerts.png) | ![Concert page with rating, notes and setlist](docs/screenshots/concert-detail.png) |
+
+| Artist page | Top artists |
+| --- | --- |
+| ![Artist page with plays, rank and top songs](docs/screenshots/artist.png) | ![Top artists of the last 30 days](docs/screenshots/top-artists.png) |
+
+| Wrapped | Radar settings |
+| --- | --- |
+| ![Wrapped story slide with the top artist of the year](docs/screenshots/wrapped.png) | ![Settings for the weekly playlist, alert scope and notifications](docs/screenshots/settings-radar.png) |
+
+| Health (admins) | Login |
+| --- | --- |
+| ![Admin health card with job and polling status](docs/screenshots/health.png) | ![Login page](docs/screenshots/login.png) |
 
 On phones, Tunelore uses a bottom tab bar and can be installed to the home screen.
 
 <p>
   <img src="docs/screenshots/mobile-home.png" alt="Home on a phone" width="250">
   <img src="docs/screenshots/mobile-releases.png" alt="Releases on a phone" width="250">
-  <img src="docs/screenshots/mobile-event.png" alt="Concert details on a phone" width="250">
+  <img src="docs/screenshots/mobile-concert.png" alt="Concert page on a phone" width="250">
 </p>
-
-<p><img src="docs/screenshots/login.png" alt="Login page" width="600"></p>
 
 ## Features
 
-### Listening statistics (from your_spotify)
+### Listening statistics
 
-- Records every play by polling Spotify's recently played endpoint: every 2 minutes while you listen (a play in the last 30 minutes), every 10 minutes otherwise. The endpoint keeps your last 50 plays, so the slower polling loses none.
-- Imports past history from a Spotify privacy data export, including the full extended history.
-- Period pills on every statistics page: Today, Last 7 days, Last 30 days, This year, All time and Custom… (pick your own dates). "Last 7 days" and "Last 30 days" are rolling: they always end now, so they are never empty at the start of a week or month. On phones the pills scroll sideways in one row.
-- Home dashboard: tiles for songs, time and artists listened, each with the change against the previous period (for example "+12%"); a Highlights card with your top artist, song and album; a Top songs card; time listened over the period, listening by hour of day, upcoming concerts and your recent history.
-- Tops pages for songs, artists and albums, switched with a Songs / Artists / Albums control. Rows show the rank (top 3 in teal), plays and time.
-- Detail pages for each artist, song and album: a large cover with title, links and "Open in Spotify" (plus "Share" on songs), then tiles for plays and rank. If you saw the artist or heard the song at a concert, a gold "Seen live 2×" or "Heard live 2×" tile jumps to the list of those concerts (with "Opener", "Encore" or "Song 4 of 17" on song pages). Below follow song and album lists, top months as bars and recent plays.
-- Longest listening sessions, one card per session (for example "5 h 45 min · 86 songs · 14:02 – 19:47") with the covers of the artists you played, and an "All stats" page.
-- Multi-user, with an "Affinity" view that compares the taste of several users.
+- Records every play by polling Spotify's "recently played" endpoint: every 2 minutes while you listen, every 10 minutes otherwise. No play is lost, since the endpoint keeps your last 50.
+- Imports your past history from a Spotify privacy data export, including the extended streaming history.
+- Home dashboard with songs, minutes and artists (with the change against the previous period), highlights, top songs, time listened, listening by hour of day, upcoming concerts and recent plays.
+- Period pills on every page: Today, Last 7 days, Last 30 days, This year, All time and custom dates.
+- Top songs, artists and albums; detail pages for each artist, song and album with plays, rank, top months and recent plays. If you saw an artist or heard a song live, the page says so ("Seen live 2×").
+- Longest listening sessions and an "All stats" page.
+- **Wrapped:** your year in music as a full-screen story (minutes, top artist, top songs, when you listen, new artists, decades). Any year, any time. Share a slide as an Instagram Story image or save the year's top 50 as a playlist.
+- **Affinity:** compare the taste of several users and save the shared favourites as a playlist ("Tunelore Alex x Ben").
 - Read-only sharing of your stats through a public link.
-- Settings for timezone, date format, dark mode, play count versus duration, and an artist blacklist.
 
-### Radar: new releases (from Spotinews)
+### Radar: new releases
 
-- Watches your followed artists and the artists you play often (see alert scope below), and detects new albums, singles and EPs.
-- Releases page with filters (album, single, EP; followed, played) and sort pills (newest, most played). Each row shows the release date, the artist, why it is listed (followed and/or your play count), the cover with its type, and a NEW marker for releases from the last 7 days.
-- Tap a release to open it in Spotify (on iPhone, in the Spotify app).
-- The Releases tab shows a badge with the number of new releases.
+- Watches the artists you follow plus the artists you play at least *N* times in *D* days (default 20 plays in 180 days).
+- Releases page with album, single and EP filters, why each release is listed ("You follow them", "You played them 127×"), and a NEW marker for the last 7 days.
+- Release checks run at fixed local hours (every 6, 12, 24, 48, 72 or 168 hours, counted from 06:00).
+- **Weekly playlist** (optional): a private "Tunelore Weekly" playlist, rebuilt once a week from new releases, your top tracks of the week and recommendations from Last.fm and Deezer similar artists.
 
-### Radar: concerts (from Spotinews)
+### Radar: concerts near you
 
-- Finds upcoming shows for your artists within a radius around a location you choose.
-- Uses Eventim as the primary source. Ticketmaster and JamBase are optional fallbacks, used only when Eventim fails.
-- Removes duplicate events and groups shows that share a venue and date, for example festivals.
-- Concerts → Near you lists the shows with a date block, the title (up to two lines), venue, city and distance, and the poster; a check marks shows you are going to. Sort pills: Soonest, Most played. A tap opens the details sheet with ticket links and calendar export (`.ics`).
-- "Not this artist" in the details sheet hides a wrong match. Hidden concerts can be restored in Settings → Radar.
-- The artist page shows that artist's latest releases and upcoming concerts.
+- Finds upcoming shows of your artists within a radius around a location you choose. Eventim is the main source; Ticketmaster and JamBase are optional fallbacks.
+- Groups shows that share a venue and date (festivals), removes duplicates, and offers ticket links and calendar export (`.ics`).
+- "Not this artist" hides a wrong match.
 
-### Concert tracking (moved from Medialore)
+### Concert diary
 
-- **My concerts:** track a concert with "I'm going" on a discovered show, or search Eventim (upcoming) and setlist.fm (past) under Concerts → My concerts. The search is limited to your Radar area; the "Near you" chip turns that off. The "Upcoming" and "Past" pills switch between shows still to come and shows you went to; your next show sits on top as a large card.
-- **Detail page:** poster, lineup, status (Planning, Went, Dropped), rating and notes, calendar export, and setlists. Festivals show setlists by day and stage; "Not part of this event" hides a stage that does not belong.
-- **Setlists:** fetched from [setlist.fm](https://www.setlist.fm) 1, 3, 7, 14 and 30 days after the show (nightly at 04:00), or with "Refresh setlist".
-- **Posters:** the Eventim image is stored when you track a show. Shows without one get a poster from the image search of your degoog instance, or the headliner's Deezer picture (nightly at 04:30). "Find poster" lets you pick one or upload your own. Posters are stored in MongoDB, so no extra volume is needed.
-- **Updates:** the concert sync keeps date, time and venue of upcoming Eventim shows current and marks shows Eventim drops as "Not on Eventim anymore".
-- **Share:** "Share" on a concert (detail page, or the next-show card) makes an image for Instagram Stories. Before the show it is "I'm going" with the poster and a countdown ("38 days to go", with a bar in the last week); after it, "I was there" with your rating, the first songs of the setlist (can be turned off) and the concert number ("Concert #42"). The whole poster is shown, whatever its shape.
-- **Stats (Concerts → Stats):** number of concerts and songs heard live, top artists, the songs you heard most, concerts per year, top venues and cities. Artists and songs in your Spotify library link to their pages.
-- **Imports (Settings → Concerts):** your setlist.fm "I was there" list (once or every night).
-- The home page shows your next concerts first and asks "Did you go?" after a planned show.
+- Track a show with "I'm going", or search Eventim (upcoming) and [setlist.fm](https://www.setlist.fm) (past). Your next show sits on top with a countdown.
+- Each concert has a poster, lineup, status (Planning or Went), rating, notes and setlists, fetched from setlist.fm in the days after the show. "Didn't go" removes the concert from My concerts. Festivals show setlists by day and stage.
+- Concert stats: concerts per year, top artists, venues and cities, and the songs you heard live most often.
+- Share a concert as an Instagram Story image ("I'm going" with a countdown, or "I was there" with your rating and setlist).
+- Import your setlist.fm "I was there" list, once or every night.
 
 ### Notifications
 
-- Web Push to every device where you enable it, and/or [ntfy](https://ntfy.sh) with your own server URL and topic.
-  Only an admin can use an ntfy server on a private network (LAN, Docker, localhost); other users need a public one.
-- One notification per new release (title only, for example "New single: Artist – Title") and per new concert (artist, city, date and venue). A tap opens the release in Spotify or the concert's ticket page.
-- When more than 5 items arrive at once, Tunelore sends one summary notification instead.
-- The first sync is silent: it records what already exists without sending alerts.
-- Separate switches for release and concert notifications, and a "Send test notification" button.
+- Web Push to every device where you enable it, and/or [ntfy](https://ntfy.sh) with your own server and topic.
+- One notification per new release or concert; a summary when more than 5 arrive at once. The first sync is silent.
 
 ### Health (admins)
 
-Settings → Admin → Health shows whether Spotify currently blocks Tunelore after a rate limit, how many Spotify requests went out in the last hour and 24 hours (and how many of them were imports), the last run of each scheduled job, and each user's play polling with the last error. Admins also get a web push and ntfy alert when a job fails twice in a row or a user's polling fails three times in a row (for example after an expired Spotify login), and a second one when it works again. Rate-limit failures do not count, since they hit every user at once: while Spotify blocks Tunelore, the jobs and polls that need Spotify show as paused (amber), and polling skips its turn instead of retrying. The card names the request that caused the block (endpoint, the job that sent it, when, and how long Spotify asked to wait) and counts requests by job and endpoint since the last restart. A block and its cause are kept across a restart, so a redeploy does not ask Spotify again while it lasts.
+Settings → Admin → Health shows the last run of every scheduled job and each user's play polling, Spotify request counts by job and endpoint, and whether Spotify currently blocks Tunelore after a rate limit, including which request caused it. Admins get a push and ntfy alert when a job keeps failing, and a second one when it works again.
 
-### Radar settings
+## Self-hosting with Docker Compose
 
-Settings are split into sections you pick with the pills at the top (Account, Statistics, Radar, Concerts, …). Settings → Radar holds all Tunelore options for your account:
+You need a machine with Docker and Docker Compose, and a Spotify account. The images are built for `linux/amd64`. MongoDB 5 and later need a CPU with AVX.
 
-- **Notifications:** release and concert switches, ntfy URL and topic, push on this device, test notification.
-- **Alert scope:** artists you play at least *N* times (default 20) within the last *D* days (default 180) are watched like followed artists. The release check interval (6 hours to 1 week, default 24 hours) and a "Sync now" button. Release checks run at fixed local hours counted from 06:00 (server `TZ`): every 6 hours at 00:00, 06:00, 12:00 and 18:00, every 12 hours at 06:00 and 18:00, and longer intervals at 06:00 on the due day. A failed check is retried every hour until it succeeds. Concert checks use the same hours, 30 minutes later.
-- **Concerts:** latitude and longitude (or "Use my location"), radius in km, concert check interval (default 24 hours) and the fallback providers switch.
-- **Hidden concerts:** concerts hidden with "Not this artist", with restore.
-- **Weekly playlist:** on/off, track counts, weekday and hour, "Rebuild now", and "Recommended last build", which opens a sheet listing the artists the last build recommended, each with an "Ignore" button.
-- **Ignored artists:** an "Add artist" search (Spotify) to ignore any artist, plus artists ignored with "Ignore artist" (artist menu) or "Ignore" (recommended artists sheet), with "Stop ignoring". An ignored artist gets no release or concert alerts and is never recommended; its listening stats stay.
+### 1. Create a Spotify app
 
-### Weekly playlist
+Tunelore talks to Spotify through your own Spotify app. It is free.
 
-- A private Spotify playlist, "Tunelore Weekly", replaced once a week (off by default; turn it on in Settings → Radar). The playlist keeps its ID, so the link stays the same. It gets a "Weekly Radar" cover; uploading it needs the `ugc-image-upload` Spotify permission, so users who logged in before v0.1.22 use Settings → Account → "Relog" once.
-- Order: new releases of your Radar artists from the last 7 days, your top tracks of the week, then recommendations, then forgotten favourites as a fallback.
-- Recommendations blend two sources: [Last.fm](https://www.last.fm) similar artists (needs `LASTFM_API_KEY`) and Deezer related artists (no key needed). Your top 15 artists of the last 28 days are the seeds, weighted by how often you play them; artists both sources suggest score higher.
-- Artists and tracks are drawn at random by score, so every build is different while the strongest matches stay the most likely.
-- Recommendations skip artists you already know well (at or above the alert scope threshold), blacklisted and ignored artists, and tracks you played in the last 90 days.
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard) and log in with your Spotify account. Accept the developer terms if asked.
+2. Click **Create app** and fill in:
+   - **App name** and **App description:** anything, for example "Tunelore".
+   - **Redirect URI:** your future server URL followed by `/oauth/spotify/callback`. For a local test that is `http://127.0.0.1:8080/oauth/spotify/callback`; behind a domain it is, for example, `https://tunelore-api.example.com/oauth/spotify/callback`. Click **Add**.
+   - **Which API/SDKs are you planning to use?** Tick **Web API**.
+3. Accept the terms and click **Save**.
+4. Open the app's **Settings**. Copy the **Client ID**, then click **View client secret** and copy the **Client secret**.
+5. Open **User Management** and add the name and Spotify e-mail address of every person who will log in, including yourself.
 
-### Affinity playlist
+Notes:
 
-- On the Affinity song result, "Save as Tunelore playlist" creates a private Spotify playlist named after the users, for example "Tunelore Anna x Ben" (five or more users: "Tunelore Anna x Ben +3"). It gets a fixed "Affinity Match" cover.
-- Tunelore keeps one playlist per set of users. Saving the same users again, in any order, updates that playlist: the tracks are replaced and the link stays the same. Mode, period and track count are taken from the current selection.
-- Preset periods ("This month", "This year", …) are recalculated on each update; custom dates stay fixed. Ignored artists are left out.
-- Updates happen only when you press "Update", on the result page or in "Your affinity playlists" on the Affinity page. "Forget" stops Tunelore from updating a playlist; the playlist stays in Spotify.
+- Spotify accepts plain `http` redirect URIs only for loopback addresses such as `127.0.0.1`, never for `localhost`. Any other host needs `https`.
+- The redirect URI must match `API_ENDPOINT` exactly, including the scheme and port. A mismatch shows "INVALID_CLIENT: Invalid redirect URI" at login.
+- New Spotify apps run in development mode, which allows only a few users (5 at the time of writing) that you add under User Management. That is enough for Tunelore, which is meant for small groups.
 
-### Wrapped
+### 2. Start Tunelore
 
-- "Wrapped" (in the menu, and a card on Home) shows your year in music as a full-screen story: minutes listened, top artist, top songs, when you listen, new artists, the decades of your music and a summary. Tap, swipe or use the arrow keys to move on.
-- Any year with plays can be opened at any time; the current year shows "so far". Years follow your timezone setting, and rankings count plays.
-- "Share" turns the current slide into a 1080×1920 image (Instagram Story size). On a phone it opens the share sheet; on a computer it downloads the image.
-- "Save playlist" writes the year's top 50 songs, without ignored artists, to a private playlist "Tunelore Top 2026" with a fixed cover. Pressing it again updates the same playlist.
-- Past years are computed once and kept until new plays are imported into that year; the current year is refreshed at most every 6 hours.
-
-### Combined (new in Tunelore)
-
-- **Listening-aware alerts:** release and concert alerts include artists you listen to a lot, not only artists you follow.
-- **Priority by play count:** sort releases and concerts by how much you play the artist.
-- **One account:** one Spotify login and one set of user settings for everything.
-
-## Architecture
-
-Tunelore started from the your_spotify layout and is now developed on its own; upstream changes are no longer merged.
-
-| Container | Role |
-| --- | --- |
-| `server` | Node.js/Express API (TypeScript). Polls Spotify, imports history, syncs releases and concerts, sends notifications. |
-| `client` | React web app (MUI), installable as a PWA for push notifications. |
-| `mongo` | MongoDB for listening history, releases, events and settings. |
-
-Images are built for `linux/amd64`.
-
-Tunelore needs your own Spotify app (client ID and secret) from the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Release tracking needs the `user-follow-read` scope, which Tunelore requests at login.
-
-## Run Tunelore
-
-Tunelore ships as two images on GHCR (`ghcr.io/xinput/tunelore-server` and `ghcr.io/xinput/tunelore-client`, `linux/amd64`) plus MongoDB. The images are private, so log in first with `docker login ghcr.io` using a token with `read:packages`.
+Download [`docker-compose.yml`](docker-compose.yml) and [`.env.example`](.env.example) into an empty folder, or clone this repository:
 
 ```sh
-export API_ENDPOINT=http://127.0.0.1:8080
-export CLIENT_ENDPOINT=http://127.0.0.1:3000
-export SPOTIFY_PUBLIC=<your Spotify client ID>
-export SPOTIFY_SECRET=<your Spotify client secret>
-docker compose -f docker-compose.tunelore.yml up -d
+git clone https://github.com/xinput/tunelore.git
+cd tunelore
+cp .env.example .env
 ```
 
-Spotify rejects `localhost` redirect URIs, so use `127.0.0.1` and register `http://127.0.0.1:8080/oauth/spotify/callback` as the redirect URI in your Spotify app.
+Edit `.env`:
 
-Data is stored in `./tunelore_db`. The database is called `tunelore`.
+```sh
+API_ENDPOINT=http://127.0.0.1:8080
+CLIENT_ENDPOINT=http://127.0.0.1:3000
+SPOTIFY_PUBLIC=<your client ID>
+SPOTIFY_SECRET=<your client secret>
+TZ=Europe/Berlin
+```
+
+Start it:
+
+```sh
+docker compose up -d
+```
+
+Open `http://127.0.0.1:3000` and click **Log in with Spotify**. The first account that logs in becomes the admin.
+
+MongoDB stores its data in `./tunelore_db`. Uploaded import files live in the `imports` volume until their import is done.
+
+### 3. Put it behind a domain (optional)
+
+To use Tunelore from other devices, put the server and the web app behind a reverse proxy with HTTPS, on two hostnames such as `tunelore-api.example.com` (port 8080) and `tunelore.example.com` (port 3000). Then:
+
+1. Set `API_ENDPOINT=https://tunelore-api.example.com` and `CLIENT_ENDPOINT=https://tunelore.example.com` in `.env`.
+2. Add `https://tunelore-api.example.com/oauth/spotify/callback` as a redirect URI in your Spotify app.
+3. Run `docker compose up -d` again.
+
+A minimal [Caddy](https://caddyserver.com) config:
+
+```
+tunelore.example.com {
+  reverse_proxy 127.0.0.1:3000
+}
+tunelore-api.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+The server trusts proxies on private networks by default (`TRUST_PROXY`), so the login cookie gets the `Secure` flag behind HTTPS. Web Push needs HTTPS; on iPhone it also needs Tunelore added to the home screen (Share → Add to Home Screen).
+
+### 4. First steps in the app
+
+- **Settings → Radar:** set your location and radius for concerts, turn notifications on, and pick the release check interval.
+- **Settings → Account → Import:** upload your [Spotify data export](https://www.spotify.com/account/privacy/) to fill in your past history. Plays of tracks Tunelore does not know yet are looked up over the following hours, within `IMPORT_SPOTIFY_REQUESTS_PER_DAY`.
+- **Settings → Concerts:** add your setlist.fm username to import the concerts you went to (needs `SETLISTFM_API_KEY`).
+- **Settings → Admin:** allow or block new registrations, and check Health.
+
+### Update
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Every push to `main` that passes CI is released as a new version and published as the `latest` image, plus the version tag of that build (`v0.1.92` at the time of writing). Pin a version tag in `docker-compose.yml` if you prefer to update on your own schedule.
+
+### Back up
+
+```sh
+docker compose exec mongo mongodump --archive --db tunelore > tunelore-$(date +%F).archive
+```
+
+Restore with `docker compose exec -T mongo mongorestore --archive --drop < tunelore-<date>.archive`.
 
 ### Environment variables
 
 | Variable | Required | Notes |
 | --- | --- | --- |
-| `API_ENDPOINT`, `CLIENT_ENDPOINT` | yes | Public URLs of the server and the client. |
-| `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Your Spotify app's client ID and secret. Register `<API_ENDPOINT>/oauth/spotify/callback` as a redirect URI in the Spotify dashboard. |
+| `API_ENDPOINT`, `CLIENT_ENDPOINT` | yes | Public URLs of the server and the web app. |
+| `SPOTIFY_PUBLIC`, `SPOTIFY_SECRET` | yes | Client ID and secret of your Spotify app. Register `<API_ENDPOINT>/oauth/spotify/callback` as its redirect URI. |
 | `MONGO_ENDPOINT` | yes | `mongodb://mongo:27017/tunelore` (set in the compose file). |
-| `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers only. Eventim needs no key. |
-| `SETLISTFM_API_KEY` (or `SETLISTFM_API_KEY_FILE`) | no | [setlist.fm API key](https://www.setlist.fm/settings/api) (non-commercial use). Past concerts, setlists and the setlist.fm import. Without it, concert tracking uses Eventim only. |
-| `DEGOOG_URL` | no | Base URL of a degoog instance, for example `https://search.example.com`. Enables the poster search. Without it, posters come from Eventim, Deezer or your uploads. |
+| `TZ` | no | Server timezone, for example `Europe/Berlin`. Release and concert checks and the weekly playlist run at local hours in this zone. Default `UTC`. |
+| `TIMEZONE` | no | Timezone for statistics when a user has not set one. The compose file uses `TZ`. |
+| `SETLISTFM_API_KEY` (or `SETLISTFM_API_KEY_FILE`) | no | [setlist.fm API key](https://www.setlist.fm/settings/api) (non-commercial use). Past concerts, setlists and the setlist.fm import. |
+| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations; Deezer works without a key. |
+| `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers, used only when Eventim fails. Eventim needs no key. |
+| `DEGOOG_URL` | no | Base URL of a degoog instance. Enables the poster image search. Without it, posters come from Eventim, Deezer or your uploads. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
-| `IMPORT_SPOTIFY_REQUESTS_PER_DAY` | no | Spotify requests per day that history imports may use to look up unknown tracks, on top of the normal traffic (only the import's own requests count, spread as 1/24 per hour). Plays of unknown tracks wait until then. Default `2000`. |
-| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations. Without it, Deezer (no key needed) is the only recommendation source. |
-| `TZ` | no | Server timezone, for example `Europe/Berlin`. Release and concert checks run at fixed hours from 06:00 and the weekly playlist is rebuilt at the day and hour set in Settings → Radar, both in this timezone. Default `UTC`. |
-| `TIMEZONE` | no | Timezone for statistics when a user has not set one. Default `Europe/Paris`. |
+| `IMPORT_SPOTIFY_REQUESTS_PER_DAY` | no | Spotify requests per day that history imports may use to look up unknown tracks (1/24 of it per hour). Default `2000`. |
+| `IMPORT_DIR` | no | Folder for uploaded import files. The image uses `/app/data/imports`; keep the volume so a container recreate does not lose a running import. |
 | `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
-| `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. A bare number is read as milliseconds: `3600` is 3.6 seconds. The login is renewed while you use the app, so it only expires after that long without use. |
-| `TRUST_PROXY` | no | Express [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting. Default `loopback, linklocal, uniquelocal` (proxies on private networks). Needed so the login cookie gets the `Secure` flag behind an HTTPS reverse proxy. |
+| `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. It is renewed while you use the app. |
+| `TRUST_PROXY` | no | Express [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting. Default `loopback, linklocal, uniquelocal`. |
 | `MAX_IMPORT_CACHE_SIZE` | no | Cache size for history imports. Default `100000`. |
-| `IMPORT_DIR` | no | Folder for uploaded import files until their import is done. The production image uses `/app/data/imports`; mount a volume there so a container recreate does not lose a running import. Default `/tmp/imports/` outside Docker. |
 | `MONGO_NO_ADMIN_RIGHTS` | no | Set to `true` when the MongoDB user has no admin rights. |
 | `PROMETHEUS_USERNAME`, `PROMETHEUS_PASSWORD` | no | Enable the Prometheus metrics endpoint with basic auth. |
 | `LOG_LEVEL` | no | `debug`, `info`, `warn` or `error`. Default `info`. |
 | `PORT` | no | Server port. Default `8080`. |
 
-Web Push (VAPID) keys are generated and stored in the database on first use, and ntfy is configured per user in the app, so neither needs an environment variable. Release and concert check intervals are set per user in Settings → Radar; the old `RELEASE_CRON` variable is ignored. The weekly playlist ("Tunelore Weekly", private) is also turned on per user in Settings → Radar.
+Web Push (VAPID) keys are generated on first use and stored in the database. ntfy, the location, check intervals and the weekly playlist are set per user in the app.
 
-### Cut-over from Spotinews
+### Troubleshooting
 
-1. Start Tunelore and log in with Spotify. Tunelore asks for a new scope, so you approve once more.
-2. Wait for the silent baseline sync. It records what already exists without sending alerts.
-3. Enable push on each device and configure ntfy in the settings.
-4. Stop Spotinews.
+- **"INVALID_CLIENT: Invalid redirect URI"** at login: the redirect URI in the Spotify dashboard does not match `<API_ENDPOINT>/oauth/spotify/callback` exactly.
+- **"User not registered in the Developer Dashboard"** (HTTP 403): add that person's Spotify e-mail under User Management in your Spotify app.
+- **The web app says it can't reach the server:** `API_ENDPOINT` must be reachable from the browser, not only from inside Docker.
+- **Spotify rate limit:** Settings → Admin → Health shows when Spotify blocks Tunelore, until when, and which request caused it. Polling and jobs pause and resume on their own.
+- **Logs:** `docker compose logs -f server`.
 
-On iOS, Web Push only works after you add Tunelore to the home screen (Share, then Add to Home Screen) and open it from there.
+## Development
 
-## Releases
+Tunelore is a pnpm monorepo: `apps/server` (Express, TypeScript, MongoDB), `apps/client` (React, MUI, rsbuild), `apps/shared` (types used by both) and `apps/dev` (lint and format config).
 
-Every green push to `main` is released automatically. The release workflow bumps the version and pushes a version-bump commit to `main` as the bot, so run `git pull` before your next push.
+```sh
+corepack enable
+pnpm install
+docker compose -f docker-compose-dev.yml up --build
+```
+
+The dev compose file builds both apps with live reload and needs `SPOTIFY_PUBLIC` and `SPOTIFY_SECRET` in its environment (for example in a `docker-compose-personal.yml` override, see `dev.sh`).
+
+Checks, the same as CI:
+
+```sh
+pnpm --filter @tunelore/server typecheck
+pnpm --filter @tunelore/client typecheck
+pnpm --filter @tunelore/server test
+pnpm --filter @tunelore/client test
+pnpm --filter @tunelore/client build
+# in apps/server and apps/client:
+pnpm exec oxlint -c ../dev/.oxlintrc.json . && pnpm exec oxfmt -c ../dev/.oxfmtrc.json --check .
+```
+
+Server tests start an in-memory MongoDB, so no database is needed.
 
 ## Credits and license
 
-Tunelore is a fork of [your_spotify](https://github.com/Yooooomi/your_spotify) by Yooooomi and includes features from Spotinews. Like your_spotify, it is licensed under the [GNU GPL v3.0](LICENSE).
+Tunelore is a fork of [your_spotify](https://github.com/Yooooomi/your_spotify) by [Yooooomi](https://github.com/Yooooomi) and its contributors, who built the listening statistics this project grew from. Thank you! Release and concert tracking come from Spotinews, a small personal app merged into Tunelore.
 
-Tunelore is not affiliated with or endorsed by Spotify.
+Like your_spotify, Tunelore is licensed under the [GNU GPL v3.0](LICENSE).
+
+Tunelore is not affiliated with or endorsed by Spotify. Concert data comes from Eventim, setlist.fm, Ticketmaster and JamBase, artist data from Deezer and Last.fm; their terms apply.

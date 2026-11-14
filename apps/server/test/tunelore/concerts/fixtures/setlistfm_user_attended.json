@@ -1,0 +1,1254 @@
+{
+  "page1": {
+    "type": "setlists",
+    "itemsPerPage": 20,
+    "page": 1,
+    "total": 25,
+    "setlist": [
+      {
+        "id": "73c8eb5",
+        "versionId": "gbb682575",
+        "eventDate": "09-12-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "1026706d-7e80-5da8-46a3-2c3bb81e3c29",
+          "name": "Ashen Choir",
+          "sortName": "Ashen Choir",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/ashen-choir-b621792.html"
+        },
+        "venue": {
+          "id": "0877432d",
+          "name": "Harbour Hall",
+          "city": {
+            "id": "2867825",
+            "name": "Rivermouth",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.1, "long": 7.1 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/harbour-hall-rivermouth-germany-0877432d.html"
+        },
+        "tour": { "name": "Ashen Choir Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                {
+                  "name": "Song 1",
+                  "cover": {
+                    "mbid": "ec87a171-ac82-6a6f-ce48-478dcb74f213",
+                    "name": "Northern Static",
+                    "sortName": "Northern Static",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/northern-static-45d2cce.html"
+                  },
+                  "tape": true,
+                  "info": "acoustic"
+                },
+                { "name": "Song 2" },
+                { "name": "Song 3" },
+                { "name": "Song 4" },
+                { "name": "Song 5" },
+                { "name": "Song 6" },
+                { "name": "Song 7" },
+                { "name": "Song 8" },
+                { "name": "Song 9" },
+                { "name": "Song 10" },
+                { "name": "Song 11" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [{ "name": "Song 12" }, { "name": "Song 13" }]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/ashen-choir/2023/harbour-hall-73c8eb5.html"
+      },
+      {
+        "id": "772a077",
+        "versionId": "g021721a2",
+        "eventDate": "29-10-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "5e085396-4b50-af03-b971-722f244f58d6",
+          "name": "Velvet Harbor",
+          "sortName": "Velvet Harbor",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/velvet-harbor-69cbee3.html"
+        },
+        "venue": {
+          "id": "8038a39d",
+          "name": "Riverside Arena",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/riverside-arena-eastbrook-germany-8038a39d.html"
+        },
+        "tour": { "name": "Velvet Harbor Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 14" },
+                { "name": "Song 15" },
+                { "name": "Song 16" },
+                { "name": "Song 17" },
+                { "name": "Song 18" },
+                { "name": "Song 19" },
+                { "name": "Song 20" },
+                { "name": "Song 21" },
+                { "name": "Song 22" },
+                { "name": "Song 23" },
+                { "name": "Song 24" },
+                { "name": "Song 25" },
+                { "name": "Song 26", "tape": true, "info": "acoustic" },
+                { "name": "Song 27" },
+                { "name": "Song 28" },
+                { "name": "Song 29" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [{ "name": "Song 30" }, { "name": "Song 31" }]
+            }
+          ]
+        },
+        "info": "Example note",
+        "url": "https://www.setlist.fm/setlist/velvet-harbor/2023/riverside-arena-772a077.html"
+      },
+      {
+        "id": "5c0c8e9",
+        "versionId": "gdf469611",
+        "eventDate": "28-10-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d633dbdd-e131-ca37-66e4-d58e72e31027",
+          "name": "Luma Drift",
+          "sortName": "Luma Drift",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/luma-drift-5dff6c1.html"
+        },
+        "venue": {
+          "id": "78f64f7f",
+          "name": "Old Mine Club",
+          "city": {
+            "id": "9626108",
+            "name": "Highmoor",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.5, "long": 7.6 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/old-mine-club-highmoor-germany-78f64f7f.html"
+        },
+        "tour": { "name": "Luma Drift Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                {
+                  "name": "Song 32",
+                  "cover": {
+                    "mbid": "a11f5125-227c-3712-da86-a78c49ea20e3",
+                    "name": "Moss Atlas",
+                    "sortName": "Moss Atlas",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/moss-atlas-2684b27.html"
+                  },
+                  "tape": true
+                },
+                { "name": "Song 33" },
+                { "name": "Song 34" },
+                { "name": "Song 35" },
+                { "name": "Song 36" },
+                { "name": "Song 37" },
+                { "name": "Song 38" },
+                { "name": "Song 39" },
+                { "name": "Song 40" },
+                { "name": "Song 41" },
+                { "name": "Song 42", "info": "acoustic" },
+                { "name": "Song 43" },
+                { "name": "Song 44" },
+                { "name": "Song 45" },
+                { "name": "Song 46", "info": "acoustic" },
+                { "name": "Song 47" },
+                { "name": "Song 48" },
+                { "name": "Song 49" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [
+                { "name": "Song 50" },
+                { "name": "Song 51", "info": "acoustic" },
+                { "name": "Song 52", "tape": true }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/luma-drift/2023/old-mine-club-5c0c8e9.html"
+      },
+      {
+        "id": "73bd475",
+        "versionId": "g5d05ad78",
+        "eventDate": "26-10-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "8334896a-68f8-12d8-10a4-85ed03241b4d",
+          "name": "Hollow Pines",
+          "sortName": "Hollow Pines",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/hollow-pines-419b1b6.html"
+        },
+        "venue": {
+          "id": "95e90934",
+          "name": "Lantern Theatre",
+          "city": {
+            "id": "7199635",
+            "name": "Oldport",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.9, "long": 6.9 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/lantern-theatre-oldport-germany-95e90934.html"
+        },
+        "tour": { "name": "Hollow Pines Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 53" },
+                { "name": "Song 54" },
+                { "name": "Song 55" },
+                { "name": "Song 56" },
+                { "name": "Song 57" },
+                { "name": "Song 58" },
+                { "name": "Song 59" },
+                { "name": "Song 60" },
+                { "name": "Song 61" },
+                { "name": "Song 62" },
+                { "name": "Song 63" },
+                { "name": "Song 64" },
+                { "name": "Song 65" },
+                { "name": "Song 66" },
+                { "name": "Song 67" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/hollow-pines/2023/lantern-theatre-73bd475.html"
+      },
+      {
+        "id": "9dac946",
+        "versionId": "gdc59c099",
+        "eventDate": "06-10-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "97706ca8-28bc-a038-5813-dbad3c681d06",
+          "name": "Paper Lanterns",
+          "sortName": "Paper Lanterns",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/paper-lanterns-bd2aa39.html"
+        },
+        "venue": {
+          "id": "3c1f76eb",
+          "name": "Glass Pavilion",
+          "city": {
+            "id": "3670896",
+            "name": "Westfield",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.7, "long": 7.9 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/glass-pavilion-westfield-germany-3c1f76eb.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 68" },
+                {
+                  "name": "Song 69",
+                  "cover": {
+                    "mbid": "6daeee6f-529a-2797-6401-7f2ed6cfc740",
+                    "name": "Iron Meadow",
+                    "sortName": "Iron Meadow",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/iron-meadow-3d75e17.html"
+                  }
+                },
+                {
+                  "name": "Song 70",
+                  "cover": {
+                    "mbid": "3e4eaede-5fe8-78f7-8e29-78aa2447c462",
+                    "name": "Glass Tides",
+                    "sortName": "Glass Tides",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/glass-tides-ddaed16.html"
+                  }
+                },
+                { "name": "Song 71" }
+              ]
+            }
+          ]
+        },
+        "info": "Example note",
+        "url": "https://www.setlist.fm/setlist/paper-lanterns/2023/glass-pavilion-9dac946.html"
+      },
+      {
+        "id": "7210760",
+        "versionId": "g474f36e8",
+        "eventDate": "03-09-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d7f78df0-cac5-e40c-02d4-e518ca6eaac8",
+          "name": "Copper Wolves",
+          "sortName": "Copper Wolves",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/copper-wolves-d82f01b.html"
+        },
+        "venue": {
+          "id": "c0cf0b9c",
+          "name": "Foundry",
+          "city": {
+            "id": "8048838",
+            "name": "Northgate",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.2, "long": 6.6 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/foundry-northgate-germany-c0cf0b9c.html"
+        },
+        "tour": { "name": "Copper Wolves Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 72" },
+                { "name": "Song 73" },
+                { "name": "Song 74" },
+                { "name": "Song 75" },
+                { "name": "Song 76" },
+                { "name": "Song 77" },
+                { "name": "Song 78" },
+                { "name": "Song 79" },
+                { "name": "Song 80" },
+                { "name": "Song 81" },
+                { "name": "Song 82" },
+                { "name": "Song 83" },
+                { "name": "Song 84" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/copper-wolves/2023/foundry-7210760.html"
+      },
+      {
+        "id": "28e7eca",
+        "versionId": "g0fa5f6b8",
+        "eventDate": "22-08-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "b5359309-cc62-7393-1bdb-2a0df3dbe4d5",
+          "name": "Static Bloom",
+          "sortName": "Static Bloom",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/static-bloom-8fed8a7.html"
+        },
+        "venue": {
+          "id": "8038a39d",
+          "name": "Riverside Arena",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/riverside-arena-eastbrook-germany-8038a39d.html"
+        },
+        "tour": { "name": "Static Bloom Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 85" },
+                { "name": "Song 86" },
+                { "name": "Song 87" },
+                { "name": "Song 88" },
+                { "name": "Song 89" },
+                { "name": "Song 90" },
+                { "name": "Song 91" },
+                { "name": "Song 92" },
+                { "name": "Song 93", "info": "acoustic" },
+                { "name": "Song 94" },
+                { "name": "Song 95" },
+                { "name": "Song 96" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/static-bloom/2023/riverside-arena-28e7eca.html"
+      },
+      {
+        "id": "9048119",
+        "versionId": "g4f309ffe",
+        "eventDate": "24-06-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "f7ffe029-7c79-bfbd-abe8-98736a3566f8",
+          "name": "Quiet Engines",
+          "sortName": "Quiet Engines",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/quiet-engines-93697b5.html"
+        },
+        "venue": {
+          "id": "a880627d",
+          "name": "Basement Club",
+          "city": {
+            "id": "2867825",
+            "name": "Rivermouth",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.1, "long": 7.1 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/basement-club-rivermouth-germany-a880627d.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 97" },
+                { "name": "Song 98", "info": "acoustic" }
+              ]
+            }
+          ]
+        },
+        "info": "Example note",
+        "url": "https://www.setlist.fm/setlist/quiet-engines/2023/basement-club-9048119.html"
+      },
+      {
+        "id": "a518f32",
+        "versionId": "gcf214492",
+        "eventDate": "24-06-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "1026706d-7e80-5da8-46a3-2c3bb81e3c29",
+          "name": "Ashen Choir",
+          "sortName": "Ashen Choir",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/ashen-choir-b621792.html"
+        },
+        "venue": {
+          "id": "a880627d",
+          "name": "Basement Club",
+          "city": {
+            "id": "2867825",
+            "name": "Rivermouth",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.1, "long": 7.1 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/basement-club-rivermouth-germany-a880627d.html"
+        },
+        "sets": { "set": [] },
+        "url": "https://www.setlist.fm/setlist/ashen-choir/2023/basement-club-a518f32.html"
+      },
+      {
+        "id": "8421599",
+        "versionId": "ge3e9c8fe",
+        "eventDate": "24-06-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "73d7cee9-d913-6682-5752-50def91799e2",
+          "name": "Neon Orchard",
+          "sortName": "Neon Orchard",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/neon-orchard-786d374.html"
+        },
+        "venue": {
+          "id": "a880627d",
+          "name": "Basement Club",
+          "city": {
+            "id": "2867825",
+            "name": "Rivermouth",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.1, "long": 7.1 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/basement-club-rivermouth-germany-a880627d.html"
+        },
+        "tour": { "name": "Neon Orchard Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 99", "tape": true },
+                { "name": "Song 100" },
+                { "name": "Song 101" },
+                { "name": "Song 102", "info": "acoustic" },
+                { "name": "Song 103" },
+                { "name": "Song 104" },
+                { "name": "Song 105" },
+                { "name": "Song 106" },
+                { "name": "Song 107" },
+                { "name": "Song 108", "info": "acoustic" },
+                { "name": "Song 109" },
+                { "name": "Song 110" },
+                { "name": "Song 111" },
+                { "name": "Song 112" },
+                { "name": "Song 113" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [{ "name": "Song 114" }, { "name": "Song 115" }]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/neon-orchard/2023/basement-club-8421599.html"
+      },
+      {
+        "id": "6849ef3",
+        "versionId": "g07590d27",
+        "eventDate": "26-05-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "815fe85d-f2fb-daa3-5adf-9c1e2a8a3c0e",
+          "name": "Salt Harbor",
+          "sortName": "Salt Harbor",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/salt-harbor-d16bfe1.html"
+        },
+        "venue": {
+          "id": "1da80270",
+          "name": "Market Hall",
+          "city": {
+            "id": "2349590",
+            "name": "Lakeside",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.7, "long": 7.2 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/market-hall-lakeside-germany-1da80270.html"
+        },
+        "tour": { "name": "Salt Harbor Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 116" },
+                { "name": "Song 117" },
+                { "name": "Song 118" },
+                { "name": "Song 119" },
+                { "name": "Song 120" },
+                { "name": "Song 121" },
+                { "name": "Song 122" },
+                { "name": "Song 123" },
+                { "name": "Song 124" },
+                { "name": "Song 125" },
+                { "name": "Song 126" },
+                { "name": "Song 127" },
+                { "name": "Song 128", "info": "acoustic" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/salt-harbor/2023/market-hall-6849ef3.html"
+      },
+      {
+        "id": "ff7e4c6",
+        "versionId": "g428da809",
+        "eventDate": "08-04-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "f7ffe029-7c79-bfbd-abe8-98736a3566f8",
+          "name": "Quiet Engines",
+          "sortName": "Quiet Engines",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/quiet-engines-93697b5.html"
+        },
+        "venue": {
+          "id": "3e34f98d",
+          "name": "Engine Room",
+          "city": {
+            "id": "3670896",
+            "name": "Westfield",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.7, "long": 7.9 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/engine-room-westfield-germany-3e34f98d.html"
+        },
+        "sets": { "set": [] },
+        "url": "https://www.setlist.fm/setlist/quiet-engines/2023/engine-room-ff7e4c6.html"
+      },
+      {
+        "id": "ea67c7d",
+        "versionId": "g1afcc4f1",
+        "eventDate": "30-03-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d7f78df0-cac5-e40c-02d4-e518ca6eaac8",
+          "name": "Copper Wolves",
+          "sortName": "Copper Wolves",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/copper-wolves-d82f01b.html"
+        },
+        "venue": {
+          "id": "9f4efbac",
+          "name": "Union Hall",
+          "city": {
+            "id": "8048838",
+            "name": "Northgate",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.2, "long": 6.6 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/union-hall-northgate-germany-9f4efbac.html"
+        },
+        "tour": { "name": "Copper Wolves Tour" },
+        "sets": { "set": [] },
+        "url": "https://www.setlist.fm/setlist/copper-wolves/2023/union-hall-ea67c7d.html"
+      },
+      {
+        "id": "c7f47e8",
+        "versionId": "ge80e952e",
+        "eventDate": "22-02-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d42f8ac2-acaf-1279-72d3-3e5901a19bbd",
+          "name": "Ember Lane",
+          "sortName": "Ember Lane",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/ember-lane-47d5552.html"
+        },
+        "venue": {
+          "id": "4a3e3e04",
+          "name": "Brick Warehouse",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/brick-warehouse-eastbrook-germany-4a3e3e04.html"
+        },
+        "tour": { "name": "Ember Lane Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 129" },
+                { "name": "Song 130" },
+                { "name": "Song 131" },
+                { "name": "Song 132" },
+                { "name": "Song 133" },
+                { "name": "Song 134" },
+                { "name": "Song 135" },
+                { "name": "Song 136" },
+                { "name": "Song 137" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/ember-lane/2023/brick-warehouse-c7f47e8.html"
+      },
+      {
+        "id": "564b858",
+        "versionId": "gf9a3e247",
+        "eventDate": "22-02-2023",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "b9d8e96c-f37c-b990-c801-f97b7684319e",
+          "name": "Tidal Rooms",
+          "sortName": "Tidal Rooms",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/tidal-rooms-1b429ad.html"
+        },
+        "venue": {
+          "id": "4a3e3e04",
+          "name": "Brick Warehouse",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/brick-warehouse-eastbrook-germany-4a3e3e04.html"
+        },
+        "tour": { "name": "Tidal Rooms Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 138" },
+                { "name": "Song 139" },
+                { "name": "Song 140" },
+                { "name": "Song 141", "info": "acoustic" },
+                { "name": "Song 142" },
+                { "name": "Song 143" },
+                { "name": "Song 144" },
+                { "name": "Song 145", "info": "acoustic" },
+                { "name": "Song 146" },
+                { "name": "Song 147" },
+                { "name": "Song 148" },
+                { "name": "Song 149" },
+                { "name": "Song 150" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/tidal-rooms/2023/brick-warehouse-564b858.html"
+      },
+      {
+        "id": "b8cb37f",
+        "versionId": "g0a72e9d3",
+        "eventDate": "06-12-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "f7ffe029-7c79-bfbd-abe8-98736a3566f8",
+          "name": "Quiet Engines",
+          "sortName": "Quiet Engines",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/quiet-engines-93697b5.html"
+        },
+        "venue": {
+          "id": "cb2c083e",
+          "name": "Canal Club",
+          "city": {
+            "id": "7199635",
+            "name": "Oldport",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.9, "long": 6.9 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/canal-club-oldport-germany-cb2c083e.html"
+        },
+        "sets": { "set": [] },
+        "url": "https://www.setlist.fm/setlist/quiet-engines/2022/canal-club-b8cb37f.html"
+      },
+      {
+        "id": "a746266",
+        "versionId": "g7a408448",
+        "eventDate": "06-12-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "4119f337-4ceb-d4d3-fd81-b6ee7b3bb1c8",
+          "name": "Cinder Saints",
+          "sortName": "Cinder Saints",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/cinder-saints-63e2601.html"
+        },
+        "venue": {
+          "id": "cb2c083e",
+          "name": "Canal Club",
+          "city": {
+            "id": "7199635",
+            "name": "Oldport",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.9, "long": 6.9 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/canal-club-oldport-germany-cb2c083e.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 151" },
+                { "name": "Song 152" },
+                { "name": "Song 153" },
+                { "name": "Song 154" },
+                { "name": "Song 155" },
+                { "name": "Song 156" },
+                { "name": "Song 157" },
+                { "name": "Song 158" },
+                { "name": "Song 159" },
+                { "name": "Song 160" },
+                { "name": "Song 161" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/cinder-saints/2022/canal-club-a746266.html"
+      },
+      {
+        "id": "5814d32",
+        "versionId": "gfeb3e719",
+        "eventDate": "08-10-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d633dbdd-e131-ca37-66e4-d58e72e31027",
+          "name": "Luma Drift",
+          "sortName": "Luma Drift",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/luma-drift-5dff6c1.html"
+        },
+        "venue": {
+          "id": "3040b7a0",
+          "name": "Signal Hall",
+          "city": {
+            "id": "3927575",
+            "name": "Stonebridge",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.4, "long": 6.8 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/signal-hall-stonebridge-germany-3040b7a0.html"
+        },
+        "tour": { "name": "Luma Drift Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 162", "tape": true },
+                { "name": "Song 163" },
+                { "name": "Song 164" },
+                { "name": "Song 165" },
+                { "name": "Song 166" },
+                { "name": "Song 167" },
+                { "name": "Song 168" },
+                { "name": "Song 169" },
+                { "name": "Song 170" },
+                { "name": "Song 171" },
+                { "name": "Song 172" },
+                { "name": "Song 173" },
+                { "name": "Song 174" },
+                { "name": "Song 175" },
+                { "name": "Song 176" },
+                { "name": "Song 177" },
+                { "name": "Song 178" },
+                { "name": "Song 179", "info": "acoustic" },
+                { "name": "Song 180", "info": "acoustic" },
+                { "name": "Song 181", "info": "acoustic" },
+                { "name": "Song 182" },
+                { "name": "Song 183" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [
+                { "name": "Song 184" },
+                { "name": "Song 185" },
+                { "name": "Song 186" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/luma-drift/2022/signal-hall-5814d32.html"
+      },
+      {
+        "id": "f2222d3",
+        "versionId": "gb41a3dbd",
+        "eventDate": "06-09-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "e01fcd3f-e22a-4248-ac9e-d336de7daecd",
+          "name": "Pale Signal",
+          "sortName": "Pale Signal",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/pale-signal-3ada8b4.html"
+        },
+        "venue": {
+          "id": "3040b7a0",
+          "name": "Signal Hall",
+          "city": {
+            "id": "3927575",
+            "name": "Stonebridge",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.4, "long": 6.8 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/signal-hall-stonebridge-germany-3040b7a0.html"
+        },
+        "tour": { "name": "Pale Signal Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 187" },
+                { "name": "Song 188" },
+                { "name": "Song 189" },
+                { "name": "Song 190" },
+                { "name": "Song 191" },
+                { "name": "Song 192" },
+                { "name": "Song 193" },
+                { "name": "Song 194" },
+                { "name": "Song 195" },
+                { "name": "Song 196" },
+                { "name": "Song 197" },
+                { "name": "Song 198" },
+                { "name": "Song 199" },
+                { "name": "Song 200" },
+                { "name": "Song 201" },
+                { "name": "Song 202" },
+                { "name": "Song 203" },
+                { "name": "Song 204" },
+                { "name": "Song 205" },
+                { "name": "Song 206" },
+                { "name": "Song 207" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/pale-signal/2022/signal-hall-f2222d3.html"
+      },
+      {
+        "id": "8edfed8",
+        "versionId": "g63bd39f9",
+        "eventDate": "02-09-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "73bb387d-0805-89ab-054c-24026cdea5b9",
+          "name": "Wild Orbit",
+          "sortName": "Wild Orbit",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/wild-orbit-a214512.html"
+        },
+        "venue": {
+          "id": "199b364f",
+          "name": "Depot",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/depot-eastbrook-germany-199b364f.html"
+        },
+        "tour": { "name": "Wild Orbit Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 208" },
+                { "name": "Song 209" },
+                { "name": "Song 210" },
+                { "name": "Song 211" },
+                { "name": "Song 212" },
+                { "name": "Song 213" },
+                { "name": "Song 214" },
+                { "name": "Song 215" },
+                { "name": "Song 216" },
+                { "name": "Song 217" },
+                { "name": "Song 218" },
+                { "name": "Song 219" },
+                { "name": "Song 220" },
+                { "name": "Song 221" }
+              ]
+            },
+            {
+              "encore": 1,
+              "song": [{ "name": "Song 222" }, { "name": "Song 223" }]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/wild-orbit/2022/depot-8edfed8.html"
+      }
+    ]
+  },
+  "page2": {
+    "type": "setlists",
+    "itemsPerPage": 20,
+    "page": 2,
+    "total": 25,
+    "setlist": [
+      {
+        "id": "9a7a523",
+        "versionId": "g6bb47348",
+        "eventDate": "09-03-2024",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "89a30fd5-4c7b-2c1d-0e2a-dcd93c0a5eb2",
+          "name": "Silver Fjord",
+          "sortName": "Silver Fjord",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/silver-fjord-d37dc2c.html"
+        },
+        "venue": {
+          "id": "7c106964",
+          "name": "North Stage",
+          "city": {
+            "id": "1761976",
+            "name": "Greenhill",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.5, "long": 7.0 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/north-stage-greenhill-germany-7c106964.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 224" },
+                { "name": "Song 225" },
+                { "name": "Song 226" },
+                { "name": "Song 227" },
+                {
+                  "name": "Song 228",
+                  "cover": {
+                    "mbid": "65425fee-aa4e-2fe9-81b2-9ee11b922ce1",
+                    "name": "Granite Sky",
+                    "sortName": "Granite Sky",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/granite-sky-e6af41e.html"
+                  }
+                },
+                { "name": "Song 229" },
+                { "name": "Song 230" },
+                { "name": "Song 231" },
+                {
+                  "name": "Song 232",
+                  "cover": {
+                    "mbid": "3a2517ee-5bb9-cda1-a2a3-c984a24b9c42",
+                    "name": "Hush Parade",
+                    "sortName": "Hush Parade",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/hush-parade-9ca42db.html"
+                  }
+                },
+                { "name": "Song 233" },
+                { "name": "Song 234" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/silver-fjord/2024/north-stage-9a7a523.html"
+      },
+      {
+        "id": "b339258",
+        "versionId": "ge4d27eb0",
+        "eventDate": "09-03-2024",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "7442931a-4c45-55e1-db7e-9e779f6bee9c",
+          "name": "Fable Grove",
+          "sortName": "Fable Grove",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/fable-grove-d56481f.html"
+        },
+        "venue": {
+          "id": "0b956af6",
+          "name": "South Stage",
+          "city": {
+            "id": "1761976",
+            "name": "Greenhill",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.5, "long": 7.0 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/south-stage-greenhill-germany-0b956af6.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 235" },
+                { "name": "Song 236" },
+                { "name": "Song 237" },
+                { "name": "Song 238" },
+                { "name": "Song 239" },
+                { "name": "Song 240" },
+                { "name": "Song 241" },
+                { "name": "Song 242" },
+                { "name": "Song 243" }
+              ]
+            }
+          ]
+        },
+        "info": "Example note",
+        "url": "https://www.setlist.fm/setlist/fable-grove/2024/south-stage-b339258.html"
+      },
+      {
+        "id": "7d52b20",
+        "versionId": "gcf1cb80b",
+        "eventDate": "09-03-2024",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "70a3a441-9f4f-e020-864d-3979317de23f",
+          "name": "Night Ferry",
+          "sortName": "Night Ferry",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/night-ferry-0749d0b.html"
+        },
+        "venue": {
+          "id": "d1cb7c2b",
+          "name": "Forest Stage",
+          "city": {
+            "id": "1761976",
+            "name": "Greenhill",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 50.5, "long": 7.0 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/forest-stage-greenhill-germany-d1cb7c2b.html"
+        },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 244" },
+                { "name": "Song 245" },
+                { "name": "Song 246" },
+                { "name": "Song 247" },
+                { "name": "Song 248" },
+                { "name": "Song 249" },
+                { "name": "Song 250" },
+                { "name": "Song 251" },
+                { "name": "Song 252" },
+                { "name": "Song 253" },
+                { "name": "Song 254" },
+                { "name": "Song 255" },
+                { "name": "Song 256" },
+                { "name": "Song 257" },
+                { "name": "Song 258" },
+                { "name": "Song 259" },
+                { "name": "Song 260" },
+                { "name": "Song 261" },
+                { "name": "Song 262" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/night-ferry/2024/forest-stage-7d52b20.html"
+      },
+      {
+        "id": "2b73a41",
+        "versionId": "gba5ef542",
+        "eventDate": "02-09-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "d7f78df0-cac5-e40c-02d4-e518ca6eaac8",
+          "name": "Copper Wolves",
+          "sortName": "Copper Wolves",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/copper-wolves-d82f01b.html"
+        },
+        "venue": {
+          "id": "199b364f",
+          "name": "Depot",
+          "city": {
+            "id": "9877065",
+            "name": "Eastbrook",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.3, "long": 7.4 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/depot-eastbrook-germany-199b364f.html"
+        },
+        "tour": { "name": "Copper Wolves Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                {
+                  "name": "Song 263",
+                  "cover": {
+                    "mbid": "e196161a-9cf8-169b-1a83-bdceca5ffb82",
+                    "name": "Rust Halo",
+                    "sortName": "Rust Halo",
+                    "disambiguation": "",
+                    "url": "https://www.setlist.fm/setlists/rust-halo-d2d59a3.html"
+                  },
+                  "tape": true
+                },
+                { "name": "Song 264" },
+                { "name": "Song 265" },
+                { "name": "Song 266" },
+                { "name": "Song 267" },
+                { "name": "Song 268" },
+                { "name": "Song 269" },
+                { "name": "Song 270" },
+                { "name": "Song 271" },
+                { "name": "Song 272" },
+                { "name": "Song 273" },
+                { "name": "Song 274" },
+                { "name": "Song 275" },
+                { "name": "Song 276" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/copper-wolves/2022/depot-2b73a41.html"
+      },
+      {
+        "id": "388e69f",
+        "versionId": "g6342e5e2",
+        "eventDate": "26-03-2022",
+        "lastUpdated": "2026-01-01T12:00:00.000+0000",
+        "artist": {
+          "mbid": "be1bd812-cb50-4e14-27bb-c14ebbe24bca",
+          "name": "Marble Coast",
+          "sortName": "Marble Coast",
+          "disambiguation": "",
+          "url": "https://www.setlist.fm/setlists/marble-coast-87305fc.html"
+        },
+        "venue": {
+          "id": "2a99ed5e",
+          "name": "Lighthouse Club",
+          "city": {
+            "id": "9626108",
+            "name": "Highmoor",
+            "state": "Example State",
+            "stateCode": "01",
+            "coords": { "lat": 51.5, "long": 7.6 },
+            "country": { "code": "DE", "name": "Germany" }
+          },
+          "url": "https://www.setlist.fm/venue/lighthouse-club-highmoor-germany-2a99ed5e.html"
+        },
+        "tour": { "name": "Marble Coast Tour" },
+        "sets": {
+          "set": [
+            {
+              "song": [
+                { "name": "Song 277" },
+                { "name": "Song 278" },
+                { "name": "Song 279" },
+                { "name": "Song 280" },
+                { "name": "Song 281" },
+                { "name": "Song 282" },
+                { "name": "Song 283" },
+                { "name": "Song 284", "info": "acoustic" }
+              ]
+            }
+          ]
+        },
+        "url": "https://www.setlist.fm/setlist/marble-coast/2022/lighthouse-club-388e69f.html"
+      }
+    ]
+  }
+}
