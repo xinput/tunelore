@@ -76,7 +76,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 ### Concert diary
 
 - Track a show with "I'm going", or search Eventim (upcoming) and [setlist.fm](https://www.setlist.fm) (past). Your next show sits on top with a countdown.
-- Each concert has a poster, lineup, status (Planning, Went, Dropped), rating, notes and setlists, fetched from setlist.fm in the days after the show. Festivals show setlists by day and stage.
+- Each concert has a poster, lineup, status (Planning or Went), rating, notes and setlists, fetched from setlist.fm in the days after the show. "Didn't go" removes the concert from My concerts. Festivals show setlists by day and stage.
 - Concert stats: concerts per year, top artists, venues and cities, and the songs you heard live most often.
 - Share a concert as an Instagram Story image ("I'm going" with a countdown, or "I was there" with your rating and setlist).
 - Import your setlist.fm "I was there" list, once or every night.

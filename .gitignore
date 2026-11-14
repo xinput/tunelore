@@ -109,3 +109,8 @@ tunelore_db/
 
 # Claude Code: personal settings stay local.
 .claude/settings.local.json
+
+# Internal planning notes and agent scratch space stay out of the public repo.
+.planning/
+docs/superpowers/
+.superpowers/

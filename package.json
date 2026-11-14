@@ -1,8 +1,8 @@
 {
   "name": "@tunelore/root",
   "version": "0.1.92",
-  "repository": "git@github.com:xinput/tunelore.git",
-  "author": "Timothee <timothee.boussus@gmail.com>",
+  "repository": "https://github.com/xinput/tunelore.git",
+  "author": "xinput",
   "private": true,
   "devDependencies": {
     "sharp": "^0.35.5"
