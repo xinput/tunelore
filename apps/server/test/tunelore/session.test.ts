@@ -1,7 +1,7 @@
 import express from "express";
 import { decode, sign } from "jsonwebtoken";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { app } from "../../src/app";
 import { PrivateDataModel } from "../../src/database/Models";
@@ -9,8 +9,11 @@ import {
   createPrivateData,
   getPrivateData,
 } from "../../src/database/queries/privateData";
+import { logger } from "../../src/tools/logger";
 import {
+  DEFAULT_SESSION_VALIDITY,
   issueSession,
+  sessionValidity,
   shouldRenewSession,
   signSessionToken,
   trustProxySetting,
@@ -64,6 +67,36 @@ describe("shouldRenewSession", () => {
   it("never renews a token without iat or exp", () => {
     expect(shouldRenewSession({ exp: 100 }, 99)).toBe(false);
     expect(shouldRenewSession({ iat: 0 }, 99)).toBe(false);
+  });
+});
+
+describe("sessionValidity", () => {
+  beforeEach(() => {
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  it("keeps a timespan that names its unit", () => {
+    expect(sessionValidity("7d")).toBe("7d");
+    expect(sessionValidity(" 12h ")).toBe("12h");
+    expect(sessionValidity("2 weeks")).toBe("2 weeks");
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+  });
+
+  it("warns and falls back on a unitless number", () => {
+    // "86400" means 86.4 seconds to ms(), never a day.
+    expect(sessionValidity("86400")).toBe(DEFAULT_SESSION_VALIDITY);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1);
+  });
+
+  it("warns and falls back on a value ms() cannot read", () => {
+    expect(sessionValidity("7dd")).toBe(DEFAULT_SESSION_VALIDITY);
+    expect(sessionValidity("")).toBe(DEFAULT_SESSION_VALIDITY);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the default when COOKIE_VALIDITY_MS is unset", () => {
+    expect(sessionValidity()).toBe(DEFAULT_SESSION_VALIDITY);
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
   });
 });
 

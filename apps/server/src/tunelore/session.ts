@@ -3,6 +3,7 @@ import { decode, sign } from "jsonwebtoken";
 
 import { getPrivateData } from "../database/queries/privateData";
 import { getWithDefault } from "../tools/env";
+import { logger } from "../tools/logger";
 
 /** Login lifetime when COOKIE_VALIDITY_MS is unset. */
 export const DEFAULT_SESSION_VALIDITY = "30d";
@@ -22,16 +23,34 @@ async function jwtKey(): Promise<string> {
   return privateData.jwtPrivateKey;
 }
 
+/** A timespan ms() understands, such as "7d", "12h" or "2 weeks". */
+const TIMESPAN =
+  /^\d+(?:\.\d+)? *(?:ms|milliseconds?|msecs?|s|secs?|seconds?|m|mins?|minutes?|h|hrs?|hours?|d|days?|w|weeks?|y|yrs?|years?)$/i;
+
 /**
- * Sign a login token for `userId`. COOKIE_VALIDITY_MS takes a timespan such
- * as "30d" or "12h"; a bare number is read as milliseconds ("3600" is 3.6 s).
+ * The login lifetime from COOKIE_VALIDITY_MS, which takes a timespan such as
+ * "30d" or "12h". The unit is not optional: ms() reads a bare number as
+ * milliseconds, so "86400" is 86.4 seconds and every idle user is logged out
+ * within two minutes. Such a value is refused and the default used instead.
  */
+export function sessionValidity(
+  raw = getWithDefault("COOKIE_VALIDITY_MS", DEFAULT_SESSION_VALIDITY),
+): string {
+  const value = raw.trim();
+  if (TIMESPAN.test(value)) {
+    return value;
+  }
+  logger.warn(
+    `COOKIE_VALIDITY_MS is "${value}", which has no unit or is not a timespan. ` +
+      `Using ${DEFAULT_SESSION_VALIDITY} instead. Write the unit, for example "7d" or "12h".`,
+  );
+  return DEFAULT_SESSION_VALIDITY;
+}
+
+/** Sign a login token for `userId`, valid for `sessionValidity()`. */
 export async function signSessionToken(userId: string): Promise<string> {
   return sign({ userId }, await jwtKey(), {
-    expiresIn: getWithDefault(
-      "COOKIE_VALIDITY_MS",
-      DEFAULT_SESSION_VALIDITY,
-    ) as `${number}`,
+    expiresIn: sessionValidity() as `${number}`,
   });
 }
 

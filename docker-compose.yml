@@ -21,6 +21,9 @@ services:
       MONGO_ENDPOINT: mongodb://mongo:27017/tunelore
       TZ: ${TZ:-UTC}
       TIMEZONE: ${TZ:-UTC}
+      # Login lifetime. The unit is required: "86400" is read as milliseconds,
+      # so it means 86.4 seconds, not a day, and the server refuses it.
+      COOKIE_VALIDITY_MS: ${COOKIE_VALIDITY_MS:-30d}
       # Optional, see the README for all variables:
       # SETLISTFM_API_KEY: ${SETLISTFM_API_KEY}
       # LASTFM_API_KEY: ${LASTFM_API_KEY}

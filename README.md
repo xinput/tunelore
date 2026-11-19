@@ -205,7 +205,7 @@ Restore with `docker compose exec -T mongo mongorestore --archive --drop < tunel
 | `IMPORT_SPOTIFY_REQUESTS_PER_DAY` | no | Spotify requests per day that history imports may use to look up unknown tracks (1/24 of it per hour). Default `2000`. |
 | `IMPORT_DIR` | no | Folder for uploaded import files. The image uses `/app/data/imports`; keep the volume so a container recreate does not lose a running import. |
 | `CORS` | no | Allowed origins, comma separated. Default: the origin of `CLIENT_ENDPOINT`. |
-| `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. It is renewed while you use the app. |
+| `COOKIE_VALIDITY_MS` | no | Login lifetime as a timespan such as `30d` or `12h`. Default `30d`. It is renewed while you use the app. The unit is required: a bare number is read as milliseconds, so `86400` is 86.4 seconds, and such a value is refused in favour of the default. |
 | `TRUST_PROXY` | no | Express [`trust proxy`](https://expressjs.com/en/guide/behind-proxies.html) setting. Default `loopback, linklocal, uniquelocal`. |
 | `MAX_IMPORT_CACHE_SIZE` | no | Cache size for history imports. Default `100000`. |
 | `MONGO_NO_ADMIN_RIGHTS` | no | Set to `true` when the MongoDB user has no admin rights. |
