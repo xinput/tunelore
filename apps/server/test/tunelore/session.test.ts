@@ -11,6 +11,7 @@ import {
 } from "../../src/database/queries/privateData";
 import { logger } from "../../src/tools/logger";
 import {
+  checkSessionValidity,
   DEFAULT_SESSION_VALIDITY,
   issueSession,
   sessionValidity,
@@ -97,6 +98,30 @@ describe("sessionValidity", () => {
   it("uses the default when COOKIE_VALIDITY_MS is unset", () => {
     expect(sessionValidity()).toBe(DEFAULT_SESSION_VALIDITY);
     expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkSessionValidity", () => {
+  beforeEach(() => {
+    vi.mocked(logger.warn).mockClear();
+  });
+
+  it("says nothing about a lifetime of an hour or more", () => {
+    checkSessionValidity("1h");
+    checkSessionValidity("7d");
+    checkSessionValidity("90 minutes");
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalled();
+  });
+
+  it("warns about a lifetime under an hour", () => {
+    checkSessionValidity("30m");
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn).mock.calls[0]![0]).toContain("30m");
+  });
+
+  it("warns once about a unitless value, which falls back to the default", () => {
+    checkSessionValidity("86400");
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledTimes(1);
   });
 });
 
