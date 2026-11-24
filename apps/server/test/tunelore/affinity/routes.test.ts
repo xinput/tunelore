@@ -231,7 +231,7 @@ describe("affinity playlist routes", () => {
     expect(res.body).toEqual({ spotifyStatus: 403 });
   });
 
-  it("rebuilds with stored settings and hides other users' playlists", async () => {
+  it("rebuilds with stored settings and hides playlists from non-members", async () => {
     const { owner, other, cookie } = await setup();
     await sharedPlay([owner._id, other._id]);
     const spotify = stubSpotify();
@@ -251,11 +251,119 @@ describe("affinity playlist routes", () => {
     expect(rebuilt.body).toMatchObject({ id: created.body.id, nb: 10 });
     expect(spotify.replace).toHaveBeenCalledTimes(2);
 
-    const strangerCookie = await authCookie(other._id.toString());
+    const stranger = await makeUser();
+    const strangerCookie = await authCookie(stranger._id.toString());
     const foreign = await request(app)
       .post(`${BASE}/${created.body.id}/build`)
       .set("Cookie", strangerCookie);
     expect(foreign.status).toBe(404);
+    expect(
+      (await request(app).get(BASE).set("Cookie", strangerCookie)).body,
+    ).toEqual([]);
+  });
+
+  it("shares the playlist with every member; members rebuild it as the creator", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+        nb: 10,
+      });
+    expect(created.body).toMatchObject({
+      mine: true,
+      owner: { id: owner._id.toString(), username: owner.username },
+    });
+
+    const memberCookie = await authCookie(other._id.toString());
+    const list = await request(app).get(BASE).set("Cookie", memberCookie);
+    expect(list.body).toHaveLength(1);
+    expect(list.body[0]).toMatchObject({
+      id: created.body.id,
+      mine: false,
+      owner: { id: owner._id.toString(), username: owner.username },
+    });
+
+    const writers: string[] = [];
+    spotify.replace.mockImplementation(async function (this: unknown) {
+      writers.push((this as { userId: string }).userId);
+    });
+    const rebuilt = await request(app)
+      .post(`${BASE}/${created.body.id}/build`)
+      .set("Cookie", memberCookie);
+    expect(rebuilt.status).toBe(200);
+    expect(rebuilt.body).toMatchObject({
+      id: created.body.id,
+      playlistId: "pl1",
+      nb: 10,
+      mine: false,
+    });
+    expect(writers).toEqual([owner._id.toString()]);
+    expect(spotify.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("rebuilds the shared playlist when a member saves the same users", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const spotify = stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+        nb: 10,
+      });
+    const memberCookie = await authCookie(other._id.toString());
+    const saved = await request(app)
+      .post(BASE)
+      .set("Cookie", memberCookie)
+      .send({
+        userIds: [owner._id.toString()],
+        interval: MONTH,
+        mode: "minima",
+        nb: 30,
+      });
+    expect(saved.status).toBe(200);
+    // Only the creator changes settings; the member's save rebuilds.
+    expect(saved.body).toMatchObject({
+      id: created.body.id,
+      mode: "average",
+      nb: 10,
+      mine: false,
+    });
+    expect(spotify.create).toHaveBeenCalledTimes(1);
+    expect(
+      (await request(app).get(BASE).set("Cookie", cookie)).body,
+    ).toHaveLength(1);
+  });
+
+  it("lets only the creator forget a shared playlist", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    const memberCookie = await authCookie(other._id.toString());
+    const del = await request(app)
+      .delete(`${BASE}/${created.body.id}`)
+      .set("Cookie", memberCookie);
+    expect(del.status).toBe(404);
+    expect(
+      (await request(app).get(BASE).set("Cookie", memberCookie)).body,
+    ).toHaveLength(1);
   });
 
   it("lists and forgets playlists without touching Spotify", async () => {
@@ -288,6 +396,54 @@ describe("affinity playlist routes", () => {
       .delete(`${BASE}/${created.body.id}`)
       .set("Cookie", cookie);
     expect(again.status).toBe(404);
+  });
+
+  it("lets the creator paste an invite link that every member sees", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    stubSpotify();
+    const created = await request(app)
+      .post(BASE)
+      .set("Cookie", cookie)
+      .send({
+        userIds: [other._id.toString()],
+        interval: MONTH,
+        mode: "average",
+      });
+    expect(created.body.invite).toBeNull();
+    const url = "https://open.spotify.com/playlist/pl1?si=a&pt=b";
+    const invite = `${BASE}/${created.body.id}/invite`;
+
+    const set = await request(app)
+      .put(invite)
+      .set("Cookie", cookie)
+      .send({ url });
+    expect(set.status).toBe(200);
+    expect(set.body.invite).toMatchObject({ url, expired: false });
+
+    const memberCookie = await authCookie(other._id.toString());
+    const list = await request(app).get(BASE).set("Cookie", memberCookie);
+    expect(list.body[0].invite).toMatchObject({ url, expired: false });
+
+    const byMember = await request(app)
+      .put(invite)
+      .set("Cookie", memberCookie)
+      .send({ url });
+    expect(byMember.status).toBe(404);
+
+    const wrong = await request(app)
+      .put(invite)
+      .set("Cookie", cookie)
+      .send({ url: "https://open.spotify.com/playlist/other" });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body).toEqual({ reason: "invalid_invite" });
+
+    const cleared = await request(app)
+      .put(invite)
+      .set("Cookie", cookie)
+      .send({ url: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.invite).toBeNull();
   });
 
   it("is refused when affinity is disabled", async () => {

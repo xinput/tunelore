@@ -216,6 +216,10 @@ export interface AffinityPlaylist {
   coverVersion: number | null;
   lastBuiltAt: Date | null;
   lastTrackCount: number;
+  /** Spotify "Invite collaborators" link the creator pasted; null when none. */
+  inviteUrl: string | null;
+  /** When the link was pasted: Spotify invite links expire after 7 days. */
+  inviteSetAt: Date | null;
   createdAt: Date;
 }
 
@@ -411,9 +415,13 @@ const affinityPlaylistSchema = new Schema<AffinityPlaylist>({
   coverVersion: { type: Number, default: null },
   lastBuiltAt: { type: Date, default: null },
   lastTrackCount: { type: Number, default: 0 },
+  inviteUrl: { type: String, default: null },
+  inviteSetAt: { type: Date, default: null },
   createdAt: { type: Date, default: () => new Date() },
 });
 affinityPlaylistSchema.index({ ownerId: 1, key: 1 }, { unique: true });
+affinityPlaylistSchema.index({ userIds: 1 });
+affinityPlaylistSchema.index({ key: 1 });
 
 const wrappedCacheSchema = new Schema<WrappedCache>({
   userId: { type: Schema.Types.ObjectId, required: true },

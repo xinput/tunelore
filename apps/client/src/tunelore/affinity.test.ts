@@ -5,16 +5,25 @@ import {
   affinitySummary,
   affinityKey,
   findStored,
+  inviteHint,
+  liveInvite,
   intervalBodyFromQuery,
   playlistNamePreview,
 } from "./affinity";
 import type { AffinityPlaylist } from "./types";
 
-function playlist(id: string, userIds: string[]): AffinityPlaylist {
+function playlist(
+  id: string,
+  userIds: string[],
+  mine = true,
+): AffinityPlaylist {
   return {
     id,
     playlistId: `pl-${id}`,
     name: "Tunelore A x B",
+    owner: { id: userIds[0] ?? "", username: userIds[0] ?? "" },
+    mine,
+    invite: null,
     users: userIds.map((u) => ({ id: u, username: u })),
     interval: { type: "preset", name: "This month" },
     mode: "average",
@@ -40,6 +49,13 @@ describe("findStored", () => {
   it("finds the playlist for the same users in any order", () => {
     expect(findStored(list, "a", ["b"])?.id).toBe("1");
     expect(findStored(list, "b", ["c", "a"])?.id).toBe("2");
+  });
+
+  it("prefers the viewer's own playlist over a shared one", () => {
+    const theirs = playlist("3", ["a", "b"], false);
+    const own = playlist("4", ["a", "b"]);
+    expect(findStored([theirs, own], "a", ["b"])?.id).toBe("4");
+    expect(findStored([theirs], "b", ["a"])?.id).toBe("3");
   });
 
   it("does not match a subset or superset", () => {
@@ -139,5 +155,37 @@ describe("affinitySummary", () => {
         end: "2026-04-04T12:00:00.000Z",
       }),
     ).toBe("Average · 12 Mar – 4 Apr 2026");
+  });
+});
+
+describe("invite hints", () => {
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const url = "https://spotify.link/x";
+  const at = "2026-11-20T10:00:00.000Z";
+
+  it("tells the creator to paste, renew or when the link expires", () => {
+    const p = playlist("1", ["a", "b"]);
+    expect(inviteHint(p, day)).toBe(
+      "Paste a Spotify invite link so the others can join",
+    );
+    const live = { ...p, invite: { url, setAt: at, expired: false } };
+    expect(liveInvite(live)).toBe(url);
+    expect(inviteHint(live, day)).toBe(
+      "Invite link shared · expires 2026-11-27",
+    );
+    const old = { ...p, invite: { url, setAt: at, expired: true } };
+    expect(liveInvite(old)).toBeNull();
+    expect(inviteHint(old, day)).toBe("Invite link expired: paste a new one");
+  });
+
+  it("tells members to join or to ask the creator", () => {
+    const p = playlist("1", ["a", "b"], false);
+    expect(inviteHint(p, day)).toBe("Ask a for a Spotify invite to open it");
+    expect(
+      inviteHint({ ...p, invite: { url, setAt: at, expired: false } }, day),
+    ).toBe("Join to see it in Spotify");
+    expect(
+      inviteHint({ ...p, invite: { url, setAt: at, expired: true } }, day),
+    ).toBe("a's invite link expired: ask for a new one");
   });
 });

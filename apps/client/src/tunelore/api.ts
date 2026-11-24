@@ -116,6 +116,13 @@ export const tuneloreApi = {
     axios.post("/tunelore/affinity/playlists", body),
   buildAffinityPlaylist: (id: string): Promise<{ data: AffinityPlaylist }> =>
     axios.post(`/tunelore/affinity/playlists/${encodeURIComponent(id)}/build`),
+  setAffinityInvite: (
+    id: string,
+    url: string | null,
+  ): Promise<{ data: AffinityPlaylist }> =>
+    axios.put(`/tunelore/affinity/playlists/${encodeURIComponent(id)}/invite`, {
+      url,
+    }),
   forgetAffinityPlaylist: (id: string): Promise<{ data: void }> =>
     axios.delete(`/tunelore/affinity/playlists/${encodeURIComponent(id)}`),
   wrappedYears: (): Promise<{ data: { years: number[]; current: number } }> =>

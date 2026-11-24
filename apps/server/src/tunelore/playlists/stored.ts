@@ -28,6 +28,11 @@ export interface StoredPlaylistOptions {
   coverVersion: number;
   /** Feature name in log messages, for example "affinity". */
   logTag: string;
+  /**
+   * Keep the playlist collaborative (and private), so other people can join
+   * it through Spotify's "Invite collaborators" link. Set on every write.
+   */
+  collaborative?: boolean;
 }
 
 type SaveState = (patch: Partial<StoredPlaylistState>) => Promise<void>;
@@ -97,6 +102,7 @@ export async function writeStoredPlaylist(
   await spotify.setPlaylistDetails(playlistId, {
     name: opts.name,
     description: opts.description,
+    ...(opts.collaborative && { public: false, collaborative: true }),
   });
   if (coverVersion !== opts.coverVersion) {
     try {
