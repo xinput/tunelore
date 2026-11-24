@@ -7,6 +7,8 @@ import {
   deleteAffinityPlaylist,
   findAffinityById,
   findAffinityByKey,
+  findAffinityForMember,
+  findSharedAffinityByKey,
   listAffinityPlaylists,
   setAffinityState,
   upsertAffinitySettings,
@@ -68,6 +70,43 @@ describe("affinity playlist store", () => {
     ).toEqual(doc._id);
     expect(await findAffinityById(stranger._id, doc._id.toString())).toBeNull();
     expect(await findAffinityById(owner._id, "not-an-id")).toBeNull();
+  });
+
+  it("lists and finds playlists for every member, not only the owner", async () => {
+    const owner = await makeUser();
+    const member = await makeUser();
+    const stranger = await makeUser();
+    const s = settings([owner._id, member._id]);
+    const doc = await upsertAffinitySettings(owner._id, s);
+    expect((await listAffinityPlaylists(member._id)).map((d) => d._id)).toEqual(
+      [doc._id],
+    );
+    expect(await listAffinityPlaylists(stranger._id)).toEqual([]);
+    expect(
+      (await findAffinityForMember(member._id, doc._id.toString()))?._id,
+    ).toEqual(doc._id);
+    expect(
+      await findAffinityForMember(stranger._id, doc._id.toString()),
+    ).toBeNull();
+    expect(await findAffinityForMember(member._id, "nope")).toBeNull();
+    expect((await findSharedAffinityByKey(member._id, s.key))?._id).toEqual(
+      doc._id,
+    );
+  });
+
+  it("prefers the member's own playlist, else the oldest, for a shared key", async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const s = settings([a._id, b._id]);
+    const docA = await upsertAffinitySettings(a._id, s);
+    const docB = await upsertAffinitySettings(b._id, s);
+    expect((await findSharedAffinityByKey(b._id, s.key))?._id).toEqual(
+      docB._id,
+    );
+    const c = await makeUser();
+    expect((await findSharedAffinityByKey(c._id, s.key))?._id).toEqual(
+      docA._id,
+    );
   });
 
   it("deletes once", async () => {

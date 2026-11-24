@@ -18,6 +18,7 @@ import { type AffinityPlaylistApi, writeAffinityPlaylist } from "./playlist";
 import { isSpokenWord, SPOKEN_WORD_HEADROOM } from "./spokenWord";
 import {
   findAffinityById,
+  findSharedAffinityByKey,
   setAffinityState,
   upsertAffinitySettings,
 } from "./store";
@@ -47,7 +48,10 @@ export interface AffinityBuildInput {
   nb: number;
 }
 
-/** Owner + key pairs being built; one server process, so memory is enough. */
+/**
+ * Keys (user sets) being built; one server process, so memory is enough.
+ * Keyed by user set, not owner, because every member can rebuild a playlist.
+ */
 const running = new Set<string>();
 
 /**
@@ -68,7 +72,7 @@ export async function buildAffinityPlaylist(
     throw new UnknownUsersError();
   }
   const { userIds, key } = affinityKey(owner._id.toString(), input.userIds);
-  const lock = `${owner._id.toString()}:${key}`;
+  const lock = key;
   if (running.has(lock)) {
     throw new BuildRunningError();
   }
@@ -148,4 +152,56 @@ export async function buildAffinityPlaylist(
   } finally {
     running.delete(lock);
   }
+}
+
+/** Spotify client of a user; tests pass a fake. */
+export type SpotifyFor = (user: User) => AffinityPlaylistApi;
+
+/**
+ * Rebuilds a stored playlist as its creator: the creator's Spotify account,
+ * settings and ignored artists, whichever member asked.
+ */
+export async function rebuildAffinityPlaylist(
+  doc: AffinityPlaylist,
+  spotifyFor: SpotifyFor,
+  now = new Date(),
+): Promise<AffinityPlaylist> {
+  const owner = await UserModel.findById(doc.ownerId).lean();
+  if (!owner) {
+    throw new UnknownUsersError();
+  }
+  return buildAffinityPlaylist(
+    owner,
+    {
+      userIds: doc.userIds.map(String),
+      interval: doc.interval,
+      mode: doc.mode,
+      nb: doc.nb,
+    },
+    spotifyFor(owner),
+    now,
+  );
+}
+
+/**
+ * Saves the playlist `requester` asked for. When another member already
+ * created one for the same users, that playlist is rebuilt with its stored
+ * settings instead: one shared playlist per set of users, and only its
+ * creator changes the settings.
+ */
+export async function saveAffinityPlaylist(
+  requester: User,
+  input: AffinityBuildInput,
+  spotifyFor: SpotifyFor,
+  now = new Date(),
+): Promise<AffinityPlaylist> {
+  if (!input.userIds.every((id) => Types.ObjectId.isValid(id))) {
+    throw new UnknownUsersError();
+  }
+  const { key } = affinityKey(requester._id.toString(), input.userIds);
+  const existing = await findSharedAffinityByKey(requester._id, key);
+  if (existing && !existing.ownerId.equals(requester._id)) {
+    return rebuildAffinityPlaylist(existing, spotifyFor, now);
+  }
+  return buildAffinityPlaylist(requester, input, spotifyFor(requester), now);
 }

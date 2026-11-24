@@ -9,7 +9,13 @@ type Settings = Pick<
 type State = Partial<
   Pick<
     AffinityPlaylist,
-    "playlistId" | "name" | "coverVersion" | "lastBuiltAt" | "lastTrackCount"
+    | "playlistId"
+    | "name"
+    | "coverVersion"
+    | "lastBuiltAt"
+    | "lastTrackCount"
+    | "inviteUrl"
+    | "inviteSetAt"
   >
 >;
 
@@ -29,6 +35,31 @@ export async function findAffinityById(
     return null;
   }
   return AffinityPlaylistModel.findOne({ _id: id, ownerId }).lean();
+}
+
+/**
+ * The playlist for this set of users that `memberId` can see: their own
+ * first, else the oldest one another member created. Every member shares it.
+ */
+export async function findSharedAffinityByKey(
+  memberId: Types.ObjectId,
+  key: string,
+): Promise<AffinityPlaylist | null> {
+  const docs = await AffinityPlaylistModel.find({ key })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
+  return docs.find((d) => d.ownerId.equals(memberId)) ?? docs[0] ?? null;
+}
+
+/** A playlist `memberId` belongs to; null for a malformed or foreign id. */
+export async function findAffinityForMember(
+  memberId: Types.ObjectId,
+  id: string,
+): Promise<AffinityPlaylist | null> {
+  if (!Types.ObjectId.isValid(id)) {
+    return null;
+  }
+  return AffinityPlaylistModel.findOne({ _id: id, userIds: memberId }).lean();
 }
 
 /** Creates the playlist entry or updates its settings; state stays. */
@@ -51,10 +82,11 @@ export async function setAffinityState(
   await AffinityPlaylistModel.updateOne({ _id: id }, { $set: patch });
 }
 
+/** Every playlist the user belongs to, whoever created it. */
 export function listAffinityPlaylists(
-  ownerId: Types.ObjectId,
+  memberId: Types.ObjectId,
 ): Promise<AffinityPlaylist[]> {
-  return AffinityPlaylistModel.find({ ownerId })
+  return AffinityPlaylistModel.find({ userIds: memberId })
     .sort({ lastBuiltAt: -1, createdAt: -1 })
     .lean();
 }

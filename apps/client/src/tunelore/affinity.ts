@@ -8,20 +8,24 @@ export function affinityKey(ownerId: string, ids: string[]): string {
   return [...new Set([ownerId, ...ids])].sort().join(",");
 }
 
-/** The stored playlist for exactly these users, if any. */
+/**
+ * The stored playlist for exactly these users, if any: the viewer's own
+ * first, else one another member created.
+ */
 export function findStored(
   list: AffinityPlaylist[],
   ownerId: string,
   ids: string[],
 ): AffinityPlaylist | undefined {
   const key = affinityKey(ownerId, ids);
-  return list.find(
+  const matches = list.filter(
     (p) =>
       affinityKey(
         ownerId,
         p.users.map((u) => u.id),
       ) === key,
   );
+  return matches.find((p) => p.mine) ?? matches[0];
 }
 
 /**
@@ -68,6 +72,38 @@ export function affinityErrorMessage(e: unknown): string {
     return "Spotify refused the change. Try Settings → Account → Relog.";
   }
   return "Could not update the playlist";
+}
+
+/** A pasted invite link members can still use, or null. */
+export function liveInvite(p: AffinityPlaylist): string | null {
+  return p.invite && !p.invite.expired ? p.invite.url : null;
+}
+
+/** Spotify invite links expire 7 days after they are made. */
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** One line on how members get the collaborative playlist into Spotify. */
+export function inviteHint(
+  p: AffinityPlaylist,
+  formatDay: (d: Date) => string,
+): string {
+  if (p.mine) {
+    if (liveInvite(p)) {
+      const until = new Date(
+        new Date(p.invite!.setAt).getTime() + INVITE_TTL_MS,
+      );
+      return `Invite link shared · expires ${formatDay(until)}`;
+    }
+    return p.invite
+      ? "Invite link expired: paste a new one"
+      : "Paste a Spotify invite link so the others can join";
+  }
+  if (liveInvite(p)) {
+    return `Join to see it in Spotify`;
+  }
+  return p.invite
+    ? `${p.owner.username}'s invite link expired: ask for a new one`
+    : `Ask ${p.owner.username} for a Spotify invite to open it`;
 }
 
 /** Name the server will give the playlist (owner first, others sorted). */

@@ -14,7 +14,7 @@ export type AffinityPlaylistApi = StoredPlaylistApi;
 
 /**
  * Writes the tracks to the stored affinity playlist through the shared
- * stored-playlist flow. Returns the playlist id written to.
+ * stored-playlist flow, as a private collaborative playlist. Returns the playlist id written to.
  */
 export async function writeAffinityPlaylist(
   doc: AffinityPlaylist,
@@ -25,7 +25,14 @@ export async function writeAffinityPlaylist(
 ): Promise<string> {
   return writeStoredPlaylist(
     { playlistId: doc.playlistId, coverVersion: doc.coverVersion },
-    (patch) => setAffinityState(doc._id, patch),
+    // A new Spotify playlist makes the pasted invite link point elsewhere.
+    (patch) =>
+      setAffinityState(
+        doc._id,
+        patch.playlistId === undefined
+          ? patch
+          : { ...patch, inviteUrl: null, inviteSetAt: null },
+      ),
     spotify,
     uris,
     {
@@ -34,6 +41,8 @@ export async function writeAffinityPlaylist(
       coverBase64: COVER_BASE64,
       coverVersion: AFFINITY_COVER_VERSION,
       logTag: "affinity",
+      // Members join through the creator's Spotify invite link.
+      collaborative: true,
     },
   );
 }

@@ -10,6 +10,7 @@ import { useAppDispatch } from "../../services/redux/tools";
 import {
   affinityErrorMessage,
   findStored,
+  liveInvite,
   playlistNamePreview,
 } from "../affinity";
 import { tuneloreApi } from "../api";
@@ -102,6 +103,11 @@ export default function SaveAffinityBar({
             Open in Spotify
           </Button>
         )}
+        {stored && !stored.mine && liveInvite(stored) && (
+          <Button href={liveInvite(stored)!} target="_blank" rel="noreferrer">
+            Join in Spotify
+          </Button>
+        )}
         <AddToPlaylist context={context} />
       </div>
       <Text size="small" greyed>
@@ -109,6 +115,19 @@ export default function SaveAffinityBar({
           ? `Updated ${DateFormatter.toWeekdayDayMonthTime(lastBuilt, false)}`
           : `${name} · private`}
       </Text>
+      {stored?.mine && others.length > 0 && !liveInvite(stored) && (
+        <Text size="small" greyed>
+          Share a Spotify invite link under Affinity playlists so the others can
+          join.
+        </Text>
+      )}
+      {stored && !stored.mine && (
+        <Text size="small" greyed>
+          Shared by {stored.owner.username}: updates use their settings and
+          Spotify account.
+          {!liveInvite(stored) && " Ask them for a Spotify invite to open it."}
+        </Text>
+      )}
       {interval.type === "custom" && (
         <Text size="small" greyed>
           Custom dates stay fixed on update.

@@ -342,10 +342,18 @@ export class SpotifyAPI {
     await this.setPlaylistDetails(id, { description });
   }
 
-  /** Renames the playlist and/or sets its description. */
+  /**
+   * Renames the playlist, sets its description and/or its visibility.
+   * Spotify accepts `collaborative: true` only with `public: false`.
+   */
   public async setPlaylistDetails(
     id: string,
-    details: { name?: string; description?: string },
+    details: {
+      name?: string;
+      description?: string;
+      public?: boolean;
+      collaborative?: boolean;
+    },
   ): Promise<void> {
     const client = await this.checkToken();
     await client.put(`/playlists/${id}`, { data: details });

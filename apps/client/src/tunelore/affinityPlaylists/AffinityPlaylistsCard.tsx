@@ -12,19 +12,34 @@ import TitleCard from "../../components/TitleCard";
 import { DateFormatter } from "../../services/date";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
-import { affinityErrorMessage, affinitySummary } from "../affinity";
+import {
+  affinityErrorMessage,
+  affinitySummary,
+  inviteHint,
+  liveInvite,
+} from "../affinity";
 import { tuneloreApi } from "../api";
 import type { AffinityPlaylist } from "../types";
 import { spotifyPlaylistUrl } from "../weekly";
+import InviteDialog from "./InviteDialog";
 
 import s from "./index.module.css";
 
-/** "Your affinity playlists" on the Affinity page; hidden when empty. */
+const formatDay = (d: Date) => DateFormatter.toWeekdayDayMonth(d, false);
+
+/**
+ * "Affinity playlists" on the Affinity page: every playlist the user is part
+ * of, whoever created it; hidden when empty. Every member can update one
+ * (it is written to the creator's Spotify account); only the creator can
+ * forget it. The playlist is collaborative: the creator pastes Spotify's
+ * invite link and members join it from here.
+ */
 export default function AffinityPlaylistsCard() {
   const dispatch = useAppDispatch();
   const [list, setList] = useState<AffinityPlaylist[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [forgetting, setForgetting] = useState<AffinityPlaylist | null>(null);
+  const [inviting, setInviting] = useState<AffinityPlaylist | null>(null);
 
   useEffect(() => {
     tuneloreApi
@@ -75,7 +90,7 @@ export default function AffinityPlaylistsCard() {
   }
 
   return (
-    <TitleCard title="Your affinity playlists" className={s.card}>
+    <TitleCard title="Affinity playlists" className={s.card}>
       {list.map((p) => (
         <div key={p.id} className={s.row}>
           <div className={s.info}>
@@ -83,15 +98,24 @@ export default function AffinityPlaylistsCard() {
               {p.name}
             </Text>
             <Text size="small" greyed>
+              {!p.mine && `By ${p.owner.username} · `}
               {affinitySummary(p.mode, p.interval)}
               {p.lastBuiltAt &&
                 ` · Updated ${DateFormatter.toWeekdayDayMonthTime(new Date(p.lastBuiltAt), false)}`}
+            </Text>
+            <Text size="small" greyed>
+              {inviteHint(p, formatDay)}
             </Text>
           </div>
           <div className={s.rowActions}>
             <Button disabled={busyId === p.id} onClick={() => void update(p)}>
               Update
             </Button>
+            {!p.mine && liveInvite(p) && (
+              <Button href={liveInvite(p)!} target="_blank" rel="noreferrer">
+                Join
+              </Button>
+            )}
             {p.playlistId && (
               <Button
                 href={spotifyPlaylistUrl(p.playlistId)}
@@ -100,12 +124,24 @@ export default function AffinityPlaylistsCard() {
                 Open
               </Button>
             )}
-            <Button color="inherit" onClick={() => setForgetting(p)}>
-              Forget
-            </Button>
+            {p.mine && p.playlistId && p.users.length > 1 && (
+              <Button onClick={() => setInviting(p)}>Invite link</Button>
+            )}
+            {p.mine && (
+              <Button color="inherit" onClick={() => setForgetting(p)}>
+                Forget
+              </Button>
+            )}
           </div>
         </div>
       ))}
+      <InviteDialog
+        playlist={inviting}
+        onClose={() => setInviting(null)}
+        onSaved={(data) =>
+          setList((old) => old.map((p) => (p.id === data.id ? data : p)))
+        }
+      />
       <Dialog open={forgetting !== null} onClose={() => setForgetting(null)}>
         <DialogTitle>Forget {forgetting?.name}?</DialogTitle>
         <DialogContent>

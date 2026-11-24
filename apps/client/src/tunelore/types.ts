@@ -154,12 +154,18 @@ export interface AffinityPlaylist {
   id: string;
   playlistId: string | null;
   name: string;
+  /** Who created it; the Spotify playlist lives in their account. */
+  owner: { id: string; username: string };
+  /** The viewer created it. Members see it and can update it, not forget it. */
+  mine: boolean;
   users: { id: string; username: string }[];
   interval: AffinityIntervalBody;
   mode: "average" | "minima";
   nb: number;
   lastBuiltAt: string | null;
   lastTrackCount: number;
+  /** Spotify invite link the creator pasted; expires 7 days after `setAt`. */
+  invite: { url: string; setAt: string; expired: boolean } | null;
 }
 
 export interface AffinitySaveBody {

@@ -1,9 +1,11 @@
 import { Router } from "express";
+import type { Types } from "mongoose";
 import { z } from "zod";
 
 import { UserModel } from "../database/Models";
 import { CollaborativeMode } from "../database/queries/collaborative";
 import { HttpError } from "../tools/apis/queueHttpClient";
+import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import {
   admin,
@@ -14,17 +16,20 @@ import {
 } from "../tools/middleware";
 import type { LoggedRequest, SpotifyRequest } from "../tools/types";
 import {
-  type AffinityBuildInput,
-  buildAffinityPlaylist,
+  rebuildAffinityPlaylist,
+  saveAffinityPlaylist,
   BuildRunningError,
   NoTracksError,
   UnknownUsersError,
 } from "./affinity/build";
 import { AFFINITY_PRESETS } from "./affinity/interval";
+import { inviteExpired, parseInviteUrl } from "./affinity/invite";
 import {
   deleteAffinityPlaylist,
   findAffinityById,
+  findAffinityForMember,
   listAffinityPlaylists,
+  setAffinityState,
 } from "./affinity/store";
 import { router as concertsRouter } from "./concerts/routes";
 import { artistRadar, eventFeed, releaseFeed } from "./feeds";
@@ -104,6 +109,7 @@ const affinitySaveSchema = z.object({
   nb: z.number().int().min(10).max(200).default(50),
 });
 const affinityIdSchema = z.object({ id: z.string().min(1).max(64) });
+const affinityInviteSchema = z.object({ url: z.string().max(500).nullable() });
 const wrappedYearSchema = z.object({
   year: z.coerce.number().int().min(2000).max(9999),
 });
@@ -321,7 +327,10 @@ router.post("/weekly/build", logged, (req, res) => {
   res.status(202).end();
 });
 
-async function affinityDtos(docs: AffinityPlaylist[]) {
+async function affinityDtos(
+  viewerId: Types.ObjectId,
+  docs: AffinityPlaylist[],
+) {
   const users = await UserModel.find(
     { _id: { $in: docs.flatMap((d) => d.userIds) } },
     { username: 1 },
@@ -331,6 +340,12 @@ async function affinityDtos(docs: AffinityPlaylist[]) {
     id: d._id.toString(),
     playlistId: d.playlistId,
     name: d.name,
+    owner: {
+      id: d.ownerId.toString(),
+      username: names.get(d.ownerId.toString()) ?? "",
+    },
+    /** The viewer created it: only the creator may forget it. */
+    mine: d.ownerId.equals(viewerId),
     users: d.userIds.map((id) => ({
       id: id.toString(),
       username: names.get(id.toString()) ?? "",
@@ -340,18 +355,29 @@ async function affinityDtos(docs: AffinityPlaylist[]) {
     nb: d.nb,
     lastBuiltAt: d.lastBuiltAt,
     lastTrackCount: d.lastTrackCount,
+    invite: d.inviteUrl
+      ? {
+          url: d.inviteUrl,
+          setAt: d.inviteSetAt,
+          expired: inviteExpired(d.inviteSetAt),
+        }
+      : null,
   }));
 }
 
+/** Shared playlists are written with the creator's token, not the caller's. */
+const spotifyFor = (user: { _id: Types.ObjectId }) =>
+  new SpotifyAPI(user._id.toString());
+
 /** Builds the playlist and answers with it, or maps the known failures. */
 async function sendAffinityBuild(
-  req: LoggedRequest & SpotifyRequest,
+  req: LoggedRequest,
   res: Parameters<Parameters<typeof router.post>[1]>[1],
-  input: AffinityBuildInput,
+  build: () => Promise<AffinityPlaylist>,
 ) {
   try {
-    const doc = await buildAffinityPlaylist(req.user, input, req.client);
-    const [dto] = await affinityDtos([doc]);
+    const doc = await build();
+    const [dto] = await affinityDtos(req.user._id, [doc]);
     res.status(200).send(dto);
   } catch (e) {
     if (e instanceof UnknownUsersError) {
@@ -372,17 +398,19 @@ router.get("/affinity/playlists", logged, affinityAllowed, async (req, res) => {
   const { user } = req as LoggedRequest;
   res
     .status(200)
-    .send(await affinityDtos(await listAffinityPlaylists(user._id)));
+    .send(await affinityDtos(user._id, await listAffinityPlaylists(user._id)));
 });
 
 router.post(
   "/affinity/playlists",
   logged,
   affinityAllowed,
-  withHttpClient,
   async (req, res) => {
+    const loggedReq = req as LoggedRequest;
     const input = validate(req.body, affinitySaveSchema);
-    await sendAffinityBuild(req as LoggedRequest & SpotifyRequest, res, input);
+    await sendAffinityBuild(loggedReq, res, () =>
+      saveAffinityPlaylist(loggedReq.user, input, spotifyFor),
+    );
   },
 );
 
@@ -390,21 +418,47 @@ router.post(
   "/affinity/playlists/:id/build",
   logged,
   affinityAllowed,
-  withHttpClient,
+  async (req, res) => {
+    const loggedReq = req as LoggedRequest;
+    const { id } = validate(req.params, affinityIdSchema);
+    const doc = await findAffinityForMember(loggedReq.user._id, id);
+    if (!doc) {
+      res.status(404).end();
+      return;
+    }
+    await sendAffinityBuild(loggedReq, res, () =>
+      rebuildAffinityPlaylist(doc, spotifyFor),
+    );
+  },
+);
+
+/** The creator pastes (or clears) the Spotify invite link for members. */
+router.put(
+  "/affinity/playlists/:id/invite",
+  logged,
+  affinityAllowed,
   async (req, res) => {
     const { user } = req as LoggedRequest;
     const { id } = validate(req.params, affinityIdSchema);
+    const { url } = validate(req.body, affinityInviteSchema);
     const doc = await findAffinityById(user._id, id);
     if (!doc) {
       res.status(404).end();
       return;
     }
-    await sendAffinityBuild(req as LoggedRequest & SpotifyRequest, res, {
-      userIds: doc.userIds.map(String),
-      interval: doc.interval,
-      mode: doc.mode,
-      nb: doc.nb,
+    const inviteUrl = url === null ? null : parseInviteUrl(url, doc.playlistId);
+    if (url !== null && inviteUrl === null) {
+      res.status(400).send({ reason: "invalid_invite" });
+      return;
+    }
+    await setAffinityState(doc._id, {
+      inviteUrl,
+      inviteSetAt: inviteUrl ? new Date() : null,
     });
+    const [dto] = await affinityDtos(user._id, [
+      (await findAffinityById(user._id, id))!,
+    ]);
+    res.status(200).send(dto);
   },
 );
 

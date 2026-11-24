@@ -94,6 +94,26 @@ describe("writeAffinityPlaylist", () => {
     expect((await reload(doc))?.playlistId).toBe("new-id");
   });
 
+  it("drops the invite link when the playlist is recreated, keeps it otherwise", async () => {
+    const invite = {
+      inviteUrl: "https://spotify.link/x",
+      inviteSetAt: new Date(),
+    };
+    const kept = await makeDoc({ playlistId: "pl1", ...invite });
+    await writeAffinityPlaylist(kept, fakeSpotify(), uris(1), "N", "D");
+    expect((await reload(kept))?.inviteUrl).toBe("https://spotify.link/x");
+
+    const gone = await makeDoc({ playlistId: "gone", ...invite });
+    const spotify = fakeSpotify();
+    spotify.replacePlaylist.mockRejectedValueOnce(httpError(404));
+    await writeAffinityPlaylist(gone, spotify, uris(1), "N", "D");
+    expect(await reload(gone)).toMatchObject({
+      playlistId: "new-id",
+      inviteUrl: null,
+      inviteSetAt: null,
+    });
+  });
+
   it("rethrows other Spotify errors without creating a playlist", async () => {
     const doc = await makeDoc({ playlistId: "pl1" });
     const spotify = fakeSpotify();
@@ -130,9 +150,13 @@ describe("writeAffinityPlaylist", () => {
     const doc = await makeDoc({ playlistId: "pl1" });
     const spotify = fakeSpotify();
     await writeAffinityPlaylist(doc, spotify, uris(1), "Tunelore A x B", "D");
+    // Collaborative (and so private) so members can join through a Spotify
+    // invite link; set on every write so older playlists switch too.
     expect(spotify.setPlaylistDetails).toHaveBeenCalledWith("pl1", {
       name: "Tunelore A x B",
       description: "D",
+      public: false,
+      collaborative: true,
     });
     expect(spotify.replacePlaylist.mock.invocationCallOrder[0]!).toBeLessThan(
       spotify.setPlaylistDetails.mock.invocationCallOrder[0]!,
