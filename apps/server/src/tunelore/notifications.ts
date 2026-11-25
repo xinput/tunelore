@@ -1,5 +1,5 @@
 import type { Types } from "mongoose";
-import webpush from "web-push";
+import * as webpush from "web-push";
 
 import { get } from "../tools/env";
 import { logger } from "../tools/logger";

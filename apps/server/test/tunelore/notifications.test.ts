@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import webpush from "web-push";
+import * as webpush from "web-push";
 
 import { deliverNew } from "../../src/tunelore/alerts";
 import {
@@ -31,12 +31,11 @@ import {
   useMemoryMongo,
 } from "./helpers";
 
+// web-push 4 is ESM with named exports only (no default export).
 vi.mock("web-push", () => ({
-  default: {
-    generateVAPIDKeys: vi.fn(() => ({ publicKey: "pub", privateKey: "priv" })),
-    setVapidDetails: vi.fn(),
-    sendNotification: vi.fn(),
-  },
+  generateVAPIDKeys: vi.fn(() => ({ publicKey: "pub", privateKey: "priv" })),
+  setVapidDetails: vi.fn(),
+  sendNotification: vi.fn(),
 }));
 // The ntfy hosts below do not resolve here; publicUrl.test.ts covers the check.
 vi.mock("../../src/tunelore/publicUrl", () => ({
