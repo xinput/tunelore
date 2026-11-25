@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import webpush from "web-push";
+import * as webpush from "web-push";
 
 import { app } from "../../src/app";
 import { HttpError } from "../../src/tools/apis/queueHttpClient";
@@ -24,12 +24,11 @@ import {
   useMemoryMongo,
 } from "./helpers";
 
+// web-push 4 is ESM with named exports only (no default export).
 vi.mock("web-push", () => ({
-  default: {
-    generateVAPIDKeys: vi.fn(() => ({ publicKey: "pub", privateKey: "priv" })),
-    setVapidDetails: vi.fn(),
-    sendNotification: vi.fn(),
-  },
+  generateVAPIDKeys: vi.fn(() => ({ publicKey: "pub", privateKey: "priv" })),
+  setVapidDetails: vi.fn(),
+  sendNotification: vi.fn(),
 }));
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
