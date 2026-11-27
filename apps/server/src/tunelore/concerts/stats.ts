@@ -94,6 +94,24 @@ export function acts(e: ConcertEvent): string[] {
   ];
 }
 
+/**
+ * The songs played live at a concert, each with its act. Tapes are left out,
+ * and so are probable setlists: they are from another show.
+ */
+export function heardSongs(e: ConcertEvent): { song: string; act: string }[] {
+  const out: { song: string; act: string }[] = [];
+  for (const [key, s] of Object.entries(e.setlists ?? {})) {
+    if (s.probable) continue;
+    for (const set of s.sets ?? []) {
+      for (const song of set.songs ?? []) {
+        if (song.name && !song.tape)
+          out.push({ song: song.name, act: actName(key) });
+      }
+    }
+  }
+  return out;
+}
+
 /** The concerts the user went to, each with its entry, in entry order. */
 export async function completedConcerts(
   userId: Types.ObjectId,
@@ -128,16 +146,8 @@ export async function concertStats(
   for (const e of events) {
     inc(years, e.date.slice(0, 4));
     for (const act of acts(e)) inc(artists, act);
-    for (const [key, s] of Object.entries(e.setlists ?? {})) {
-      // A probable setlist is from another show: the act counts, its songs don't
-      if (s.probable) continue;
-      for (const set of s.sets ?? []) {
-        for (const song of set.songs ?? []) {
-          if (song.name && !song.tape)
-            inc(songs, JSON.stringify([song.name, actName(key)]));
-        }
-      }
-    }
+    for (const { song, act } of heardSongs(e))
+      inc(songs, JSON.stringify([song, act]));
   }
   const rankedSongs = [...songs.entries()].sort(
     (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),

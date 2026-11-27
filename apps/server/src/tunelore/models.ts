@@ -8,7 +8,7 @@ import type {
   ConcertEvent,
   ConcertPoster,
 } from "./concerts/types";
-import type { WrappedData } from "./wrapped/types";
+import type { WrappedYear } from "./wrapped/types";
 
 export type ReleaseType = "album" | "single" | "ep";
 export type EventProvider = "eventim" | "ticketmaster" | "jambase";
@@ -186,7 +186,7 @@ export interface WrappedCache {
   version: number;
   /** Plays of that year when computed. */
   playCount: number;
-  data: WrappedData;
+  data: WrappedYear;
   computedAt: Date;
 }
 

@@ -9,7 +9,7 @@ import {
   topSongs,
   totals,
 } from "./queries";
-import { NoPlaysError, type WrappedData } from "./types";
+import { NoPlaysError, type WrappedYear } from "./types";
 
 const TOP = 5;
 const LATE_HOURS = new Set([20, 21, 22, 23, 0, 1, 2, 3]);
@@ -37,7 +37,7 @@ export async function buildWrapped(
   user: User,
   year: number,
   now = new Date(),
-): Promise<WrappedData> {
+): Promise<WrappedYear> {
   const tz = userTimezone(user);
   const { start, end, partial } = yearRange(year, tz, now);
   const total = await totals(user, start, end);

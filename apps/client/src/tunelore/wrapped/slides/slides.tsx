@@ -2,6 +2,7 @@ import type { Ref } from "react";
 
 import type { WrappedData } from "../../types";
 import {
+  afterglowMultiple,
   changeLabel,
   changeVsPrevious,
   durationText,
@@ -296,6 +297,58 @@ function Discovery({ data, ref }: SlideProps) {
   );
 }
 
+function Live({ data, ref }: SlideProps) {
+  const c = data.concerts!;
+  const glow = c.afterglow;
+  const multiple = glow && afterglowMultiple(glow.before, glow.after);
+  return (
+    <Slide ref={ref} label="Live">
+      <Brand />
+      <div className={s.kicker}>YOU WENT LIVE</div>
+      <div className={s.stat} style={{ marginTop: 22 }}>
+        <div className={`${s.grad} ${s.big}`} style={{ fontSize: 96 }}>
+          {fmt(c.shows)}
+        </div>
+        <div className={s.body} style={{ fontSize: 17 }}>
+          {c.shows === 1 ? "concert" : "concerts"} · {fmt(c.acts)}{" "}
+          {c.acts === 1 ? "act" : "acts"}
+          {c.songsHeard > 0 && <> · {fmt(c.songsHeard)} songs heard live</>}
+        </div>
+      </div>
+      {c.mostSeen && (
+        <div className={s.lead} style={{ marginTop: 22, fontSize: 22 }}>
+          You saw {c.mostSeen.name} {c.mostSeen.shows} times.
+        </div>
+      )}
+      <div className={s.fill} />
+      {glow && (
+        <div className={s.findCard}>
+          <div className={s.label}>THE SHOW THAT STUCK</div>
+          <div className={s.songRow}>
+            <ArtTile url={glow.imageUrl} width={56} round />
+            <div className={s.songText}>
+              <div className={s.songName} style={{ fontSize: 18 }}>
+                {glow.name}
+              </div>
+              <div className={s.muted}>
+                After{" "}
+                {new Date(`${glow.date}T12:00:00Z`).toLocaleDateString(
+                  "en-GB",
+                  { day: "numeric", month: "short" },
+                )}
+                :{" "}
+                {multiple
+                  ? `${multiple} the plays in the next 30 days`
+                  : `${fmt(glow.after)} plays in the next 30 days, none before`}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </Slide>
+  );
+}
+
 function Era({ data, ref }: SlideProps) {
   const era = data.era!;
   const top = era.decades.reduce((a, b) => (b.share > a.share ? b : a));
@@ -402,6 +455,7 @@ const COMPONENTS: Record<SlideId, (p: SlideProps) => React.JSX.Element> = {
   topSongs: TopSongs,
   clock: Clock,
   discovery: Discovery,
+  live: Live,
   era: Era,
   summary: Summary,
 };

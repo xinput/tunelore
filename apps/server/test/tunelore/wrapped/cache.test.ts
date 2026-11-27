@@ -3,12 +3,17 @@ import { describe, expect, it, vi } from "vitest";
 
 import { InfosModel } from "../../../src/database/Models";
 import type { User } from "../../../src/database/schemas/user";
-import { WrappedCacheModel } from "../../../src/tunelore/models";
+import {
+  ConcertEventModel,
+  ConcertModel,
+  WrappedCacheModel,
+} from "../../../src/tunelore/models";
 import { getWrapped } from "../../../src/tunelore/wrapped/cache";
 import {
   NoPlaysError,
   WRAPPED_DATA_VERSION,
 } from "../../../src/tunelore/wrapped/types";
+import { eventDoc } from "../concerts/fixtures";
 import { makeUser, playTrack, useMemoryMongo } from "../helpers";
 
 useMemoryMongo();
@@ -27,6 +32,23 @@ const play = (u: User, iso: string) =>
   playTrack(u._id as Types.ObjectId, "t1", "a1", [new Date(iso)]);
 
 describe("getWrapped", () => {
+  it("adds concerts fresh to a cached year and never stores them", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    expect((await getWrapped(u, 2025, NOW)).concerts).toBeNull();
+    await ConcertEventModel.create(
+      eventDoc("eventim:a", { date: "2025-05-01" }),
+    );
+    await ConcertModel.create({
+      userId: u._id,
+      eventKey: "eventim:a",
+      status: "completed",
+    });
+    expect((await getWrapped(u, 2025, NOW)).concerts?.shows).toBe(1);
+    const doc = await WrappedCacheModel.findOne({ userId: u._id }).lean();
+    expect(doc?.data).not.toHaveProperty("concerts");
+  });
+
   it("reuses a past year", async () => {
     const u = await user();
     await play(u, "2025-03-01T10:00:00Z");
