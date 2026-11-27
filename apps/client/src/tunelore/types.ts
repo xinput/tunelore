@@ -218,6 +218,26 @@ export interface WrappedData {
     averageYear: number;
     shareThisYear: number;
   } | null;
+  /** The concerts the user went to in the year; null without any. */
+  concerts: {
+    shows: number;
+    acts: number;
+    songsHeard: number;
+    /** Null when no act was seen twice. */
+    mostSeen: { name: string; shows: number } | null;
+    /** The show after which the user played its act most more than before. */
+    afterglow: {
+      id: string;
+      name: string;
+      imageUrl: string | null;
+      /** YYYY-MM-DD */
+      date: string;
+      /** Plays in the 30 days before the show day. */
+      before: number;
+      /** Plays in the 30 days after it. */
+      after: number;
+    } | null;
+  } | null;
 }
 
 /** The stored "Tunelore Top <year>" playlist. */

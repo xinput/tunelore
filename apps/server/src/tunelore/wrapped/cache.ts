@@ -2,23 +2,41 @@ import { InfosModel } from "../../database/Models";
 import type { User } from "../../database/schemas/user";
 import { WrappedCacheModel } from "../models";
 import { buildWrapped } from "./build";
+import { wrappedConcerts } from "./concerts";
 import { userTimezone, yearRange } from "./period";
-import { WRAPPED_DATA_VERSION, type WrappedData } from "./types";
+import {
+  WRAPPED_DATA_VERSION,
+  type WrappedData,
+  type WrappedYear,
+} from "./types";
 
 /** The current year is recomputed at most this often. */
 const CURRENT_YEAR_TTL_MS = 6 * 3600_000;
 
-/**
- * A user's Wrapped year, from `tl_wrapped` when still valid. A past year
- * stays valid while its play count is unchanged (an import into an old year
- * makes it stale); the current year for 6 hours. A year without plays
- * throws NoPlaysError and is not stored.
- */
+/** A user's Wrapped year with its concerts, which are never cached. */
 export async function getWrapped(
   user: User,
   year: number,
   now = new Date(),
 ): Promise<WrappedData> {
+  const [data, concerts] = await Promise.all([
+    getWrappedYear(user, year, now),
+    wrappedConcerts(user, year, now),
+  ]);
+  return { ...data, concerts };
+}
+
+/**
+ * The play-based part of a Wrapped year, from `tl_wrapped` when still valid. A past year
+ * stays valid while its play count is unchanged (an import into an old year
+ * makes it stale); the current year for 6 hours. A year without plays
+ * throws NoPlaysError and is not stored.
+ */
+async function getWrappedYear(
+  user: User,
+  year: number,
+  now = new Date(),
+): Promise<WrappedYear> {
   const { start, end, partial } = yearRange(year, userTimezone(user), now);
   const cached = await WrappedCacheModel.findOne({
     userId: user._id,

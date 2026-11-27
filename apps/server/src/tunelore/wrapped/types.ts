@@ -7,8 +7,37 @@ export class NoPlaysError extends Error {
   }
 }
 
+/** The concerts the user went to in the year. */
+export interface WrappedConcerts {
+  shows: number;
+  /** Distinct acts across the shows. */
+  acts: number;
+  /** Songs played live, from setlists of the shows themselves. */
+  songsHeard: number;
+  /** The act seen most often; null when no act was seen twice. */
+  mostSeen: { name: string; shows: number } | null;
+  /** The show after which the user played its act most more than before. */
+  afterglow: {
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    /** YYYY-MM-DD */
+    date: string;
+    /** Plays in the 30 days before the show day. */
+    before: number;
+    /** Plays in the 30 days after the show day. */
+    after: number;
+  } | null;
+}
+
 /** One user's year in music, as sent to the client. Dates are ISO strings. */
-export interface WrappedData {
+export interface WrappedData extends WrappedYear {
+  /** Null without concerts in the year. */
+  concerts: WrappedConcerts | null;
+}
+
+/** The part of WrappedData built from plays and cached in `tl_wrapped`. */
+export interface WrappedYear {
   year: number;
   /** The current year, counted until now. */
   partial: boolean;

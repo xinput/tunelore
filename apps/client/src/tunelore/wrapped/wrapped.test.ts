@@ -12,6 +12,7 @@ import {
   rangeLabel,
   shareFileName,
   slideList,
+  afterglowMultiple,
   wrappedErrorMessage,
 } from "./wrapped";
 
@@ -38,6 +39,13 @@ function data(o: Partial<WrappedData> = {}): WrappedData {
     newArtists: null,
     bestNewFind: null,
     era: { decades: [], averageYear: 2014, shareThisYear: 0 },
+    concerts: {
+      shows: 2,
+      acts: 3,
+      songsHeard: 30,
+      mostSeen: null,
+      afterglow: null,
+    },
     ...o,
   };
 }
@@ -71,7 +79,7 @@ describe("durationText and minutes", () => {
 });
 
 describe("slideList", () => {
-  it("shows all 8 slides with era data", () => {
+  it("shows all 9 slides with era and concert data", () => {
     expect(slideList(data())).toEqual([
       "intro",
       "minutes",
@@ -79,6 +87,7 @@ describe("slideList", () => {
       "topSongs",
       "clock",
       "discovery",
+      "live",
       "era",
       "summary",
     ]);
@@ -86,8 +95,22 @@ describe("slideList", () => {
 
   it("drops the era slide without era data", () => {
     const ids = slideList(data({ era: null }));
-    expect(ids).toHaveLength(7);
+    expect(ids).toHaveLength(8);
     expect(ids).not.toContain("era");
+  });
+
+  it("drops the live slide without concerts", () => {
+    const ids = slideList(data({ concerts: null }));
+    expect(ids).toHaveLength(8);
+    expect(ids).not.toContain("live");
+  });
+});
+
+describe("afterglowMultiple", () => {
+  it("is the rounded factor, null from zero plays", () => {
+    expect(afterglowMultiple(2, 8)).toBe("4×");
+    expect(afterglowMultiple(3, 10)).toBe("3.3×");
+    expect(afterglowMultiple(0, 8)).toBeNull();
   });
 });
 

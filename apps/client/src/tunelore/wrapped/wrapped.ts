@@ -7,6 +7,7 @@ export type SlideId =
   | "topSongs"
   | "clock"
   | "discovery"
+  | "live"
   | "era"
   | "summary";
 
@@ -17,6 +18,7 @@ const ALL_SLIDES: SlideId[] = [
   "topSongs",
   "clock",
   "discovery",
+  "live",
   "era",
   "summary",
 ];
@@ -28,13 +30,29 @@ const SLUGS: Record<SlideId, string> = {
   topSongs: "top-songs",
   clock: "when-you-listen",
   discovery: "discovery",
+  live: "live",
   era: "song-era",
   summary: "summary",
 };
 
 /** The slides to show; a slide without data is left out. */
 export function slideList(d: WrappedData): SlideId[] {
-  return ALL_SLIDES.filter((id) => id !== "era" || d.era !== null);
+  return ALL_SLIDES.filter(
+    (id) =>
+      (id !== "era" || d.era !== null) &&
+      (id !== "live" || d.concerts !== null),
+  );
+}
+
+/** "4×" for plays after a show against before it; null from zero plays. */
+export function afterglowMultiple(
+  before: number,
+  after: number,
+): string | null {
+  if (before === 0) {
+    return null;
+  }
+  return `${Math.round((after / before) * 10) / 10}×`;
 }
 
 export function peakLabel(hour: number): string {
