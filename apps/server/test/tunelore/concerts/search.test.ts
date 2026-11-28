@@ -108,6 +108,66 @@ describe("searchConcerts", () => {
     expect(r.upcoming.hits.map((h) => h.snapshot.key)).toEqual(["eventim:2"]);
   });
 
+  it("prefers the product named after the query over a side event", async () => {
+    // Real Eventim order for "Vainstream" (2026-11-28): a skate contest that
+    // lists the festival as its only performer shares date and city with it
+    const days = (date: string, endDate?: string) => {
+      const p = eventimProduct("x", "x", [], { date });
+      const live = (p.typeAttributes as any).liveEntertainment;
+      if (endDate) live.endDate = `${endDate}T12:00:00+02:00`;
+      return live;
+    };
+    const product = (
+      id: string,
+      name: string,
+      performers: string[],
+      date: string,
+      endDate?: string,
+    ) => ({
+      ...eventimProduct(id, name, performers),
+      typeAttributes: { liveEntertainment: days(date, endDate) },
+    });
+    const lineup = ["Vainstream", "Stomper 98", "Paledusk"];
+    providers([
+      product(
+        "1",
+        "26. Münster Monster Mastership Vert Legends",
+        ["Vainstream"],
+        "2027-06-25",
+        "2027-06-26",
+      ),
+      product(
+        "2",
+        "VAINSTREAM 2027 - Tagesticket Freitag",
+        lineup,
+        "2027-06-25",
+      ),
+      product(
+        "3",
+        "VAINSTREAM 2027 - Weekendticket",
+        lineup,
+        "2027-06-25",
+        "2027-06-26",
+      ),
+      product(
+        "4",
+        "VAINSTREAM 2027 - Tagesticket Samstag",
+        lineup,
+        "2027-06-26",
+      ),
+    ]);
+    const r = await searchConcerts(
+      user,
+      { query: "Vainstream", nearby: true, page: 1 },
+      NOW,
+      TZ,
+    );
+    expect(r.upcoming.hits.map((h) => h.snapshot.key)).toEqual([
+      "eventim:3",
+      "eventim:4",
+    ]);
+  });
+
   it("filters by radius but keeps hits without coordinates", async () => {
     const noGeo = eventimProduct("3", "KoRn", ["KoRn"], {
       date: "2026-12-03",
