@@ -29,7 +29,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Loader from "../../components/Loader";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
-import { getAtLeastImage } from "../../services/tools";
 import { apiAsset, concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
@@ -37,6 +36,7 @@ import { formatEventDateTime } from "../dates";
 import { downloadIcs } from "../ics";
 import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto } from "../types";
+import ActAvatar from "./ActAvatar";
 import { answerDidYouGo } from "./DidYouGoCard";
 import FestivalNameDialog from "./FestivalNameDialog";
 import ManualConcertForm from "./ManualConcertForm";
@@ -45,7 +45,6 @@ import SetlistBlock from "./SetlistBlock";
 import {
   concertStart,
   hasStarted,
-  initials,
   isPast,
   listingNote,
   scoreFromStars,
@@ -300,19 +299,9 @@ export default function ConcertDetailPage() {
               <ul className={s.lineupList}>
                 {event.artists.map((a) => {
                   const act = data.lineup?.find((l) => l.name === a.name);
-                  const image =
-                    act && act.images.length > 0
-                      ? getAtLeastImage(act.images, 40)
-                      : null;
                   const who = (
                     <>
-                      {image ? (
-                        <img className={s.avatar} src={image} alt="" />
-                      ) : (
-                        <span className={s.avatar} aria-hidden>
-                          {initials(a.name)}
-                        </span>
-                      )}
+                      <ActAvatar name={a.name} act={act} />
                       <span className={s.lineupName}>{a.name}</span>
                     </>
                   );
@@ -360,6 +349,7 @@ export default function ConcertDetailPage() {
               </div>
               <SetlistBlock
                 event={event}
+                lineup={data.lineup ?? []}
                 canEdit={tracked}
                 emptyText={
                   started
