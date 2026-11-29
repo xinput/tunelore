@@ -1,21 +1,37 @@
+import { OpenInNew } from "@mui/icons-material";
 import { Button } from "@mui/material";
+import { Link } from "react-router-dom";
 
-import type { ConcertEventDto } from "../types";
+import type { ConcertEventDto, LineupActDto } from "../types";
+import ActAvatar from "./ActAvatar";
 import { groupSetlists } from "./setlists";
 
 import s from "./index.module.css";
 
 interface Props {
   event: ConcertEventDto;
+  /** Acts linked to the library, to show their image and artist page. */
+  lineup: LineupActDto[];
   canEdit: boolean;
   /** Shown when there is no setlist yet. */
   emptyText?: string;
   onHideStage: (venueId: string) => void;
 }
 
+/** "NOVELISTS" and "Novelists" are one act. */
+const actKey = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+
+const songCount = (n: number) => (n === 1 ? "1 song" : `${n} songs`);
+
 /** Setlists of a show, or of a festival by day and stage. */
 export default function SetlistBlock({
   event,
+  lineup,
   canEdit,
   emptyText,
   onHideStage,
@@ -39,7 +55,7 @@ export default function SetlistBlock({
             <div key={stage.venueId} className={s.stage}>
               {festival && (
                 <div className={s.stageHead}>
-                  <h4>{stage.venue}</h4>
+                  <h4 className={s.stageName}>{stage.venue}</h4>
                   {canEdit && (
                     <Button
                       size="small"
@@ -50,66 +66,88 @@ export default function SetlistBlock({
                   )}
                 </div>
               )}
-              {stage.acts.map((act) => (
-                <div key={act.name} className={s.act}>
-                  <h4 className={s.actName}>
-                    {act.url ? (
-                      <a href={act.url} target="_blank" rel="noreferrer">
-                        {act.name}
-                      </a>
-                    ) : (
-                      act.name
-                    )}
-                  </h4>
-                  {act.probable && (
-                    <p className={s.probable}>
-                      Probable setlist · from {act.date} (
-                      <a href={act.url} target="_blank" rel="noreferrer">
-                        setlist.fm
-                      </a>
-                      )
-                    </p>
-                  )}
-                  {act.sets.map((set, i) => (
-                    <div key={i}>
-                      {(set.name || set.encore > 0) && (
-                        <p className={s.setName}>
-                          {set.name || `Encore ${set.encore}`}
-                        </p>
+              {stage.acts.map((act) => {
+                const linked = lineup.find(
+                  (l) => actKey(l.name) === actKey(act.name),
+                );
+                const songs = act.sets.reduce((n, x) => n + x.songs.length, 0);
+                return (
+                  <div key={act.name} className={s.act}>
+                    <div className={s.actHead}>
+                      <ActAvatar name={act.name} act={linked} small />
+                      <h4 className={s.actName}>
+                        {linked?.artistId ? (
+                          <Link to={`/artist/${linked.artistId}`}>
+                            {act.name}
+                          </Link>
+                        ) : (
+                          act.name
+                        )}
+                      </h4>
+                      {songs > 0 && (
+                        <span className={s.actMeta}>{songCount(songs)}</span>
                       )}
-                      <ol className={s.songs}>
-                        {set.songs.map((song, j) => (
-                          <li
-                            key={j}
-                            className={song.tape ? s.tape : undefined}>
-                            {song.name}
-                            {song.cover && (
-                              <span className={s.songNote}>
-                                {" "}
-                                ({song.cover} cover)
-                              </span>
-                            )}
-                            {song.with && (
-                              <span className={s.songNote}>
-                                {" "}
-                                with {song.with}
-                              </span>
-                            )}
-                            {song.tape && (
-                              <span className={s.songNote}> (tape)</span>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
+                      {act.url && (
+                        <a
+                          className={s.actSource}
+                          href={act.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`${act.name} setlist on setlist.fm`}
+                          title="Open on setlist.fm">
+                          <OpenInNew fontSize="inherit" />
+                        </a>
+                      )}
                     </div>
-                  ))}
-                </div>
-              ))}
+                    {act.probable && (
+                      <p className={s.probable}>
+                        Probable setlist · from {act.date}
+                      </p>
+                    )}
+                    {songs === 0 && (
+                      <p className={s.note}>No songs listed on setlist.fm.</p>
+                    )}
+                    {act.sets
+                      .filter((set) => set.songs.length > 0)
+                      .map((set, i) => (
+                        <div key={i}>
+                          {(set.name || set.encore > 0) && (
+                            <p className={s.setName}>
+                              {set.name || `Encore ${set.encore}`}
+                            </p>
+                          )}
+                          <ol className={s.songs}>
+                            {set.songs.map((song, j) => (
+                              <li
+                                key={j}
+                                className={song.tape ? s.tape : undefined}>
+                                <span className={s.songName}>{song.name}</span>
+                                {song.cover && (
+                                  <span className={s.songNote}>
+                                    {song.cover} cover
+                                  </span>
+                                )}
+                                {song.with && (
+                                  <span className={s.songNote}>
+                                    with {song.with}
+                                  </span>
+                                )}
+                                {song.tape && (
+                                  <span className={s.songNote}>tape</span>
+                                )}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      ))}
+                  </div>
+                );
+              })}
             </div>
           ))}
         </section>
       ))}
-      <p className={s.note}>
+      <p className={s.setlistSource}>
         Setlists from{" "}
         <a href="https://www.setlist.fm" target="_blank" rel="noreferrer">
           setlist.fm
