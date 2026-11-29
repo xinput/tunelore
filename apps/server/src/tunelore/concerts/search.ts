@@ -78,6 +78,16 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * True when a normalized product name is named after the act or event:
+ * "Beartooth - Live 2026", "Vainstream 2027 - Weekendticket".
+ */
+function leadsWith(name: string, queryNorm: string): boolean {
+  return new RegExp(
+    `^${escapeRe(queryNorm)}(?:\\s*[-–—:|,(]|\\s+(live|tour|tournee|\\d{4})\\b|$)`,
+  ).test(name);
+}
+
 /** True when the product is a show of the searched act or event. */
 function matches(product: any, queryNorm: string): boolean {
   const name = normName(product.name ?? "");
@@ -86,10 +96,7 @@ function matches(product: any, queryNorm: string): boolean {
     .filter(Boolean);
   const q = escapeRe(queryNorm);
   const exact = performers.includes(queryNorm);
-  // "Beartooth - Live 2026": the product is named after the act
-  const lead = new RegExp(
-    `^${q}(?:\\s*[-–—:|,(]|\\s+(live|tour|tournee)\\b|$)`,
-  ).test(name);
+  const lead = leadsWith(name, queryNorm);
   // Inside the title only counts when Eventim lists no performers, otherwise
   // "Mr. President" in a Haddaway lineup would count as "President".
   const word =
@@ -106,13 +113,28 @@ function matches(product: any, queryNorm: string): boolean {
   return !isAddonProduct(product.name ?? "", [queryNorm, ...names]);
 }
 
-/** Duplicate products of one show: the plain show product wins. */
+/**
+ * Duplicate products of one show: the plain show product wins, then one
+ * named after the query over a side event that only lists the act
+ * ("Münster Monster Mastership" with performer "Vainstream").
+ */
 function rank(s: Snapshot, queryNorm: string): number {
   const names = [queryNorm, ...s.artists.map((a) => a.name)];
-  if (normName(s.title) === queryNorm) return 3;
+  const title = normName(s.title);
+  if (title === queryNorm) return 4;
   if (isAddonProduct(s.title, names)) return 0;
   if (isSeatingProduct(s.title, names)) return 1;
-  return 2;
+  return leadsWith(title, queryNorm) ? 3 : 2;
+}
+
+/** Days a product spans: a festival pass beats a day ticket of the same rank. */
+function span(s: Snapshot): number {
+  return s.endDate ? Date.parse(s.endDate) - Date.parse(s.date) : 0;
+}
+
+function better(a: Snapshot, b: Snapshot, queryNorm: string): boolean {
+  const byRank = rank(a, queryNorm) - rank(b, queryNorm);
+  return byRank !== 0 ? byRank > 0 : span(a) > span(b);
 }
 
 /** Points without coordinates are kept: there is nothing to judge them by. */
@@ -141,8 +163,7 @@ async function eventimShows(query: string): Promise<Snapshot[]> {
       if (!s) continue;
       const key = `${s.date}|${cityKey(s.city)}`;
       const current = best.get(key);
-      if (!current || rank(s, queryNorm) > rank(current, queryNorm))
-        best.set(key, s);
+      if (!current || better(s, current, queryNorm)) best.set(key, s);
     }
     if (page >= totalPages) break;
   }
