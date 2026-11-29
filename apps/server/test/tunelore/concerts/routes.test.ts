@@ -158,7 +158,7 @@ describe("concert routes", () => {
     ).toBe(204);
   });
 
-  it("GET /events/:key returns the detail or 404", async () => {
+  it("GET /events/:key returns the detail with its lineup or 404", async () => {
     const { cookie } = await login();
     await ConcertEventModel.create(eventDoc("eventim:1"));
     const ok = await request(app)
@@ -166,6 +166,13 @@ describe("concert routes", () => {
       .set("Cookie", cookie);
     expect(ok.body.event.key).toBe("eventim:1");
     expect(ok.body.entries).toEqual([]);
+    expect(ok.body.lineup).toEqual(
+      ok.body.event.artists.map((a: { name: string }) => ({
+        name: a.name,
+        artistId: null,
+        images: [],
+      })),
+    );
     expect(
       (
         await request(app)

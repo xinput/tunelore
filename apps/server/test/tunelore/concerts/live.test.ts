@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ArtistModel, TrackModel } from "../../../src/database/Models";
 import {
+  linkLineup,
   linkStats,
   liveForArtist,
   liveForSong,
@@ -214,6 +215,27 @@ describe("linkStats", () => {
         artistId: "art1",
         trackId: null,
       },
+    ]);
+  });
+});
+
+describe("linkLineup", () => {
+  it("adds the Spotify id and images of each act found in the library, by name", async () => {
+    await ArtistModel.create({
+      id: "art1",
+      name: "ERRA",
+      images: [{ url: "erra.jpg", width: 160, height: 160 }],
+    });
+    await ArtistModel.create({ id: "art2", name: "Currents", images: [] });
+
+    expect(await linkLineup(["Erra", "Currents", "Local Band"])).toEqual([
+      {
+        name: "Erra",
+        artistId: "art1",
+        images: [{ url: "erra.jpg", width: 160, height: 160 }],
+      },
+      { name: "Currents", artistId: "art2", images: [] },
+      { name: "Local Band", artistId: null, images: [] },
     ]);
   });
 });

@@ -26,7 +26,7 @@ import { concertsEnv } from "./env";
 import { fanStats } from "./fan";
 import { forecast } from "./forecast";
 import { importAttended } from "./importSetlistfm";
-import { linkStats, liveForArtist, liveForSong } from "./live";
+import { linkLineup, linkStats, liveForArtist, liveForSong } from "./live";
 import { manualKey } from "./manual";
 import { findPoster, pickerCandidates } from "./posters/search";
 import {
@@ -285,8 +285,12 @@ router.get("/events/:key", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
   const detail = await getDetail(user._id, key);
-  if (!detail) res.status(404).end();
-  else res.send(detail);
+  if (!detail) {
+    res.status(404).end();
+    return;
+  }
+  const lineup = await linkLineup(detail.event.artists.map((a) => a.name));
+  res.send({ ...detail, lineup });
 });
 
 /** Listening history with the act on the bill the user played most. */

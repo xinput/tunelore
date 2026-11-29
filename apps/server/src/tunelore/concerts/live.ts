@@ -138,6 +138,26 @@ export type LinkedStats = {
 /** Case and accent blind: Mongo's strength-1 collation. */
 const LOOSE = { locale: "en", strength: 1 } as const;
 
+export type LinkedAct = {
+  name: string;
+  artistId: string | null;
+  images: { url: string; width: number; height: number }[];
+};
+
+/** Links each act on a bill to its artist page in the library, by name. */
+export async function linkLineup(names: string[]): Promise<LinkedAct[]> {
+  const artists = await ArtistModel.find(
+    { name: { $in: names } },
+    { id: 1, name: 1, images: 1 },
+  )
+    .collation(LOOSE)
+    .lean();
+  return names.map((name) => {
+    const artist = artists.find((a) => nameKey(a.name) === nameKey(name));
+    return { name, artistId: artist?.id ?? null, images: artist?.images ?? [] };
+  });
+}
+
 /** Adds the Spotify ids of the artists and songs in the library, by name. */
 export async function linkStats(stats: StatsLinks): Promise<LinkedStats> {
   const artistNames = [

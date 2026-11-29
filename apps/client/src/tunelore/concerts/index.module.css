@@ -659,6 +659,24 @@
   font-weight: 700;
 }
 
+.lineupArtist {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.lineupArtist:hover .lineupName {
+  text-decoration: underline;
+}
+
+img.avatar {
+  object-fit: cover;
+}
+
 .lineupName {
   flex: 1;
   min-width: 0;
