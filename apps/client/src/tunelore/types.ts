@@ -1,5 +1,7 @@
 import type { IntervalHours } from "@tunelore/shared";
 
+import type { SpotifyImage } from "../services/types";
+
 export type ReleaseType = "album" | "single" | "ep";
 export type EventProvider = "eventim" | "ticketmaster" | "jambase";
 
@@ -337,10 +339,19 @@ export interface ForecastDto {
   known: number;
 }
 
+/** An act on the bill, linked to its artist page when it is in the library. */
+export interface LineupActDto {
+  name: string;
+  artistId: string | null;
+  images: SpotifyImage[];
+}
+
 export interface ConcertDetailDto {
   event: ConcertEventDto;
   entries: ConcertEntryDto[];
   posterUrl: string | null;
+  /** Missing from servers older than the client. */
+  lineup?: LineupActDto[];
 }
 
 export type ConcertSnapshotDto = Omit<ConcertEventDto, "eventimListed"> & {

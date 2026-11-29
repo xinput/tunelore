@@ -29,6 +29,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import Loader from "../../components/Loader";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { useAppDispatch } from "../../services/redux/tools";
+import { getAtLeastImage } from "../../services/tools";
 import { apiAsset, concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
@@ -297,24 +298,48 @@ export default function ConcertDetailPage() {
             <section className={s.card}>
               <h2 className={s.cardTitle}>Lineup</h2>
               <ul className={s.lineupList}>
-                {event.artists.map((a) => (
-                  <li key={a.name} className={s.lineupRow}>
-                    <span className={s.avatar} aria-hidden>
-                      {initials(a.name)}
-                    </span>
-                    <span className={s.lineupName}>{a.name}</span>
-                    {!event.isFestival &&
-                      (a.headliner ? (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label="Headliner"
-                        />
+                {event.artists.map((a) => {
+                  const act = data.lineup?.find((l) => l.name === a.name);
+                  const image =
+                    act && act.images.length > 0
+                      ? getAtLeastImage(act.images, 40)
+                      : null;
+                  const who = (
+                    <>
+                      {image ? (
+                        <img className={s.avatar} src={image} alt="" />
                       ) : (
-                        <span className={s.lineupRole}>Support</span>
-                      ))}
-                  </li>
-                ))}
+                        <span className={s.avatar} aria-hidden>
+                          {initials(a.name)}
+                        </span>
+                      )}
+                      <span className={s.lineupName}>{a.name}</span>
+                    </>
+                  );
+                  return (
+                    <li key={a.name} className={s.lineupRow}>
+                      {act?.artistId ? (
+                        <Link
+                          className={s.lineupArtist}
+                          to={`/artist/${act.artistId}`}>
+                          {who}
+                        </Link>
+                      ) : (
+                        <span className={s.lineupArtist}>{who}</span>
+                      )}
+                      {!event.isFestival &&
+                        (a.headliner ? (
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            label="Headliner"
+                          />
+                        ) : (
+                          <span className={s.lineupRole}>Support</span>
+                        ))}
+                    </li>
+                  );
+                })}
               </ul>
               {event.info && <p className={s.note}>{event.info}</p>}
             </section>
