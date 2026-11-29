@@ -1,6 +1,6 @@
 {
   "name": "@tunelore/client",
-  "version": "0.1.101",
+  "version": "0.1.102",
   "private": true,
   "scripts": {
     "start": "rsbuild dev --host",
