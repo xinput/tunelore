@@ -40,6 +40,7 @@ import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
 import { getTuneloreEnv } from "./env";
 import { PendingPlayModel } from "./models";
 import { isSearchKey } from "./nameMatch";
+import { estimatePlayedRange } from "./playedTime";
 
 export type ImportedPlay = {
   trackId: string;
@@ -48,6 +49,8 @@ export type ImportedPlay = {
   artistName: string;
   /** Other versions of the track; a stored play of one is a duplicate. */
   sameAs?: string[];
+  /** How long it ran, from the export; stored as an exact msPlayed. */
+  msPlayed?: number;
 };
 
 /** What a play needs from its track. */
@@ -104,18 +107,31 @@ async function toInfos(
     const t = play.playedAt.getTime();
     const window = DUPLICATE_WINDOW_S * 1000;
     const ids = [track.id, ...(play.sameAs ?? [])];
-    const close =
+    if (
       infos.some(
         (i) =>
           ids.includes(i.id) && Math.abs(i.played_at.getTime() - t) <= window,
-      ) ||
-      (await InfosModel.exists({
-        owner: new Types.ObjectId(owner),
-        id: { $in: ids },
-        played_at: { $gt: new Date(t - window), $lt: new Date(t + window) },
-      })) !== null;
-    if (close) {
+      )
+    ) {
       duplicates += 1;
+      continue;
+    }
+    const stored = await InfosModel.findOne({
+      owner: new Types.ObjectId(owner),
+      id: { $in: ids },
+      played_at: { $gt: new Date(t - window), $lt: new Date(t + window) },
+    })
+      .select({ _id: 1 })
+      .lean();
+    if (stored) {
+      duplicates += 1;
+      // The export knows how long the stored (polled) play really ran.
+      if (play.msPlayed !== undefined) {
+        await InfosModel.updateOne(
+          { _id: stored._id },
+          { $set: { msPlayed: play.msPlayed, msPlayedExact: true } },
+        );
+      }
       continue;
     }
     infos.push({
@@ -125,6 +141,9 @@ async function toInfos(
       albumId: track.album,
       artistIds: track.artists,
       durationMs: track.duration_ms,
+      ...(play.msPlayed !== undefined
+        ? { msPlayed: play.msPlayed, msPlayedExact: true }
+        : {}),
     });
   }
   return { infos, unknown, duplicates };
@@ -134,7 +153,10 @@ async function addInfos(owner: string, infos: Omit<Infos, "owner">[]) {
   if (infos.length === 0) return;
   await addTrackIdsToUser(owner, infos);
   const first = infos.reduce((a, b) => (b.played_at < a.played_at ? b : a));
+  const last = infos.reduce((a, b) => (b.played_at > a.played_at ? b : a));
   await storeFirstListenedAtIfLess(owner, first.played_at);
+  // New plays change the estimates of their neighbours.
+  await estimatePlayedRange(owner, first.played_at, last.played_at);
 }
 
 /** Pending plays already parked (a re-upload) are skipped by the unique index. */

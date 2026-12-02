@@ -20,12 +20,13 @@ export const getArtistInfos = (artistId: string) => [
             $expr: {
               $and: [
                 { $eq: ["$id", "$$targetId"] },
-                { $eq: [{ $first: "$artists" }, artistId] },
+                // Tunelore: featured artists get the play too.
+                { $in: [artistId, "$artists"] },
               ],
             },
           },
         },
-        { $project: { trackId: "$id", artistId: { $first: "$artists" } } },
+        { $project: { trackId: "$id", artistId: { $literal: artistId } } },
       ],
       as: "artistInfos",
     },
@@ -37,7 +38,7 @@ export const getArtistInfos = (artistId: string) => [
 export const getFirstAndLastListened = async (user: User, artistId: string) => {
   // Non sense to compute blacklist here
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     ...getArtistInfos(artistId),
     { $sort: { played_at: 1 } },
     {
@@ -80,7 +81,7 @@ export const getMostListenedSongOfArtist = async (
 ) => {
   const res = await InfosModel.aggregate([
     // Non sense to compute blacklist here
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     ...getArtistInfos(artistId),
     { $group: { _id: "$id", count: { $sum: 1 } } },
     { $sort: { count: -1 } },
@@ -110,7 +111,7 @@ export const getMostListenedSongOfArtist = async (
 export const bestPeriodOfArtist = async (user: User, artistId: string) => {
   // Non sense to compute blacklist here
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     ...getArtistInfos(artistId),
     {
       $project: {
@@ -142,7 +143,7 @@ export const getTotalListeningOfArtist = async (
 ) => {
   // Non sense to compute blacklist here
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     ...getArtistInfos(artistId),
     {
       $group: { _id: 1, count: { $sum: 1 }, differents: { $addToSet: "$id" } },
@@ -164,7 +165,7 @@ export const getMostListenedAlbumOfArtist = async (
   artistId: string,
 ) => {
   const res = await InfosModel.aggregate([
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     {
       $lookup: {
         from: "tracks",
@@ -192,7 +193,7 @@ export const getMostListenedAlbumOfArtist = async (
 export const getDayRepartitionOfArtist = (user: User, artistId: string) =>
   // Non sense to compute blacklist here
   InfosModel.aggregate([
-    { $match: { owner: user._id, primaryArtistId: artistId } },
+    { $match: { owner: user._id, artistIds: artistId } },
     { $addFields: getGroupByDateProjection(user.settings.timezone) },
     ...getArtistInfos(artistId),
     {

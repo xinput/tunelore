@@ -1,8 +1,11 @@
+import type { PipelineStage } from "mongoose";
+
 import { Timesplit } from "../../tools/types";
 import { InfosModel } from "../Models";
 import { User } from "../schemas/user";
 import {
   basicMatch,
+  creditedArtists,
   getGroupByDateProjection,
   getGroupingByTimeSplit,
   getTrackSortType,
@@ -10,15 +13,26 @@ import {
   lightAlbumLookupPipeline,
   lightArtistLookupPipeline,
   lightTrackLookupPipeline,
+  PLAYED_MS,
   sortByTimeSplit,
 } from "./statsTools";
 
-export type ItemType = { field: string; collection: string };
+/** `pre` runs on the plays before grouping by `field`. */
+export type ItemType = {
+  field: string;
+  collection: string;
+  pre: readonly PipelineStage.FacetPipelineStage[];
+};
 
 export const ItemType = {
-  track: { field: "$id", collection: "tracks" },
-  album: { field: "$albumId", collection: "albums" },
-  artist: { field: "$primaryArtistId", collection: "artists" },
+  track: { field: "$id", collection: "tracks", pre: [] },
+  album: { field: "$albumId", collection: "albums", pre: [] },
+  // Tunelore: featured artists get the play too.
+  artist: {
+    field: "$primaryArtistId",
+    collection: "artists",
+    pre: creditedArtists("primaryArtistId"),
+  },
 } as const satisfies Record<string, ItemType>;
 
 export const getMostListenedSongs = async (
@@ -97,17 +111,17 @@ export const getMostListenedArtist = async (
       $project: {
         ...getGroupByDateProjection(user.settings.timezone),
         durationMs: 1,
+        msPlayed: 1,
         primaryArtistId: 1,
+        artistIds: 1,
         id: 1,
       },
     },
+    ...creditedArtists("artistId"),
     {
       $group: {
-        _id: {
-          ...getGroupingByTimeSplit(timeSplit),
-          artistId: "$primaryArtistId",
-        },
-        count: { $sum: getTrackSumType(user, "$durationMs") },
+        _id: { ...getGroupingByTimeSplit(timeSplit), artistId: "$artistId" },
+        count: { $sum: getTrackSumType(user, PLAYED_MS) },
       },
     },
     { $sort: { count: -1, "_id.artistId": 1 } },
@@ -190,13 +204,14 @@ export const getTimePer = async (
       $project: {
         ...getGroupByDateProjection(user.settings.timezone),
         durationMs: 1,
+        msPlayed: 1,
         id: 1,
       },
     },
     {
       $group: {
         _id: getGroupingByTimeSplit(timeSplit),
-        count: { $sum: "$durationMs" },
+        count: { $sum: PLAYED_MS },
       },
     },
     ...sortByTimeSplit(timeSplit, "_id"),
@@ -345,16 +360,15 @@ export const differentArtistsPer = async (
       $project: {
         ...getGroupByDateProjection(user.settings.timezone),
         primaryArtistId: 1,
+        artistIds: 1,
         durationMs: 1,
         id: 1,
       },
     },
+    ...creditedArtists("artistId"),
     {
       $group: {
-        _id: {
-          ...getGroupingByTimeSplit(timeSplit),
-          artistId: `$primaryArtistId`,
-        },
+        _id: { ...getGroupingByTimeSplit(timeSplit), artistId: "$artistId" },
         count: { $sum: 1 },
       },
     },
@@ -389,13 +403,14 @@ export const getDayRepartition = async (user: User, start: Date, end: Date) => {
       $project: {
         ...getGroupByDateProjection(user.settings.timezone),
         durationMs: 1,
+        msPlayed: 1,
         id: 1,
       },
     },
     {
       $group: {
         _id: "$hour",
-        count: { $sum: getTrackSumType(user, "$durationMs") },
+        count: { $sum: getTrackSumType(user, PLAYED_MS) },
       },
     },
     { $sort: { _id: 1 } },
@@ -409,7 +424,7 @@ export const getBestArtistsPer = async (
   end: Date,
   timeSplit = Timesplit.day,
 ) => {
-  // infos already carries `primaryArtistId` and `durationMs`, so the per-play
+  // infos already carries `artistIds` and `durationMs`, so the per-play
   // `tracks` lookup is unnecessary.
   const res = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
@@ -417,13 +432,16 @@ export const getBestArtistsPer = async (
       $project: {
         ...getGroupByDateProjection(user.settings.timezone),
         primaryArtistId: 1,
+        artistIds: 1,
         durationMs: 1,
+        msPlayed: 1,
       },
     },
+    ...creditedArtists("artistId"),
     {
       $group: {
-        _id: { ...getGroupingByTimeSplit(timeSplit), art: "$primaryArtistId" },
-        count: { $sum: getTrackSumType(user, "$durationMs") },
+        _id: { ...getGroupingByTimeSplit(timeSplit), art: "$artistId" },
+        count: { $sum: getTrackSumType(user, PLAYED_MS) },
       },
     },
     { $sort: { count: -1, "_id.art": 1 } },
@@ -474,30 +492,33 @@ export const getBest = (
   InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
     {
-      $group: {
-        _id: itemType.field,
-        duration_ms: { $sum: "$durationMs" },
-        count: { $sum: 1 },
-        trackId: { $first: "$id" },
-        albumId: { $first: "$albumId" },
-        primaryArtistId: { $first: "$primaryArtistId" },
-        trackIds: { $addToSet: "$id" },
-      },
-    },
-    { $addFields: { differents: { $size: "$trackIds" } } },
-    {
       $facet: {
         infos: [
+          ...itemType.pre,
+          {
+            $group: {
+              _id: itemType.field,
+              duration_ms: { $sum: PLAYED_MS },
+              count: { $sum: 1 },
+              trackId: { $first: "$id" },
+              albumId: { $first: "$albumId" },
+              primaryArtistId: { $first: "$primaryArtistId" },
+              trackIds: { $addToSet: "$id" },
+            },
+          },
+          { $addFields: { differents: { $size: "$trackIds" } } },
           { $sort: { [getTrackSortType(user)]: -1, _id: 1 } },
           { $skip: offset },
           { $limit: nb },
         ],
+        // Totals over the plays, not the groups: a play credited to two
+        // artists counts once.
         computations: [
           {
             $group: {
               _id: null,
-              total_duration_ms: { $sum: "$duration_ms" },
-              total_count: { $sum: "$count" },
+              total_duration_ms: { $sum: PLAYED_MS },
+              total_count: { $sum: 1 },
             },
           },
         ],
@@ -532,6 +553,7 @@ export const getBestOfHour = async (
 ) => {
   const bestOfHour = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
+    ...itemType.pre,
     {
       $group: {
         _id: {
@@ -692,6 +714,7 @@ export const getRankOf = async (
 ) => {
   const res = await InfosModel.aggregate([
     { $match: { owner: user._id } },
+    ...itemType.pre,
     { $group: { _id: itemType.field, count: { $sum: 1 } } },
     { $sort: { count: -1, _id: 1 } },
     { $group: { _id: 1, array: { $push: { id: "$_id", count: "$count" } } } },

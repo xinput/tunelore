@@ -3,7 +3,9 @@ import type { Types } from "mongoose";
 import { AlbumModel, ArtistModel, InfosModel } from "../../database/Models";
 import {
   basicMatch,
+  creditedArtists,
   getGroupByDateProjection,
+  PLAYED_MS,
 } from "../../database/queries/statsTools";
 import type { User } from "../../database/schemas/user";
 import { userTimezone } from "./period";
@@ -69,12 +71,12 @@ export async function totals(
   const rows: { _id: number; plays: number; ms: number }[] =
     await InfosModel.aggregate([
       ...basicMatch(user._id, start, end),
-      { $project: { month: dateParts(user).month, durationMs: 1 } },
+      { $project: { month: dateParts(user).month, msPlayed: PLAYED_MS } },
       {
         $group: {
           _id: "$month",
           plays: { $sum: 1 },
-          ms: { $sum: "$durationMs" },
+          ms: { $sum: "$msPlayed" },
         },
       },
     ]);
@@ -97,12 +99,9 @@ export async function topArtists(
 ): Promise<WrappedArtist[]> {
   const rows = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
+    ...creditedArtists("artistId"),
     {
-      $group: {
-        _id: "$primaryArtistId",
-        plays: { $sum: 1 },
-        ms: { $sum: "$durationMs" },
-      },
+      $group: { _id: "$artistId", plays: { $sum: 1 }, ms: { $sum: PLAYED_MS } },
     },
     { $sort: { plays: -1, _id: 1 } },
     { $limit: nb },
@@ -190,7 +189,7 @@ export async function peakMonthOf(
 ): Promise<number> {
   const [row] = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
-    { $match: { primaryArtistId: artistId } },
+    { $match: { artistIds: artistId } },
     { $project: { month: dateParts(user).month } },
     { $group: { _id: "$month", plays: { $sum: 1 } } },
     { $sort: { plays: -1, _id: 1 } },
@@ -207,13 +206,9 @@ export async function hours(
   const rows: { _id: number; plays: number; ms: number }[] =
     await InfosModel.aggregate([
       ...basicMatch(user._id, start, end),
-      { $project: { hour: dateParts(user).hour, durationMs: 1 } },
+      { $project: { hour: dateParts(user).hour, msPlayed: PLAYED_MS } },
       {
-        $group: {
-          _id: "$hour",
-          plays: { $sum: 1 },
-          ms: { $sum: "$durationMs" },
-        },
+        $group: { _id: "$hour", plays: { $sum: 1 }, ms: { $sum: "$msPlayed" } },
       },
     ]);
   return {
@@ -252,7 +247,8 @@ export async function discovery(
 }> {
   const played: { _id: string; plays: number }[] = await InfosModel.aggregate([
     ...basicMatch(user._id, start, end),
-    { $group: { _id: "$primaryArtistId", plays: { $sum: 1 } } },
+    ...creditedArtists("artistId"),
+    { $group: { _id: "$artistId", plays: { $sum: 1 } } },
   ]);
   if (!withNew) {
     return {
@@ -266,11 +262,13 @@ export async function discovery(
       $match: {
         owner: user._id as Types.ObjectId,
         blacklistedBy: { $exists: false },
-        primaryArtistId: { $in: played.map((p) => p._id) },
+        artistIds: { $in: played.map((p) => p._id) },
         played_at: { $lt: end },
       },
     },
-    { $group: { _id: "$primaryArtistId", first: { $min: "$played_at" } } },
+    ...creditedArtists("artistId"),
+    { $match: { artistId: { $in: played.map((p) => p._id) } } },
+    { $group: { _id: "$artistId", first: { $min: "$played_at" } } },
   ]);
   const firstOf = new Map(firsts.map((f) => [f._id, f.first]));
   const fresh = played

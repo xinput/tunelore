@@ -111,6 +111,7 @@ export class FullPrivacyImporter implements HistoryImporter<"full-privacy"> {
       playedAt: new Date(content.ts),
       trackName: content.master_metadata_track_name,
       artistName: content.master_metadata_album_artist_name,
+      msPlayed: content.ms_played,
     };
   };
 

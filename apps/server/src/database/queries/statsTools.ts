@@ -19,6 +19,34 @@ export const basicMatch = (
   },
 ];
 
+/**
+ * Tunelore: how long a play ran (tunelore/playedTime.ts), or the track length
+ * for a play not estimated yet.
+ */
+export const PLAYED_MS = { $ifNull: ["$msPlayed", "$durationMs"] };
+
+/**
+ * Tunelore: one document per credited artist of a play, with the artist in
+ * `field`, so featured artists get the play too. Plays without `artistIds`
+ * keep their primary artist.
+ */
+export const creditedArtists = (
+  field: string,
+): PipelineStage.FacetPipelineStage[] => [
+  {
+    $addFields: {
+      [field]: {
+        $cond: [
+          { $gt: [{ $size: { $ifNull: ["$artistIds", []] } }, 0] },
+          "$artistIds",
+          ["$primaryArtistId"],
+        ],
+      },
+    },
+  },
+  { $unwind: `$${field}` },
+];
+
 export const basicMatchUsers = (
   userIds: string[] | Types.ObjectId[],
   start: Date,
@@ -136,7 +164,10 @@ export const getGroupByDateProjection = (userTimezone: string | undefined) => ({
   },
 });
 
-export const getTrackSumType = (user: User, idField = "$track.duration_ms") => {
+export const getTrackSumType = (
+  user: User,
+  idField: string | object = "$track.duration_ms",
+) => {
   if (user.settings.metricUsed === "number") {
     return 1;
   }

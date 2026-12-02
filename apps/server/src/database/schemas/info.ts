@@ -7,6 +7,10 @@ export interface Infos {
   primaryArtistId: string;
   artistIds: string[];
   durationMs: number;
+  /** Tunelore: how long the play ran (tunelore/playedTime.ts). */
+  msPlayed?: number;
+  /** Tunelore: msPlayed comes from Spotify's export, not an estimate. */
+  msPlayedExact?: boolean;
   played_at: Date;
   blacklistedBy?: "artist";
 }
@@ -21,6 +25,8 @@ export const InfosSchema = new Schema<Infos>(
     artistIds: [{ type: String }],
 
     durationMs: { type: Number },
+    msPlayed: { type: Number },
+    msPlayedExact: { type: Boolean },
 
     played_at: { type: Date, index: true },
     blacklistedBy: {

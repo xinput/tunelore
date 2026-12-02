@@ -11,5 +11,6 @@ describe("ensureWrappedIndexes", () => {
     await ensureWrappedIndexes();
     const keys = (await InfosModel.collection.indexes()).map((i) => i.key);
     expect(keys).toContainEqual({ owner: 1, primaryArtistId: 1, played_at: 1 });
+    expect(keys).toContainEqual({ owner: 1, artistIds: 1, played_at: 1 });
   });
 });
