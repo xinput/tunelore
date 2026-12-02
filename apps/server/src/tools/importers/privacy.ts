@@ -112,6 +112,7 @@ export class PrivacyImporter implements HistoryImporter<"privacy"> {
           playedAt: new Date(`${e.endTime}Z`),
           trackName: e.trackName,
           artistName: e.artistName,
+          msPlayed: e.msPlayed,
         };
       });
       const result = await storePlays(this.userId, plays);

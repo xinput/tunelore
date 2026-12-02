@@ -595,6 +595,8 @@ export interface TlPendingPlay {
   playedAt: Date;
   trackName: string;
   artistName: string;
+  /** From the export; becomes the play's exact msPlayed. */
+  msPlayed?: number;
 }
 
 const pendingPlaySchema = new Schema<TlPendingPlay>({
@@ -603,6 +605,7 @@ const pendingPlaySchema = new Schema<TlPendingPlay>({
   playedAt: { type: Date, required: true },
   trackName: { type: String, default: "" },
   artistName: { type: String, default: "" },
+  msPlayed: { type: Number },
 });
 pendingPlaySchema.index(
   { owner: 1, trackId: 1, playedAt: 1 },

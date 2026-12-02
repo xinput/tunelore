@@ -10,6 +10,7 @@ import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { retryPromise, wait } from "../tools/misc";
 import { PAUSED, recordHealth } from "../tunelore/health";
+import { estimatePlayedRange } from "../tunelore/playedTime";
 import { getTracksAlbumsArtists, storeIterationOfLoop } from "./dbTools";
 import { PollScheduler } from "./pollSchedule";
 
@@ -95,6 +96,14 @@ const loop = async (user: User): Promise<number | undefined> => {
     artists,
     infos,
   );
+  if (infos.length > 0) {
+    const times = infos.map((i) => i.played_at.getTime());
+    await estimatePlayedRange(
+      user._id,
+      new Date(Math.min(...times)),
+      new Date(Math.max(...times)),
+    );
+  }
   logger.info(
     `[${user.username}]: ${tracks.length} tracks, ${albums.length} albums, ${artists.length} artists`,
   );

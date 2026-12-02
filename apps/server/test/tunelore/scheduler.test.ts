@@ -56,6 +56,9 @@ vi.mock("../../src/tunelore/concerts/store", async (importOriginal) => ({
   ...(await importOriginal()),
   deleteDroppedEntries: vi.fn(async () => 0),
 }));
+vi.mock("../../src/tunelore/playedTime", () => ({
+  backfillPlayedMs: vi.fn().mockResolvedValue(0),
+}));
 vi.mock("../../src/tunelore/wrapped/indexes", () => ({
   ensureWrappedIndexes: vi.fn().mockResolvedValue(undefined),
 }));

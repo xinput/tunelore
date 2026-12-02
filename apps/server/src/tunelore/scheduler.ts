@@ -23,6 +23,7 @@ import {
   enrichPendingPlays,
   PENDING_PLAYS_EVERY_MINUTES,
 } from "./pendingPlays";
+import { backfillPlayedMs } from "./playedTime";
 import { runReleaseSync } from "./releases";
 import { fillMissingSettings } from "./settings";
 import { defaultWeeklyDeps, runWeeklyBuild } from "./weekly/run";
@@ -222,6 +223,10 @@ export async function startTunelore(): Promise<void> {
       logger.info(`Tunelore: filled missing settings in ${filled} documents`);
     }
     await ensureWrappedIndexes();
+    const estimated = await backfillPlayedMs();
+    if (estimated > 0) {
+      logger.info(`Tunelore: estimated played time of ${estimated} plays`);
+    }
     const lineups = await dedupeStoredLineups();
     if (lineups > 0) {
       logger.info(`Tunelore: merged duplicate acts in ${lineups} lineups`);

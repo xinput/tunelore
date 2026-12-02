@@ -10,4 +10,9 @@ export async function ensureWrappedIndexes(): Promise<void> {
     { owner: 1, primaryArtistId: 1, played_at: 1 },
     { name: "tl_wrapped_owner_artist_played" },
   );
+  // Credited artists (featured ones too): Wrapped and the artist pages.
+  await InfosModel.collection.createIndex(
+    { owner: 1, artistIds: 1, played_at: 1 },
+    { name: "tl_owner_artists_played" },
+  );
 }
