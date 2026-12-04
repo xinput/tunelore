@@ -275,6 +275,8 @@ export interface WrappedData {
     artistName: string;
     imageUrl: string | null;
     playedAt: string;
+    /** Wall time in the user's timezone, "YYYY-MM-DD HH:mm". */
+    local: string;
   } | null;
   /** Null without a usable release year. */
   musicalAge: { age: number; previousAge: number | null } | null;

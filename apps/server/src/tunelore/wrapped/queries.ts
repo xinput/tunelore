@@ -37,6 +37,8 @@ export interface WrappedFirstSong {
   artistName: string;
   imageUrl: string | null;
   playedAt: Date;
+  /** Wall time in the user's timezone, "YYYY-MM-DD HH:mm". */
+  local: string;
 }
 
 export interface WrappedGenres {
@@ -214,6 +216,17 @@ export async function firstSong(
     { $sort: { played_at: 1 } },
     { $limit: 1 },
     {
+      $addFields: {
+        local: {
+          $dateToString: {
+            date: "$played_at",
+            format: "%Y-%m-%d %H:%M",
+            timezone: userTimezone(user),
+          },
+        },
+      },
+    },
+    {
       $lookup: {
         from: "tracks",
         localField: "id",
@@ -251,6 +264,7 @@ export async function firstSong(
     artistName: r.artist?.name ?? UNKNOWN,
     imageUrl: pickImage(r.album?.images),
     playedAt: r.played_at,
+    local: r.local,
   };
 }
 

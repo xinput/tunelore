@@ -116,6 +116,7 @@ const full = (o: Partial<WrappedData> = {}) =>
       artistName: "A",
       imageUrl: null,
       playedAt: "2026-01-01T00:00:00.000Z",
+      local: "2026-01-01 01:00",
     },
     musicalAge: { age: 20, previousAge: 19 },
     genres: { distinct: 3, top: [{ name: "rock", share: 1 }] },

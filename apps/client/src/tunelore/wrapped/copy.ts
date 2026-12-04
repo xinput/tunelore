@@ -32,6 +32,13 @@ export function musicalAgeAnswer(
   return age > previousAge ? "older" : "younger";
 }
 
+/** "2026-01-01 00:30" to "1 January · 00:30"; no timezone conversion. */
+export function firstSongWhen(local: string): string {
+  const [date = "", time = ""] = local.split(" ");
+  const [, month = "", day = ""] = date.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} · ${time}`;
+}
+
 export function songFactText(f: SongFact): string {
   switch (f.kind) {
     case "streak":

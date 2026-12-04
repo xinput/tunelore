@@ -313,6 +313,7 @@ describe("firstSong", () => {
     const first = await firstSong(user, r.start, r.end);
     expect(first?.id).toBe("t1");
     expect(first?.playedAt.toISOString()).toBe("2025-12-31T23:30:00.000Z");
+    expect(first?.local).toBe("2026-01-01 00:30");
     expect(first?.artistName).toBe("Artist a1");
     expect(first?.imageUrl).toBe("mid-t1");
   });

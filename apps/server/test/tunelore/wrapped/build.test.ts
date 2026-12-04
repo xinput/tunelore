@@ -98,6 +98,7 @@ describe("buildWrapped", () => {
       artistName: "Artist a1",
       imageUrl: null,
       playedAt: "2025-03-02T22:00:00.000Z",
+      local: "2025-03-02 22:00",
     });
     expect(d.musicalAge).toEqual({ age: 45, previousAge: 30 });
     expect(d.genres?.top.map((g) => g.name)).toEqual(["metal", "death metal"]);

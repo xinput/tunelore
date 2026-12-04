@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   albumFactText,
+  firstSongWhen,
   musicalAgeAnswer,
   songFactText,
   VIBES,
@@ -91,5 +92,12 @@ describe("VIBES", () => {
     for (const v of Object.values(VIBES)) {
       expect(v.line.length).toBeGreaterThan(10);
     }
+  });
+});
+
+describe("firstSongWhen", () => {
+  it("formats the local wall time without conversion", () => {
+    expect(firstSongWhen("2026-01-01 00:30")).toBe("1 January · 00:30");
+    expect(firstSongWhen("2025-03-12 23:05")).toBe("12 March · 23:05");
   });
 });

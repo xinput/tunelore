@@ -1,6 +1,11 @@
 import { type PointerEvent, type MouseEvent, useEffect, useState } from "react";
 
-import { albumFactText, musicalAgeAnswer, songFactText } from "../copy";
+import {
+  albumFactText,
+  firstSongWhen,
+  musicalAgeAnswer,
+  songFactText,
+} from "../copy";
 import { minutes } from "../wrapped";
 import { ArtTile, Brand, fmt, pct, Slide } from "./Slide";
 import type { SlideProps } from "./slides";
@@ -18,21 +23,10 @@ const keepTap = {
 
 export function FirstSong({ data, username, ref }: SlideProps) {
   const first = data.firstSong!;
-  const when = new Date(first.playedAt);
-  const date = when.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-  });
-  const time = when.toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
   return (
     <Slide ref={ref} label="First song of the year">
       <Brand />
-      <div className={s.kicker}>
-        {date.toUpperCase()} · {time}
-      </div>
+      <div className={s.kicker}>{firstSongWhen(first.local).toUpperCase()}</div>
       <div className={s.headline} style={{ marginTop: 12, fontSize: 32 }}>
         The year opened with this one
       </div>
