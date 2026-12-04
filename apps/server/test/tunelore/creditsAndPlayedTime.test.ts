@@ -44,7 +44,10 @@ function user(): Promise<User> {
   });
 }
 
-/** "main feat. guest": 2 plays; "main" solo: 1 play; "guest" solo: 2 plays. */
+/**
+ * "main feat. guest": 2 plays; "main" solo: 1; "guest" solo: 1. Both have 3
+ * plays; main's are all primary credits, so main ranks first.
+ */
 async function featuredHistory(u: User) {
   const owner = u._id as Types.ObjectId;
   for (const id of ["main", "guest"]) {
@@ -73,45 +76,45 @@ async function featuredHistory(u: User) {
     artistIds: ["main", "guest"],
   });
   await playTrack(owner, "solo", "main", [day(3)], extra);
-  await playTrack(owner, "guestSolo", "guest", [day(4), day(5)], {
+  await playTrack(owner, "guestSolo", "guest", [day(4)], {
     ...extra,
     artistIds: ["guest"],
   });
 }
 
 describe("featured artists", () => {
-  it("get the play in Wrapped's top artists and discovery", async () => {
+  it("get the play in Wrapped's top artists, ranked lower, and discovery", async () => {
     const u = await user();
     await featuredHistory(u);
     const top = await topArtists(u, START, END, 5);
     expect(top.map((a) => [a.id, a.plays])).toEqual([
-      ["guest", 4],
       ["main", 3],
+      ["guest", 3],
     ]);
     const d = await discovery(u, START, END, true);
     expect(d.distinctArtists).toBe(2);
     expect(d.newArtists).toBe(2);
   });
 
-  it("get the play on the top artists page, totals count each play once", async () => {
+  it("rank lower on the top artists page, totals count each play once", async () => {
     const u = await user();
     await featuredHistory(u);
     const best = await getBest(ItemType.artist, u, START, END, 10, 0);
     expect(best.map((b) => [b._id, b.count])).toEqual([
-      ["guest", 4],
       ["main", 3],
+      ["guest", 3],
     ]);
-    expect(best[0].total_count).toBe(5);
-    expect(best[0].total_duration_ms).toBe(5 * 60_000);
-    const rank = await getRankOf(ItemType.artist, u, "guest");
-    expect(rank.index).toBe(0);
+    expect(best[0].total_count).toBe(4);
+    expect(best[0].total_duration_ms).toBe(4 * 60_000);
+    expect((await getRankOf(ItemType.artist, u, "main")).index).toBe(0);
+    expect((await getRankOf(ItemType.artist, u, "guest")).index).toBe(1);
   });
 
   it("get the play on their artist page", async () => {
     const u = await user();
     await featuredHistory(u);
     const total = await getTotalListeningOfArtist(u, "guest");
-    expect(total.count).toBe(4);
+    expect(total.count).toBe(3);
     expect(total.differents).toBe(2);
     const songs = await getMostListenedSongOfArtist(u, "guest", 5);
     expect(songs.map((s: { _id: string }) => s._id).sort()).toEqual([
@@ -126,9 +129,9 @@ describe("played time", () => {
     const u = await user();
     await featuredHistory(u);
     const t = await totals(u, START, END);
-    expect(t.ms).toBe(5 * 60_000);
+    expect(t.ms).toBe(4 * 60_000);
     const per = await getTimePer(u, START, END, Timesplit.all);
-    expect(per[0].count).toBe(5 * 60_000);
+    expect(per[0].count).toBe(4 * 60_000);
   });
 
   it("falls back to the track length for a play not estimated yet", async () => {
