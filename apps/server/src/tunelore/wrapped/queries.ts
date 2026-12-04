@@ -38,6 +38,11 @@ export interface WrappedFirstSong {
   playedAt: Date;
 }
 
+export interface WrappedGenres {
+  distinct: number;
+  top: { name: string; share: number }[];
+}
+
 export interface WrappedEra {
   decades: { label: string; share: number }[];
   averageYear: number;
@@ -448,5 +453,69 @@ export async function era(
     })),
     averageYear: Math.round(yearSum / total),
     shareThisYear: thisYear / total,
+  };
+}
+
+const MIN_GENRE_COVERAGE = 0.5;
+const TOP_GENRES = 5;
+
+/**
+ * Genre shares of the period. Each credited artist's CREDIT_WEIGHT is split
+ * evenly over its genres; artists without genres are left out. Null when
+ * fewer than half of the plays have a credited artist with genres.
+ */
+export async function genres(
+  user: User,
+  start: Date,
+  end: Date,
+): Promise<WrappedGenres | null> {
+  const weights: { _id: string; weight: number }[] = await InfosModel.aggregate(
+    [
+      ...basicMatch(user._id, start, end),
+      ...creditedArtists("artistId"),
+      { $group: { _id: "$artistId", weight: { $sum: CREDIT_WEIGHT } } },
+    ],
+  );
+  const artists = await ArtistModel.find({
+    id: { $in: weights.map((w) => w._id) },
+    "genres.0": { $exists: true },
+  })
+    .select({ id: 1, genres: 1 })
+    .lean();
+  if (artists.length === 0) {
+    return null;
+  }
+  const withGenres = new Map(artists.map((a) => [a.id, a.genres]));
+  const [covered] = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    ...creditedArtists("artistId"),
+    { $match: { artistId: { $in: [...withGenres.keys()] } } },
+    { $group: { _id: "$_id" } },
+    { $count: "plays" },
+  ]);
+  const { plays } = await totals(user, start, end);
+  if (!covered || covered.plays / plays < MIN_GENRE_COVERAGE) {
+    return null;
+  }
+  const perGenre = new Map<string, number>();
+  let sum = 0;
+  for (const w of weights) {
+    const list = withGenres.get(w._id);
+    if (!list?.length) {
+      continue;
+    }
+    for (const g of list) {
+      perGenre.set(g, (perGenre.get(g) ?? 0) + w.weight / list.length);
+    }
+    sum += w.weight;
+  }
+  const ranked = [...perGenre]
+    .filter(([, weight]) => weight > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return {
+    distinct: ranked.length,
+    top: ranked
+      .slice(0, TOP_GENRES)
+      .map(([name, weight]) => ({ name, share: weight / sum })),
   };
 }

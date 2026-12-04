@@ -6,6 +6,7 @@ import {
   ArtistModel,
   TrackModel,
 } from "../../../src/database/Models";
+import { FEATURED_ARTIST_WEIGHT } from "../../../src/database/queries/statsTools";
 import type { User } from "../../../src/database/schemas/user";
 import { yearRange } from "../../../src/tunelore/wrapped/period";
 import {
@@ -13,6 +14,7 @@ import {
   distinctCounts,
   era,
   firstSong,
+  genres,
   hours,
   peakMonthOf,
   pickImage,
@@ -335,5 +337,68 @@ describe("distinctCounts", () => {
       songs: 2,
       albums: 2,
     });
+  });
+});
+
+describe("genres", () => {
+  const withGenres = (id: string, g: string[]) =>
+    ArtistModel.updateOne({ id }, { genres: g });
+
+  it("splits a play across the artist's genres", async () => {
+    const user = await berlinUser();
+    await song("t1", "a");
+    await song("t2", "b");
+    await withGenres("a", ["metalcore", "post-hardcore"]);
+    await withGenres("b", ["pop rock"]);
+    await play(user, "t1", "a", "2026-03-05T10:00:00Z", 2);
+    await play(user, "t2", "b", "2026-03-06T10:00:00Z", 2);
+    const r = range(2026);
+    const g = await genres(user, r.start, r.end);
+    expect(g!.distinct).toBe(3);
+    expect(g!.top).toEqual([
+      { name: "pop rock", share: 0.5 },
+      { name: "metalcore", share: 0.25 },
+      { name: "post-hardcore", share: 0.25 },
+    ]);
+    expect(g!.top.reduce((s, x) => s + x.share, 0)).toBeCloseTo(1);
+  });
+
+  it("is null below 50 % coverage", async () => {
+    const user = await berlinUser();
+    await song("t1", "a");
+    await song("t2", "b");
+    await withGenres("a", ["rock"]);
+    await play(user, "t1", "a", "2026-03-05T10:00:00Z", 2);
+    await play(user, "t2", "b", "2026-03-06T10:00:00Z", 3);
+    const r = range(2026);
+    expect(await genres(user, r.start, r.end)).toBeNull();
+  });
+
+  it("featured credits weigh less", async () => {
+    const user = await berlinUser();
+    await song("t1", "a");
+    await song("f", "f");
+    await withGenres("a", ["rock"]);
+    await withGenres("f", ["jazz"]);
+    await play(user, "t1", "a", "2026-03-05T10:00:00Z", 2, {
+      artistIds: ["a", "f"],
+    });
+    const r = range(2026);
+    const g = await genres(user, r.start, r.end);
+    const total = 1 + FEATURED_ARTIST_WEIGHT;
+    expect(g!.top.map((x) => x.name)).toEqual(["rock", "jazz"]);
+    expect(g!.top[0]!.share).toBeCloseTo(1 / total);
+    expect(g!.top[1]!.share).toBeCloseTo(FEATURED_ARTIST_WEIGHT / total);
+  });
+
+  it("sorts ties by name and keeps the top 5", async () => {
+    const user = await berlinUser();
+    await song("t1", "a");
+    await withGenres("a", ["g", "f", "e", "d", "c", "b", "a"]);
+    await play(user, "t1", "a", "2026-03-05T10:00:00Z");
+    const r = range(2026);
+    const g = await genres(user, r.start, r.end);
+    expect(g!.distinct).toBe(7);
+    expect(g!.top.map((x) => x.name)).toEqual(["a", "b", "c", "d", "e"]);
   });
 });
