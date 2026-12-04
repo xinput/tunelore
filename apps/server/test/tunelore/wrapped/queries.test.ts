@@ -10,7 +10,9 @@ import type { User } from "../../../src/database/schemas/user";
 import { yearRange } from "../../../src/tunelore/wrapped/period";
 import {
   discovery,
+  distinctCounts,
   era,
+  firstSong,
   hours,
   peakMonthOf,
   pickImage,
@@ -290,5 +292,48 @@ describe("pickImage", () => {
     ).toBe("b");
     expect(pickImage([])).toBeNull();
     expect(pickImage(undefined)).toBeNull();
+  });
+});
+
+describe("firstSong", () => {
+  it("returns the earliest play in the local year", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await play(user, "t2", "a1", "2026-01-02T10:00:00Z");
+    await play(user, "t1", "a1", "2025-12-31T23:30:00Z");
+    const r = range(2026);
+    const first = await firstSong(user, r.start, r.end);
+    expect(first?.id).toBe("t1");
+    expect(first?.playedAt.toISOString()).toBe("2025-12-31T23:30:00.000Z");
+    expect(first?.artistName).toBe("Artist a1");
+    expect(first?.imageUrl).toBe("mid-t1");
+  });
+
+  it("skips blacklisted plays", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await play(user, "t1", "a1", "2025-12-31T23:30:00Z", 1, {
+      blacklistedBy: ["artist"],
+    });
+    await play(user, "t2", "a1", "2026-01-02T10:00:00Z");
+    const r = range(2026);
+    expect((await firstSong(user, r.start, r.end))?.id).toBe("t2");
+  });
+});
+
+describe("distinctCounts", () => {
+  it("counts tracks and albums once", async () => {
+    const user = await berlinUser();
+    await song("a", "a1");
+    await song("b", "a1");
+    await play(user, "a", "a1", "2026-02-01T10:00:00Z", 3);
+    await play(user, "b", "a1", "2026-02-02T10:00:00Z");
+    const r = range(2026);
+    expect(await distinctCounts(user, r.start, r.end)).toEqual({
+      songs: 2,
+      albums: 2,
+    });
   });
 });

@@ -30,6 +30,14 @@ export interface WrappedSong {
   plays: number;
 }
 
+export interface WrappedFirstSong {
+  id: string;
+  name: string;
+  artistName: string;
+  imageUrl: string | null;
+  playedAt: Date;
+}
+
 export interface WrappedEra {
   decades: { label: string; share: number }[];
   averageYear: number;
@@ -185,6 +193,83 @@ export async function topSongs(
     imageUrl: pickImage(r.album?.images),
     plays: r.plays,
   }));
+}
+
+/** The earliest play of the period. */
+export async function firstSong(
+  user: User,
+  start: Date,
+  end: Date,
+): Promise<WrappedFirstSong | null> {
+  const rows = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    { $sort: { played_at: 1 } },
+    { $limit: 1 },
+    {
+      $lookup: {
+        from: "tracks",
+        localField: "id",
+        foreignField: "id",
+        as: "track",
+      },
+    },
+    { $unwind: { path: "$track", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "albums",
+        localField: "albumId",
+        foreignField: "id",
+        as: "album",
+      },
+    },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "artists",
+        localField: "primaryArtistId",
+        foreignField: "id",
+        as: "artist",
+      },
+    },
+    { $unwind: { path: "$artist", preserveNullAndEmptyArrays: true } },
+  ]);
+  const r = rows[0];
+  if (!r) {
+    return null;
+  }
+  return {
+    id: r.id,
+    name: r.track?.name ?? UNKNOWN,
+    artistName: r.artist?.name ?? UNKNOWN,
+    imageUrl: pickImage(r.album?.images),
+    playedAt: r.played_at,
+  };
+}
+
+/** Number of different tracks and albums played in the period. */
+export async function distinctCounts(
+  user: User,
+  start: Date,
+  end: Date,
+): Promise<{ songs: number; albums: number }> {
+  const rows: { songs: number; albums: number }[] = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    {
+      $group: {
+        _id: null,
+        songs: { $addToSet: "$id" },
+        albums: { $addToSet: "$albumId" },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        songs: { $size: "$songs" },
+        albums: { $size: "$albums" },
+      },
+    },
+  ]);
+  return rows[0] ?? { songs: 0, albums: 0 };
 }
 
 /** Month (1–12) with most plays of the artist; ties go to the earlier month. */
