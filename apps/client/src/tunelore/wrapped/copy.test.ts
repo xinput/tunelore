@@ -8,6 +8,7 @@ import {
   songFactText,
   VIBES,
   yearFactText,
+  countdownText,
 } from "./copy";
 
 describe("musicalAgeAnswer", () => {
@@ -70,19 +71,19 @@ describe("yearFactText", () => {
     ],
     [
       { kind: "stillPlaying", songName: "Hysteria", playsNow: 8 },
-      "Hysteria still comes back: 8 times this year",
+      "Hysteria still comes back: 8 times in 2026",
     ],
     [
       { kind: "faded", artistName: "Muse", msNow: 60000 * 20 },
-      "Muse faded to 20 minutes this year",
+      "Muse faded out: just 20 minutes in 2026",
     ],
     [
       { kind: "faded", artistName: "Muse", msNow: 0 },
-      "Muse has not made it into your plays since",
+      "Muse did not come up once in 2026",
     ],
     [{ kind: "minutes" }, "Music kept you company all year"],
   ] as const)("%j", (fact, text) => {
-    expect(yearFactText(fact)).toBe(text);
+    expect(yearFactText(fact, 2026)).toBe(text);
   });
 });
 
@@ -107,5 +108,16 @@ describe("shortDate", () => {
   it("formats a local date without conversion", () => {
     expect(shortDate("2026-01-03")).toBe("3 Jan");
     expect(shortDate("2025-12-31")).toBe("31 Dec");
+  });
+});
+
+describe("countdownText", () => {
+  it.each([
+    [0, ""],
+    [1, " Counting down from one."],
+    [2, " Counting down from two."],
+    [3, " Counting down from three."],
+  ])("%j song facts", (n, text) => {
+    expect(countdownText(n)).toBe(text);
   });
 });

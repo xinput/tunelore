@@ -70,7 +70,7 @@ export function albumFactText(f: NonNullable<WrappedAlbum["fact"]>): string {
     : `That is ${mins(f.ms)} with this one album`;
 }
 
-export function yearFactText(f: TimeMachineFact): string {
+export function yearFactText(f: TimeMachineFact, storyYear: number): string {
   switch (f.kind) {
     case "found":
       return `You found ${f.artistName}, and have played them ${times(f.playsSince)} since`;
@@ -81,11 +81,11 @@ export function yearFactText(f: TimeMachineFact): string {
     case "album":
       return `${f.albumName} by ${f.artistName} got ${num(f.plays)} plays`;
     case "stillPlaying":
-      return `${f.songName} still comes back: ${times(f.playsNow)} this year`;
+      return `${f.songName} still comes back: ${times(f.playsNow)} in ${storyYear}`;
     case "faded":
       return f.msNow === 0
-        ? `${f.artistName} has not made it into your plays since`
-        : `${f.artistName} faded to ${mins(f.msNow)} this year`;
+        ? `${f.artistName} did not come up once in ${storyYear}`
+        : `${f.artistName} faded out: just ${mins(f.msNow)} in ${storyYear}`;
     case "minutes":
       return "Music kept you company all year";
   }
@@ -133,3 +133,12 @@ export const VIBES: Record<VibeId, { title: string; line: string }> = {
     line: "Guitars up and drums loud: you like music a band could play live.",
   },
 };
+
+const COUNT_WORDS = ["", "one", "two", "three"];
+
+/** The song-count slide's countdown clause; empty without song-fact slides. */
+export function countdownText(songFacts: number): string {
+  return songFacts > 0
+    ? ` Counting down from ${COUNT_WORDS[songFacts] ?? songFacts}.`
+    : "";
+}

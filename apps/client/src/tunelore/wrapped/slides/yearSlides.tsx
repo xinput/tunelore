@@ -5,6 +5,7 @@ import {
   firstSongWhen,
   musicalAgeAnswer,
   songFactText,
+  countdownText,
 } from "../copy";
 import { minutes } from "../wrapped";
 import { ArtTile, Brand, fmt, pct, Slide } from "./Slide";
@@ -192,7 +193,8 @@ export function SongsCount({ data, ref }: SlideProps) {
         different songs this year
       </div>
       <div className={s.body} style={{ marginTop: 12, fontSize: 16 }}>
-        One of them was played more than any other. Counting down from three.
+        One of them was played more than any other.
+        {countdownText(data.songFacts.length)}
       </div>
       <div className={s.fill} />
     </Slide>

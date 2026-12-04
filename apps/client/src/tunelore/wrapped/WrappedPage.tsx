@@ -53,10 +53,8 @@ export default function WrappedPage() {
   const [sharing, setSharing] = useState(false);
   /** A slide (the musical-age quiz) is waiting for the user. */
   const [slideHold, setSlideHold] = useState(false);
-  /** An image the browser refused to share without a fresh tap. */
-  const [ready, setReady] = useState<{ index: number; blob: Blob } | null>(
-    null,
-  );
+  /** An image the browser refused to share without a fresh tap, by slide slug. */
+  const [ready, setReady] = useState<{ slug: string; blob: Blob } | null>(null);
   /** Earlier years for the time machine; empty until loaded or on failure. */
   const [timeMachine, setTimeMachine] = useState<TimeMachineYear[]>([]);
   const [playlist, setPlaylist] = useState<WrappedPlaylistDto | null>(null);
@@ -163,7 +161,7 @@ export default function WrappedPage() {
     setSharing(true);
     try {
       const blob =
-        ready?.index === index
+        ready?.slug === slideSlug(current)
           ? ready.blob
           : await exportSlide(slideRef.current);
       const result = await shareOrDownload(
@@ -171,7 +169,9 @@ export default function WrappedPage() {
         shareFileName(load.data.year, index + 1, current),
         `My ${load.data.year} on Tunelore`,
       );
-      setReady(result === "blocked" ? { index, blob } : null);
+      setReady(
+        result === "blocked" ? { slug: slideSlug(current), blob } : null,
+      );
       if (result === "blocked") {
         dispatch(
           alertMessage({

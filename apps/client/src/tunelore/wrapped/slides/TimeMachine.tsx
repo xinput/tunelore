@@ -19,9 +19,10 @@ export function TimeMachineIntro({ timeMachine, ref }: SlideProps) {
         Back through the years
       </div>
       <div className={s.body} style={{ marginTop: 12, fontSize: 15 }}>
-        Your last{" "}
-        {timeMachine.length === 1 ? "year" : `${timeMachine.length} years`}, one
-        at a time.
+        {timeMachine.length === 1
+          ? "1 earlier year"
+          : `${timeMachine.length} earlier years`}
+        , one at a time.
       </div>
       <div className={s.fill} />
     </Slide>
@@ -29,6 +30,7 @@ export function TimeMachineIntro({ timeMachine, ref }: SlideProps) {
 }
 
 export function TimeMachineYearSlide({
+  data,
   n,
   timeMachine,
   goTo,
@@ -54,7 +56,7 @@ export function TimeMachineYearSlide({
           {fmt(minutes(entry.ms))} minutes
         </div>
       </div>
-      <div className={t.fact}>{yearFactText(entry.fact)}.</div>
+      <div className={t.fact}>{yearFactText(entry.fact, data.year)}.</div>
       <div className={s.fill} />
       <div className={t.years} role="group" aria-label="Jump to a year">
         {years.map((y) => (

@@ -111,20 +111,24 @@ export function ArtistCards({ data, exporting, onHold, ref }: SlideProps) {
           <i key={card.id} className={i === shown - 1 ? c.on : ""} />
         ))}
       </div>
-      <button
-        type="button"
-        className={c.next}
-        disabled={last}
-        onClick={next}
-        onPointerDown={keepTap.onPointerDown}
-        onPointerUp={keepTap.onPointerUp}>
-        {last ? "All shown" : "Next card"}
-      </button>
-      <div
-        className={s.muted}
-        style={{ marginTop: 10, textAlign: "center", fontSize: 12 }}>
-        Tap the card to flip it
-      </div>
+      {!exporting && (
+        <>
+          <button
+            type="button"
+            className={c.next}
+            disabled={last}
+            onClick={next}
+            onPointerDown={keepTap.onPointerDown}
+            onPointerUp={keepTap.onPointerUp}>
+            {last ? "All shown" : "Next card"}
+          </button>
+          <div
+            className={s.muted}
+            style={{ marginTop: 10, textAlign: "center", fontSize: 12 }}>
+            Tap the card to flip it
+          </div>
+        </>
+      )}
     </Slide>
   );
 }
