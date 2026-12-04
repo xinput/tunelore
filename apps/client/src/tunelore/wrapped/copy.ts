@@ -39,6 +39,12 @@ export function firstSongWhen(local: string): string {
   return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} · ${time}`;
 }
 
+/** "2026-01-03" to "3 Jan"; no timezone conversion. */
+export function shortDate(local: string): string {
+  const [, month = "", day = ""] = local.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1]?.slice(0, 3) ?? ""}`;
+}
+
 export function songFactText(f: SongFact): string {
   switch (f.kind) {
     case "streak":

@@ -522,6 +522,17 @@ describe("artistCards", () => {
     expect(cards.map((c) => c.id)).toEqual(["a2", "a1"]);
     expect(cards[1]).toMatchObject({ days: 2, songs: 2 });
     expect(cards[1]!.firstPlayedAt).toEqual(new Date("2026-02-01T10:00:00Z"));
+    expect(cards[1]!.firstPlayedLocal).toBe("2026-02-01");
+  });
+
+  it("firstPlayedLocal is the date in the user's timezone", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await play(user, "t1", "a1", "2025-12-31T23:30:00Z");
+    await play(user, "t1", "a1", "2026-03-01T10:00:00Z");
+    const r = range(2026);
+    const [c] = await artistCards(user, r.start, r.end, ["a1"], 1);
+    expect(c!.firstPlayedLocal).toBe("2026-01-01");
   });
 
   it("topSong is the artist's most-played track", async () => {

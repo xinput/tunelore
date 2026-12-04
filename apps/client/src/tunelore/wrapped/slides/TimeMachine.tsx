@@ -8,7 +8,6 @@ import s from "../index.module.css";
 import t from "./TimeMachine.module.css";
 
 export function TimeMachineIntro({ timeMachine, ref }: SlideProps) {
-  const oldest = Math.min(...timeMachine.map((y) => y.year));
   return (
     <Slide ref={ref} label="Time machine">
       <Brand />
@@ -20,8 +19,9 @@ export function TimeMachineIntro({ timeMachine, ref }: SlideProps) {
         Back through the years
       </div>
       <div className={s.body} style={{ marginTop: 12, fontSize: 15 }}>
-        Tunelore has your plays since {oldest}. Here is what each year sounded
-        like.
+        Your last{" "}
+        {timeMachine.length === 1 ? "year" : `${timeMachine.length} years`}, one
+        at a time.
       </div>
       <div className={s.fill} />
     </Slide>

@@ -131,6 +131,7 @@ const full = (o: Partial<WrappedData> = {}) =>
       {
         id: "a",
         firstPlayedAt: "2026-01-01T00:00:00.000Z",
+        firstPlayedLocal: "2026-01-01",
         days: 1,
         songs: 1,
         ms: 1,

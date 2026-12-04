@@ -1,5 +1,6 @@
 import { type MouseEvent, useEffect, useState } from "react";
 
+import { shortDate } from "../copy";
 import { minutes } from "../wrapped";
 import { ArtTile, Brand, fmt, pct, Slide } from "./Slide";
 import type { SlideProps } from "./slides";
@@ -7,14 +8,6 @@ import { keepTap } from "./yearSlides";
 
 import s from "../index.module.css";
 import c from "./ArtistCards.module.css";
-
-/** "4 Jan", from the card's ISO date. */
-const firstPlay = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
 
 export function ArtistCards({ data, exporting, onHold, ref }: SlideProps) {
   // Cards come in rank order; the slide plays them from #N down to #1.
@@ -61,7 +54,11 @@ export function ArtistCards({ data, exporting, onHold, ref }: SlideProps) {
         <button
           key={current.card.id}
           type="button"
-          className={`${c.card} ${back ? c.flipped : ""}`}
+          className={[
+            c.card,
+            back ? c.flipped : "",
+            exporting ? c.still : "",
+          ].join(" ")}
           aria-pressed={back}
           aria-label={`Flip the card for ${current.artist.name}`}
           onClick={(e) => {
@@ -83,28 +80,30 @@ export function ArtistCards({ data, exporting, onHold, ref }: SlideProps) {
               {fmt(minutes(current.card.ms))} minutes
             </span>
           </span>
-          <span className={`${c.face} ${c.back}`} aria-hidden={!back}>
-            <span className={c.rank}>
-              #{rank} · {current.artist.name}
-            </span>
-            <dl className={c.stats}>
-              <Stat
-                label="First play"
-                value={firstPlay(current.card.firstPlayedAt)}
-              />
-              <Stat label="Days" value={fmt(current.card.days)} />
-              <Stat label="Songs" value={fmt(current.card.songs)} />
-              <Stat label="Minutes" value={fmt(minutes(current.card.ms))} />
-              <Stat label="Share" value={pct(current.card.share)} />
-            </dl>
-            <span className={s.fill} />
-            {current.card.topSong && (
-              <span>
-                <span className={s.muted}>Top song</span>
-                <span className={c.topSong}>{current.card.topSong.name}</span>
+          {!exporting && (
+            <span className={`${c.face} ${c.back}`} aria-hidden={!back}>
+              <span className={c.rank}>
+                #{rank} · {current.artist.name}
               </span>
-            )}
-          </span>
+              <dl className={c.stats}>
+                <Stat
+                  label="First play"
+                  value={shortDate(current.card.firstPlayedLocal)}
+                />
+                <Stat label="Days" value={fmt(current.card.days)} />
+                <Stat label="Songs" value={fmt(current.card.songs)} />
+                <Stat label="Minutes" value={fmt(minutes(current.card.ms))} />
+                <Stat label="Share" value={pct(current.card.share)} />
+              </dl>
+              <span className={s.fill} />
+              {current.card.topSong && (
+                <span>
+                  <span className={s.muted}>Top song</span>
+                  <span className={c.topSong}>{current.card.topSong.name}</span>
+                </span>
+              )}
+            </span>
+          )}
         </button>
       </div>
       <div className={c.dots} aria-hidden="true">

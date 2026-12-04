@@ -140,3 +140,8 @@
     transition: none;
   }
 }
+
+/* The share export reads the front at once, never mid-flip. */
+.still {
+  transition: none;
+}

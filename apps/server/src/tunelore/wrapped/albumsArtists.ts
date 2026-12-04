@@ -26,6 +26,8 @@ export interface WrappedAlbum {
 export interface WrappedArtistCard {
   id: string;
   firstPlayedAt: Date;
+  /** "YYYY-MM-DD" of the first play in the user's timezone. */
+  firstPlayedLocal: string;
   days: number;
   songs: number;
   ms: number;
@@ -173,6 +175,7 @@ export async function artistCards(
         firstPlayedAt: new Date(
           Math.min(...tracks.map((t) => t.firstAt.getTime())),
         ),
+        firstPlayedLocal: tracks.flatMap((t) => t.dates).sort()[0]!,
         days: new Set(tracks.flatMap((t) => t.dates)).size,
         songs: tracks.length,
         ms,

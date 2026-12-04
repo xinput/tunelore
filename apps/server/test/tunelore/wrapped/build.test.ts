@@ -113,6 +113,7 @@ describe("buildWrapped", () => {
     expect(d.artistCards[0]).toMatchObject({
       id: "a1",
       firstPlayedAt: "2025-03-02T22:00:00.000Z",
+      firstPlayedLocal: "2025-03-02",
       days: 2,
       songs: 1,
     });

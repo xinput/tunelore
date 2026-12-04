@@ -216,6 +216,8 @@ export interface WrappedArtistCard {
   id: string;
   /** ISO string. */
   firstPlayedAt: string;
+  /** "YYYY-MM-DD" in the user's timezone. */
+  firstPlayedLocal: string;
   days: number;
   songs: number;
   ms: number;

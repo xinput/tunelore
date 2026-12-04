@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   albumFactText,
   firstSongWhen,
+  shortDate,
   musicalAgeAnswer,
   songFactText,
   VIBES,
@@ -99,5 +100,12 @@ describe("firstSongWhen", () => {
   it("formats the local wall time without conversion", () => {
     expect(firstSongWhen("2026-01-01 00:30")).toBe("1 January · 00:30");
     expect(firstSongWhen("2025-03-12 23:05")).toBe("12 March · 23:05");
+  });
+});
+
+describe("shortDate", () => {
+  it("formats a local date without conversion", () => {
+    expect(shortDate("2026-01-03")).toBe("3 Jan");
+    expect(shortDate("2025-12-31")).toBe("31 Dec");
   });
 });
