@@ -5,6 +5,7 @@ import { InfosModel } from "../Models";
 import { User } from "../schemas/user";
 import {
   basicMatch,
+  CREDIT_WEIGHT,
   creditedArtists,
   getGroupByDateProjection,
   getGroupingByTimeSplit,
@@ -122,9 +123,14 @@ export const getMostListenedArtist = async (
       $group: {
         _id: { ...getGroupingByTimeSplit(timeSplit), artistId: "$artistId" },
         count: { $sum: getTrackSumType(user, PLAYED_MS) },
+        score: {
+          $sum: {
+            $multiply: [CREDIT_WEIGHT, getTrackSumType(user, PLAYED_MS)],
+          },
+        },
       },
     },
-    { $sort: { count: -1, "_id.artistId": 1 } },
+    { $sort: { score: -1, count: -1, "_id.artistId": 1 } },
     {
       $group: {
         _id: getGroupingByTimeSplit(timeSplit, "_id"),
@@ -370,9 +376,10 @@ export const differentArtistsPer = async (
       $group: {
         _id: { ...getGroupingByTimeSplit(timeSplit), artistId: "$artistId" },
         count: { $sum: 1 },
+        score: { $sum: CREDIT_WEIGHT },
       },
     },
-    { $sort: { count: -1, "_id.artistId": 1 } },
+    { $sort: { score: -1, count: -1, "_id.artistId": 1 } },
     {
       $lookup: {
         from: "artists",
@@ -442,9 +449,14 @@ export const getBestArtistsPer = async (
       $group: {
         _id: { ...getGroupingByTimeSplit(timeSplit), art: "$artistId" },
         count: { $sum: getTrackSumType(user, PLAYED_MS) },
+        score: {
+          $sum: {
+            $multiply: [CREDIT_WEIGHT, getTrackSumType(user, PLAYED_MS)],
+          },
+        },
       },
     },
-    { $sort: { count: -1, "_id.art": 1 } },
+    { $sort: { score: -1, count: -1, "_id.art": 1 } },
     {
       $group: {
         _id: getGroupingByTimeSplit(timeSplit, "_id"),
@@ -500,6 +512,11 @@ export const getBest = (
               _id: itemType.field,
               duration_ms: { $sum: PLAYED_MS },
               count: { $sum: 1 },
+              // Rank by weighted credits; counts stay whole.
+              weighted_duration_ms: {
+                $sum: { $multiply: [CREDIT_WEIGHT, PLAYED_MS] },
+              },
+              weighted_count: { $sum: CREDIT_WEIGHT },
               trackId: { $first: "$id" },
               albumId: { $first: "$albumId" },
               primaryArtistId: { $first: "$primaryArtistId" },
@@ -507,7 +524,13 @@ export const getBest = (
             },
           },
           { $addFields: { differents: { $size: "$trackIds" } } },
-          { $sort: { [getTrackSortType(user)]: -1, _id: 1 } },
+          {
+            $sort: {
+              [`weighted_${getTrackSortType(user)}`]: -1,
+              [getTrackSortType(user)]: -1,
+              _id: 1,
+            },
+          },
           { $skip: offset },
           { $limit: nb },
         ],
@@ -561,9 +584,10 @@ export const getBestOfHour = async (
           itemId: itemType.field,
         },
         total: { $sum: 1 },
+        score: { $sum: CREDIT_WEIGHT },
       },
     },
-    { $sort: { total: -1 } },
+    { $sort: { score: -1, total: -1 } },
     {
       $group: {
         _id: "$_id.hour",
@@ -715,8 +739,14 @@ export const getRankOf = async (
   const res = await InfosModel.aggregate([
     { $match: { owner: user._id } },
     ...itemType.pre,
-    { $group: { _id: itemType.field, count: { $sum: 1 } } },
-    { $sort: { count: -1, _id: 1 } },
+    {
+      $group: {
+        _id: itemType.field,
+        count: { $sum: 1 },
+        score: { $sum: CREDIT_WEIGHT },
+      },
+    },
+    { $sort: { score: -1, count: -1, _id: 1 } },
     { $group: { _id: 1, array: { $push: { id: "$_id", count: "$count" } } } },
     { $project: { index: { $indexOfArray: ["$array.id", itemId] }, array: 1 } },
     {

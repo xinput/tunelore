@@ -1,5 +1,5 @@
 /** Bump when WrappedData or its computation changes; old cache entries are rebuilt. */
-export const WRAPPED_DATA_VERSION = 2;
+export const WRAPPED_DATA_VERSION = 3;
 
 export class NoPlaysError extends Error {
   constructor() {
