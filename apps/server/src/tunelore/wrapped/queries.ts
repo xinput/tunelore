@@ -28,6 +28,7 @@ export interface WrappedSong {
   artistName: string;
   imageUrl: string | null;
   plays: number;
+  ms: number;
 }
 
 export interface WrappedFirstSong {
@@ -156,6 +157,7 @@ export async function topSongs(
       $group: {
         _id: "$id",
         plays: { $sum: 1 },
+        ms: { $sum: PLAYED_MS },
         albumId: { $first: "$albumId" },
         artistId: { $first: "$primaryArtistId" },
       },
@@ -197,6 +199,7 @@ export async function topSongs(
     artistName: r.artist?.name ?? UNKNOWN,
     imageUrl: pickImage(r.album?.images),
     plays: r.plays,
+    ms: r.ms,
   }));
 }
 

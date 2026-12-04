@@ -147,6 +147,7 @@ describe("top lists", () => {
       artistName: "Artist a2",
       imageUrl: "mid-t2",
       plays: 5,
+      ms: 5 * 180_000,
     });
     expect(list.map((s) => s.id)).toEqual(["t2", "t1"]);
   });
