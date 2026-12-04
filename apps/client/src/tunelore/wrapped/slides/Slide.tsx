@@ -1,5 +1,8 @@
 import type { ReactNode, Ref } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { reducedMotion } from "../StoryPlayer";
+import { countUpValue } from "../wrapped";
 
 import s from "../index.module.css";
 
@@ -19,6 +22,28 @@ export function Slide({
       {children}
     </div>
   );
+}
+
+/**
+ * A number counting up from 0 to `target` on mount. Shows the target at
+ * once when `still` is set (share export) or reduced motion is on.
+ */
+export function useCountUp(target: number, still: boolean): number {
+  const skip = still || reducedMotion();
+  const [value, setValue] = useState(skip ? target : 0);
+  useEffect(() => {
+    if (skip) {
+      setValue(target);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      setValue(countUpValue(target, now - t0));
+      if (now - t0 < 1500) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, skip]);
+  return skip ? target : value;
 }
 
 export function Brand({ year }: { year?: number }) {

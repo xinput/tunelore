@@ -202,3 +202,14 @@ export function changeLabel(
     : `in ${previousYear}`;
   return `${Math.abs(change)}% ${word} than ${when}`;
 }
+
+/** Minutes count-up: eases out cubic over `durationMs`, rounded, never above the target. */
+export function countUpValue(
+  target: number,
+  elapsedMs: number,
+  durationMs = 1500,
+): number {
+  const p = Math.min(1, Math.max(0, elapsedMs / durationMs));
+  const eased = 1 - (1 - p) ** 3;
+  return Math.min(target, Math.round(target * eased));
+}

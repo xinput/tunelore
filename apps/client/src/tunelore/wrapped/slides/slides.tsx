@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { WrappedData } from "../../types";
+import type { TimeMachineYear, WrappedData } from "../../types";
 import {
   afterglowMultiple,
   changeLabel,
@@ -19,15 +19,29 @@ import {
   monthShort,
   pct,
   Slide,
+  useCountUp,
 } from "./Slide";
+import {
+  Albums,
+  FirstSong,
+  Genres,
+  MusicalAge,
+  SongFact,
+  SongsCount,
+} from "./yearSlides";
 
 import s from "../index.module.css";
 
-interface SlideProps {
+export interface SlideProps {
   data: WrappedData;
   username: string;
   /** Song rank or time-machine year of the slide, when it has one. */
   n?: number;
+  /** True while a share export renders the slide: show the final state. */
+  exporting: boolean;
+  /** A slide that waits for the user holds the story with this. */
+  onHold: (hold: boolean) => void;
+  timeMachine: TimeMachineYear[];
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -87,7 +101,8 @@ function Intro({ data, username, ref }: SlideProps) {
   );
 }
 
-function Minutes({ data, ref }: SlideProps) {
+function Minutes({ data, exporting, ref }: SlideProps) {
+  const total = useCountUp(minutes(data.totalMs), exporting);
   const max = Math.max(...data.monthMs, 1);
   const peak = data.monthMs.indexOf(Math.max(...data.monthMs));
   const change = changeVsPrevious(data.totalMs, data.previousYearMs);
@@ -99,7 +114,7 @@ function Minutes({ data, ref }: SlideProps) {
         MINUTES LISTENED
       </div>
       <div className={`${s.grad} ${s.big}`} style={{ marginTop: 10 }}>
-        {fmt(minutes(data.totalMs))}
+        {fmt(total)}
       </div>
       <div className={s.lead} style={{ marginTop: 14 }}>
         That is {durationText(data.totalMs)} of music.
@@ -454,7 +469,13 @@ const COMPONENTS: Partial<
   Record<SlideId, (p: SlideProps) => React.JSX.Element>
 > = {
   intro: Intro,
+  firstSong: FirstSong,
   minutes: Minutes,
+  musicalAge: MusicalAge,
+  genres: Genres,
+  songsCount: SongsCount,
+  songFact: SongFact,
+  albums: Albums,
   topArtist: TopArtist,
   topSongs: TopSongs,
   clock: Clock,

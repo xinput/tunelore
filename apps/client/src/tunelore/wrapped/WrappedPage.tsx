@@ -46,6 +46,8 @@ export default function WrappedPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [index, setIndex] = useState(0);
   const [sharing, setSharing] = useState(false);
+  /** A slide (the musical-age quiz) is waiting for the user. */
+  const [slideHold, setSlideHold] = useState(false);
   /** An image the browser refused to share without a fresh tap. */
   const [ready, setReady] = useState<{ index: number; blob: Blob } | null>(
     null,
@@ -68,6 +70,7 @@ export default function WrappedPage() {
     if (!year) return;
     setLoad({ state: "loading" });
     setIndex(0);
+    setSlideHold(false);
     setPlaylist(null);
     tuneloreApi
       .wrapped(year)
@@ -80,6 +83,12 @@ export default function WrappedPage() {
       .then(({ data }) => setPlaylist(data))
       .catch(console.error);
   }, [year]);
+
+  /** Every move starts without a hold; the new slide asks for its own. */
+  const changeIndex = useCallback((next: number) => {
+    setSlideHold(false);
+    setIndex(next);
+  }, []);
 
   const close = useCallback(() => {
     const target = closeTarget(location.key);
@@ -209,8 +218,8 @@ export default function WrappedPage() {
     <StoryPlayer
       count={slides.length}
       index={index}
-      onIndex={setIndex}
-      hold={sharing}
+      onIndex={changeIndex}
+      hold={sharing || slideHold}
       onClose={close}
       topLeft={yearMenu}
       footer={
@@ -245,6 +254,9 @@ export default function WrappedPage() {
         n={current.n}
         data={load.data}
         username={user?.username ?? ""}
+        exporting={sharing}
+        onHold={setSlideHold}
+        timeMachine={[]}
         ref={slideRef}
       />
     </StoryPlayer>

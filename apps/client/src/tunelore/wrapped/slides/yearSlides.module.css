@@ -1,0 +1,99 @@
+/* Slides added for the Spotify-style chapters; shared type and layout live in ../index.module.css. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genreRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.genreBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.fill {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.factBox {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  font: 600 15px/1.4 var(--tl-font-body);
+}
+
+.rankMark {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  color: rgba(0, 229, 171, 0.14);
+  font: 800 150px/1 var(--tl-font-display);
+}
+
+.quiz {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.choice {
+  flex: 1;
+  height: 48px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  font: 700 15px var(--tl-font-body);
+  cursor: pointer;
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.right {
+  border-color: #00e5ab;
+  background: rgba(0, 229, 171, 0.18);
+}
+
+.wrong {
+  border-color: #f0697f;
+  background: rgba(240, 105, 127, 0.16);
+}
+
+/* Keeps the slide from jumping when the answer appears. */
+.reveal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  margin-top: 14px;
+}
+
+.revealAge {
+  font: 800 56px/1 var(--tl-font-display);
+}
