@@ -66,6 +66,7 @@ import {
   findWrappedPlaylist,
   WrappedBuildRunningError,
 } from "./wrapped/playlist";
+import { getTimeMachine } from "./wrapped/timeMachine";
 import { NoPlaysError } from "./wrapped/types";
 
 export const router = Router();
@@ -505,6 +506,12 @@ router.get("/wrapped/:year", logged, async (req, res) => {
     }
     throw e;
   }
+});
+
+router.get("/wrapped/:year/time-machine", logged, async (req, res) => {
+  const { user } = req as LoggedRequest;
+  const { year } = validate(req.params, wrappedYearSchema);
+  res.status(200).send({ years: await getTimeMachine(user, year) });
 });
 
 router.get("/wrapped/:year/playlist", logged, async (req, res) => {

@@ -1,5 +1,10 @@
+import type { WrappedAlbum, WrappedArtistCard } from "./albumsArtists";
+import type { WrappedGenres } from "./queries";
+import type { SongFact } from "./songFacts";
+import type { VibeId } from "./vibe";
+
 /** Bump when WrappedData or its computation changes; old cache entries are rebuilt. */
-export const WRAPPED_DATA_VERSION = 3;
+export const WRAPPED_DATA_VERSION = 4;
 
 export class NoPlaysError extends Error {
   constructor() {
@@ -65,7 +70,31 @@ export interface WrappedYear {
     artistName: string;
     imageUrl: string | null;
     plays: number;
+    ms: number;
   }[];
+  /** The earliest play of the year. */
+  firstSong: {
+    id: string;
+    name: string;
+    artistName: string;
+    imageUrl: string | null;
+    playedAt: string;
+    /** Wall time in the user's timezone, "YYYY-MM-DD HH:mm". */
+    local: string;
+  } | null;
+  /** Null without a usable release year. */
+  musicalAge: { age: number; previousAge: number | null } | null;
+  genres: WrappedGenres | null;
+  /** Facts about the first three top songs. */
+  songFacts: { id: string; fact: SongFact }[];
+  distinctSongs: number;
+  distinctAlbums: number;
+  topAlbums: WrappedAlbum[];
+  /** One card per top artist with plays. */
+  artistCards: (Omit<WrappedArtistCard, "firstPlayedAt"> & {
+    firstPlayedAt: string;
+  })[];
+  vibe: VibeId | null;
   /** 24 values, local hours. */
   hourMs: number[];
   peakHour: number;

@@ -32,7 +32,7 @@ export async function getWrapped(
  * makes it stale); the current year for 6 hours. A year without plays
  * throws NoPlaysError and is not stored.
  */
-async function getWrappedYear(
+export async function getWrappedYear(
   user: User,
   year: number,
   now = new Date(),

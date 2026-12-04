@@ -1,0 +1,52 @@
+/* Time machine year slide and its year chips. */
+
+.year {
+  margin-top: 8px;
+  font: 800 72px/1 var(--tl-font-display);
+  text-align: center;
+}
+
+.artist {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.center {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.fact {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3f4f6;
+  font: 600 15px/1.4 var(--tl-font-body);
+  text-align: center;
+}
+
+.years {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.years button {
+  padding: 5px 10px;
+  border: 1px solid var(--tl-border-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #aab2bc;
+  font: 600 12px var(--tl-font-body);
+  cursor: pointer;
+}
+
+.years button.on {
+  border-color: #00e5ab;
+  background: #00e5ab;
+  color: #05221a;
+}

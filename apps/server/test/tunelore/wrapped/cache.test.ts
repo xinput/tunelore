@@ -81,6 +81,24 @@ describe("getWrapped", () => {
     expect((await getWrapped(u, 2025, NOW)).totalPlays).toBe(1);
   });
 
+  it("an entry with version 3 is rebuilt", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    await WrappedCacheModel.create({
+      userId: u._id,
+      year: 2025,
+      version: 3,
+      playCount: 1,
+      data: { totalPlays: 999 },
+      computedAt: NOW,
+    });
+    const d = await getWrapped(u, 2025, NOW);
+    expect(d.totalPlays).toBe(1);
+    expect(d.vibe).toBeNull();
+    const doc = await WrappedCacheModel.findOne({ userId: u._id }).lean();
+    expect(doc?.version).toBe(4);
+  });
+
   it("reuses the current year under 6 hours and recomputes after", async () => {
     const u = await user();
     await play(u, "2026-03-01T10:00:00Z");

@@ -1,17 +1,25 @@
 import type { User } from "../../database/schemas/user";
+import { artistCards, topAlbums } from "./albumsArtists";
+import { musicalAge } from "./musicalAge";
 import { startOfYearIn, userTimezone, yearOf, yearRange } from "./period";
 import {
   discovery,
+  distinctCounts,
   era,
+  firstSong,
+  genres,
   hours,
   peakMonthOf,
   topArtists,
   topSongs,
   totals,
 } from "./queries";
+import { songFacts } from "./songFacts";
 import { NoPlaysError, type WrappedYear } from "./types";
+import { pickVibe } from "./vibe";
 
 const TOP = 5;
+const FACT_SONGS = 3;
 const LATE_HOURS = new Set([20, 21, 22, 23, 0, 1, 2, 3]);
 
 /** The first hour with the most listening time. */
@@ -57,15 +65,50 @@ export async function buildWrapped(
         ),
       }
     : lastYear;
-  const [prevTotal, artists, songs, hour, disc, eraData] = await Promise.all([
+  const [
+    prevTotal,
+    artists,
+    songs,
+    hour,
+    disc,
+    eraData,
+    prevEra,
+    first,
+    counts,
+    genreData,
+    albums,
+  ] = await Promise.all([
     totals(user, previous.start, previous.end),
     topArtists(user, start, end, TOP),
     topSongs(user, start, end, TOP),
     hours(user, start, end),
     discovery(user, start, end, !firstYear),
     era(user, start, end, year),
+    // The quiz compares with all of last year, matching last year's own story.
+    era(user, lastYear.start, lastYear.end, year - 1),
+    firstSong(user, start, end),
+    distinctCounts(user, start, end),
+    genres(user, start, end, total.plays),
+    topAlbums(user, start, end, TOP),
   ]);
-  const peakMonth = await peakMonthOf(user, start, end, artists[0]!.id);
+  const [peakMonth, facts, cards] = await Promise.all([
+    peakMonthOf(user, start, end, artists[0]!.id),
+    songFacts(
+      user,
+      songs.slice(0, FACT_SONGS).map((s) => s.id),
+      start,
+      end,
+    ),
+    artistCards(
+      user,
+      start,
+      end,
+      artists.map((a) => a.id),
+      total.ms,
+    ),
+  ]);
+  const peakHour = peakHourOf(hour.hourMs);
+  const late = lateShare(hour.hourPlays);
   return {
     year,
     partial,
@@ -78,16 +121,34 @@ export async function buildWrapped(
     previousYearMs: prevTotal.plays === 0 ? null : prevTotal.ms,
     topArtists: artists,
     topArtistPeakMonth: peakMonth,
-    topSongs: songs.map(({ id, name, artistName, imageUrl, plays }) => ({
+    topSongs: songs.map(({ id, name, artistName, imageUrl, plays, ms }) => ({
       id,
       name,
       artistName,
       imageUrl,
       plays,
+      ms,
     })),
+    firstSong: first && { ...first, playedAt: first.playedAt.toISOString() },
+    musicalAge: musicalAge(eraData, prevEra, year),
+    genres: genreData,
+    songFacts: facts,
+    distinctSongs: counts.songs,
+    distinctAlbums: counts.albums,
+    topAlbums: albums,
+    artistCards: cards.map((c) => ({
+      ...c,
+      firstPlayedAt: c.firstPlayedAt.toISOString(),
+    })),
+    vibe: pickVibe({
+      genres: genreData,
+      lateShare: late,
+      averageYear: eraData?.averageYear ?? null,
+      peakHour,
+    }),
     hourMs: hour.hourMs,
-    peakHour: peakHourOf(hour.hourMs),
-    lateShare: lateShare(hour.hourPlays),
+    peakHour,
+    lateShare: late,
     distinctArtists: disc.distinctArtists,
     newArtists: disc.newArtists,
     bestNewFind: disc.bestNewFind && {

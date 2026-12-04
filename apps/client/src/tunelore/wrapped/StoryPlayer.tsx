@@ -23,7 +23,7 @@ export const STORY_SLIDE_MS = 7000;
 /** A horizontal move longer than this is a swipe, not a tap. */
 const SWIPE_PX = 50;
 
-const reducedMotion = () =>
+export const reducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 

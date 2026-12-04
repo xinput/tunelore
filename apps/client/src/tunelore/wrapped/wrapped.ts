@@ -1,47 +1,94 @@
-import type { WrappedData } from "../types";
+import type { TimeMachineYear, WrappedData } from "../types";
 
 export type SlideId =
   | "intro"
+  | "firstSong"
   | "minutes"
-  | "topArtist"
+  | "musicalAge"
+  | "genres"
+  | "songsCount"
+  | "songFact"
   | "topSongs"
-  | "clock"
+  | "albums"
+  | "topArtist"
+  | "artistCards"
   | "discovery"
+  | "clock"
   | "live"
   | "era"
+  | "vibe"
+  | "timeMachineIntro"
+  | "timeMachineYear"
   | "summary";
 
-const ALL_SLIDES: SlideId[] = [
-  "intro",
-  "minutes",
-  "topArtist",
-  "topSongs",
-  "clock",
-  "discovery",
-  "live",
-  "era",
-  "summary",
-];
+/** `n` is the song rank (1-3) of a songFact or the year of a timeMachineYear. */
+export interface SlideEntry {
+  id: SlideId;
+  n?: number;
+}
 
 const SLUGS: Record<SlideId, string> = {
   intro: "intro",
+  firstSong: "first-song",
   minutes: "minutes",
-  topArtist: "top-artist",
+  musicalAge: "musical-age",
+  genres: "genres",
+  songsCount: "songs",
+  songFact: "song",
   topSongs: "top-songs",
-  clock: "when-you-listen",
+  albums: "albums",
+  topArtist: "top-artist",
+  artistCards: "artist-cards",
   discovery: "discovery",
+  clock: "when-you-listen",
   live: "live",
   era: "song-era",
+  vibe: "music-spot",
+  timeMachineIntro: "time-machine",
+  timeMachineYear: "time-machine",
   summary: "summary",
 };
 
-/** The slides to show; a slide without data is left out. */
-export function slideList(d: WrappedData): SlideId[] {
-  return ALL_SLIDES.filter(
-    (id) =>
-      (id !== "era" || d.era !== null) &&
-      (id !== "live" || d.concerts !== null),
-  );
+export function slideSlug(e: SlideEntry): string {
+  return e.n === undefined ? SLUGS[e.id] : `${SLUGS[e.id]}-${e.n}`;
+}
+
+/** Index of the entry with this slug, -1 when there is none. */
+export function slideIndexBySlug(entries: SlideEntry[], slug: string): number {
+  return entries.findIndex((e) => slideSlug(e) === slug);
+}
+
+/** The slides to show, in story order; a slide without data is left out. */
+export function slideList(d: WrappedData, tm: TimeMachineYear[]): SlideEntry[] {
+  const one = (id: SlideId, show = true): SlideEntry[] =>
+    show ? [{ id }] : [];
+  const facts: SlideEntry[] = d.songFacts
+    .map((_, i): SlideEntry => ({ id: "songFact", n: i + 1 }))
+    .reverse();
+  const years: SlideEntry[] = [...tm]
+    .sort((a, b) => b.year - a.year)
+    .map((y) => ({ id: "timeMachineYear", n: y.year }));
+  return [
+    ...one("intro"),
+    ...one("firstSong", d.firstSong !== null),
+    ...one("minutes"),
+    ...one("musicalAge", d.musicalAge !== null),
+    ...one("genres", d.genres !== null),
+    ...one("songsCount", d.distinctSongs > 0),
+    ...facts,
+    ...one("topSongs"),
+    ...one("albums", d.topAlbums.length > 0),
+    ...one("topArtist"),
+    ...one("artistCards", d.artistCards.length > 0),
+    ...one("discovery"),
+    ...one("clock"),
+    ...one("live", d.concerts !== null),
+    ...one("era", d.era !== null),
+    ...one("vibe", d.vibe !== null && d.genres !== null),
+    ...one("timeMachineIntro", tm.length > 0),
+    ...years,
+    ...one("summary"),
+  ];
 }
 
 /** "4×" for plays after a show against before it; null from zero plays. */
@@ -104,9 +151,9 @@ export function rangeLabel(d: WrappedData): string {
 export function shareFileName(
   year: number,
   index: number,
-  id: SlideId,
+  entry: SlideEntry,
 ): string {
-  return `tunelore-wrapped-${year}-${index}-${SLUGS[id]}.png`;
+  return `tunelore-wrapped-${year}-${index}-${slideSlug(entry)}.png`;
 }
 
 /** The year from the URL, the current year without one, null when invalid. */
@@ -159,4 +206,15 @@ export function changeLabel(
     ? `by this time in ${previousYear}`
     : `in ${previousYear}`;
   return `${Math.abs(change)}% ${word} than ${when}`;
+}
+
+/** Minutes count-up: eases out cubic over `durationMs`, rounded, never above the target. */
+export function countUpValue(
+  target: number,
+  elapsedMs: number,
+  durationMs = 1500,
+): number {
+  const p = Math.min(1, Math.max(0, elapsedMs / durationMs));
+  const eased = 1 - (1 - p) ** 3;
+  return Math.min(target, Math.round(target * eased));
 }

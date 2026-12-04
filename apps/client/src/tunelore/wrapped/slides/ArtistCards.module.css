@@ -1,0 +1,147 @@
+/* Artist cards: the card flips on a tap; the back shows the stats. */
+
+.wrap {
+  position: relative;
+  width: 236px;
+  height: 330px;
+  margin: 0 auto;
+  perspective: 900px;
+}
+
+.card {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+
+.flipped {
+  transform: rotateY(180deg);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: linear-gradient(160deg, #18323a 0%, #1a1f26 55%, #172447 100%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  backface-visibility: hidden;
+}
+
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(0, 229, 171, 0.25);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+.back {
+  transform: rotateY(180deg);
+}
+
+.rank {
+  color: #00e5ab;
+  font: 800 13px var(--tl-font-body);
+  letter-spacing: 0.08em;
+}
+
+.art {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.name {
+  color: #f9fafb;
+  font: 800 24px/1.05 var(--tl-font-display);
+  overflow-wrap: anywhere;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.stats dt {
+  color: #aab2bc;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stats dd {
+  margin: 0;
+  color: #f9fafb;
+  font: 800 20px var(--tl-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.topSong {
+  display: block;
+  color: #f9fafb;
+  font: 700 15px/1.3 var(--tl-font-body);
+}
+
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(229, 231, 235, 0.25);
+}
+
+.dots i.on {
+  width: 16px;
+  background: #00e5ab;
+}
+
+.next {
+  align-self: center;
+  margin-top: 14px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #e5e7eb;
+  color: #0b0f14;
+  font: 600 13px var(--tl-font-body);
+  cursor: pointer;
+}
+
+.next:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}
+
+/* The share export reads the front at once, never mid-flip. */
+.still {
+  transition: none;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { WrappedData } from "../types";
+import type { TimeMachineYear, WrappedData } from "../types";
 import {
   changeVsPrevious,
   changeLabel,
@@ -11,7 +11,10 @@ import {
   peakLabel,
   rangeLabel,
   shareFileName,
+  slideIndexBySlug,
   slideList,
+  slideSlug,
+  type SlideEntry,
   afterglowMultiple,
   wrappedErrorMessage,
 } from "./wrapped";
@@ -32,6 +35,15 @@ function data(o: Partial<WrappedData> = {}): WrappedData {
     topArtists: [],
     topArtistPeakMonth: 1,
     topSongs: [],
+    firstSong: null,
+    musicalAge: null,
+    genres: null,
+    songFacts: [],
+    distinctSongs: 0,
+    distinctAlbums: 0,
+    topAlbums: [],
+    artistCards: [],
+    vibe: null,
     hourMs: Array(24).fill(0),
     peakHour: 0,
     lateShare: 0,
@@ -78,15 +90,97 @@ describe("durationText and minutes", () => {
   });
 });
 
+const tmYear = (year: number): TimeMachineYear => ({
+  year,
+  topArtist: { name: "A", imageUrl: null },
+  topSong: null,
+  ms: 1,
+  fact: { kind: "minutes" },
+});
+
+const album = {
+  id: "al",
+  name: "Al",
+  artistName: "A",
+  imageUrl: null,
+  plays: 1,
+  ms: 1,
+  days: 1,
+  fact: null,
+};
+
+const full = (o: Partial<WrappedData> = {}) =>
+  data({
+    firstSong: {
+      id: "s",
+      name: "S",
+      artistName: "A",
+      imageUrl: null,
+      playedAt: "2026-01-01T00:00:00.000Z",
+      local: "2026-01-01 01:00",
+    },
+    musicalAge: { age: 20, previousAge: 19 },
+    genres: { distinct: 3, top: [{ name: "rock", share: 1 }] },
+    songFacts: [1, 2, 3].map((i) => ({
+      id: `s${i}`,
+      fact: { kind: "total" as const, plays: 9 },
+    })),
+    distinctSongs: 50,
+    topAlbums: [album],
+    artistCards: [
+      {
+        id: "a",
+        firstPlayedAt: "2026-01-01T00:00:00.000Z",
+        firstPlayedLocal: "2026-01-01",
+        days: 1,
+        songs: 1,
+        ms: 1,
+        share: 0.1,
+        topSong: null,
+      },
+    ],
+    vibe: "campfire",
+    ...o,
+  });
+
+const ids = (l: SlideEntry[]) => l.map((e) => e.id);
+
 describe("slideList", () => {
-  it("shows all 9 slides with era and concert data", () => {
-    expect(slideList(data())).toEqual([
+  it("lists every slide in story order", () => {
+    expect(slideList(full(), [tmYear(2024), tmYear(2025)])).toEqual([
+      { id: "intro" },
+      { id: "firstSong" },
+      { id: "minutes" },
+      { id: "musicalAge" },
+      { id: "genres" },
+      { id: "songsCount" },
+      { id: "songFact", n: 3 },
+      { id: "songFact", n: 2 },
+      { id: "songFact", n: 1 },
+      { id: "topSongs" },
+      { id: "albums" },
+      { id: "topArtist" },
+      { id: "artistCards" },
+      { id: "discovery" },
+      { id: "clock" },
+      { id: "live" },
+      { id: "era" },
+      { id: "vibe" },
+      { id: "timeMachineIntro" },
+      { id: "timeMachineYear", n: 2025 },
+      { id: "timeMachineYear", n: 2024 },
+      { id: "summary" },
+    ]);
+  });
+
+  it("keeps only the base slides for empty new data", () => {
+    expect(ids(slideList(data(), []))).toEqual([
       "intro",
       "minutes",
-      "topArtist",
       "topSongs",
-      "clock",
+      "topArtist",
       "discovery",
+      "clock",
       "live",
       "era",
       "summary",
@@ -94,15 +188,73 @@ describe("slideList", () => {
   });
 
   it("drops the era slide without era data", () => {
-    const ids = slideList(data({ era: null }));
-    expect(ids).toHaveLength(8);
-    expect(ids).not.toContain("era");
+    expect(ids(slideList(full({ era: null }), []))).not.toContain("era");
   });
 
   it("drops the live slide without concerts", () => {
-    const ids = slideList(data({ concerts: null }));
-    expect(ids).toHaveLength(8);
-    expect(ids).not.toContain("live");
+    expect(ids(slideList(full({ concerts: null }), []))).not.toContain("live");
+  });
+
+  it("drops firstSong, musicalAge and songsCount without data", () => {
+    const l = ids(
+      slideList(
+        full({ firstSong: null, musicalAge: null, distinctSongs: 0 }),
+        [],
+      ),
+    );
+    expect(l).not.toContain("firstSong");
+    expect(l).not.toContain("musicalAge");
+    expect(l).not.toContain("songsCount");
+  });
+
+  it("drops genres and vibe without genres", () => {
+    const l = ids(slideList(full({ genres: null }), []));
+    expect(l).not.toContain("genres");
+    expect(l).not.toContain("vibe");
+  });
+
+  it("drops vibe alone without a vibe", () => {
+    const l = ids(slideList(full({ vibe: null }), []));
+    expect(l).toContain("genres");
+    expect(l).not.toContain("vibe");
+  });
+
+  it("shows one song fact with rank 1 for a single fact", () => {
+    const l = slideList(full({ songFacts: full().songFacts.slice(0, 1) }), []);
+    expect(l.filter((e) => e.id === "songFact")).toEqual([
+      { id: "songFact", n: 1 },
+    ]);
+  });
+
+  it("drops albums and artist cards when empty", () => {
+    const l = ids(slideList(full({ topAlbums: [], artistCards: [] }), []));
+    expect(l).not.toContain("albums");
+    expect(l).not.toContain("artistCards");
+  });
+
+  it("drops both time machine slides without years", () => {
+    const l = ids(slideList(full(), []));
+    expect(l).not.toContain("timeMachineIntro");
+    expect(l).not.toContain("timeMachineYear");
+  });
+});
+
+describe("slideSlug", () => {
+  it("keeps old slugs and builds new ones", () => {
+    expect(slideSlug({ id: "topArtist" })).toBe("top-artist");
+    expect(slideSlug({ id: "vibe" })).toBe("music-spot");
+    expect(slideSlug({ id: "songFact", n: 3 })).toBe("song-3");
+    expect(slideSlug({ id: "timeMachineIntro" })).toBe("time-machine");
+    expect(slideSlug({ id: "timeMachineYear", n: 2018 })).toBe(
+      "time-machine-2018",
+    );
+  });
+
+  it("is unique across a full list", () => {
+    const slugs = slideList(full(), [tmYear(2024), tmYear(2025)]).map(
+      slideSlug,
+    );
+    expect(new Set(slugs).size).toBe(slugs.length);
   });
 });
 
@@ -136,7 +288,7 @@ describe("rangeLabel", () => {
 
 describe("shareFileName", () => {
   it("names the PNG by year, position and slide", () => {
-    expect(shareFileName(2026, 3, "topArtist")).toBe(
+    expect(shareFileName(2026, 3, { id: "topArtist" })).toBe(
       "tunelore-wrapped-2026-3-top-artist.png",
     );
   });
@@ -187,5 +339,23 @@ describe("changeLabel", () => {
     expect(changeLabel(-20, 2025, true)).toBe(
       "20% less than by this time in 2025",
     );
+  });
+});
+
+describe("slideIndexBySlug", () => {
+  const entries = [
+    { id: "intro" as const },
+    { id: "songFact" as const, n: 2 },
+    { id: "timeMachineYear" as const, n: 2024 },
+  ];
+
+  it("finds the entry with that slug", () => {
+    expect(slideIndexBySlug(entries, "intro")).toBe(0);
+    expect(slideIndexBySlug(entries, "song-2")).toBe(1);
+    expect(slideIndexBySlug(entries, "time-machine-2024")).toBe(2);
+  });
+
+  it("returns -1 for a slug that is not in the list", () => {
+    expect(slideIndexBySlug(entries, "time-machine-2019")).toBe(-1);
   });
 });

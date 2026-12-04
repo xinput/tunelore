@@ -153,3 +153,25 @@ describe("wrapped routes", () => {
     expect(res.body).toEqual({ spotifyStatus: 403 });
   });
 });
+
+describe("time machine route", () => {
+  it("returns the earlier years", async () => {
+    const { user, cookie } = await setup();
+    await playTrack(user._id, "t0", "a0", [new Date(Date.UTC(YEAR - 1, 5, 1))]);
+    const res = await request(app)
+      .get(`${BASE}/${YEAR}/time-machine`)
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.years.length).toBeGreaterThan(0);
+    expect(res.body.years[0]).toMatchObject({
+      year: YEAR - 1,
+      topArtist: { name: expect.any(String) },
+      fact: { kind: expect.any(String) },
+    });
+  });
+
+  it("needs login", async () => {
+    const res = await request(app).get(`${BASE}/${YEAR}/time-machine`);
+    expect(res.status).toBe(401);
+  });
+});

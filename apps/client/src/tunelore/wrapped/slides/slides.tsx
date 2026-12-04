@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 
-import type { WrappedData } from "../../types";
+import type { TimeMachineYear, WrappedData } from "../../types";
 import {
   afterglowMultiple,
   changeLabel,
@@ -11,6 +11,7 @@ import {
   rangeLabel,
   type SlideId,
 } from "../wrapped";
+import { ArtistCards } from "./ArtistCards";
 import {
   ArtTile,
   Brand,
@@ -19,13 +20,33 @@ import {
   monthShort,
   pct,
   Slide,
+  useCountUp,
 } from "./Slide";
+import { TimeMachineIntro, TimeMachineYearSlide } from "./TimeMachine";
+import { Vibe } from "./Vibe";
+import {
+  Albums,
+  FirstSong,
+  Genres,
+  MusicalAge,
+  SongFact,
+  SongsCount,
+} from "./yearSlides";
 
 import s from "../index.module.css";
 
-interface SlideProps {
+export interface SlideProps {
   data: WrappedData;
   username: string;
+  /** Song rank or time-machine year of the slide, when it has one. */
+  n?: number;
+  /** True while a share export renders the slide: show the final state. */
+  exporting: boolean;
+  /** A slide that waits for the user holds the story with this. */
+  onHold: (hold: boolean) => void;
+  timeMachine: TimeMachineYear[];
+  /** Jumps to the slide with this slug (see `slideSlug`). */
+  goTo: (slug: string) => void;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -85,7 +106,8 @@ function Intro({ data, username, ref }: SlideProps) {
   );
 }
 
-function Minutes({ data, ref }: SlideProps) {
+function Minutes({ data, exporting, ref }: SlideProps) {
+  const total = useCountUp(minutes(data.totalMs), exporting);
   const max = Math.max(...data.monthMs, 1);
   const peak = data.monthMs.indexOf(Math.max(...data.monthMs));
   const change = changeVsPrevious(data.totalMs, data.previousYearMs);
@@ -97,7 +119,7 @@ function Minutes({ data, ref }: SlideProps) {
         MINUTES LISTENED
       </div>
       <div className={`${s.grad} ${s.big}`} style={{ marginTop: 10 }}>
-        {fmt(minutes(data.totalMs))}
+        {fmt(total)}
       </div>
       <div className={s.lead} style={{ marginTop: 14 }}>
         That is {durationText(data.totalMs)} of music.
@@ -448,20 +470,37 @@ function Summary({ data, username, ref }: SlideProps) {
   );
 }
 
-const COMPONENTS: Record<SlideId, (p: SlideProps) => React.JSX.Element> = {
+const COMPONENTS: Partial<
+  Record<SlideId, (p: SlideProps) => React.JSX.Element | null>
+> = {
   intro: Intro,
+  firstSong: FirstSong,
   minutes: Minutes,
+  musicalAge: MusicalAge,
+  genres: Genres,
+  songsCount: SongsCount,
+  songFact: SongFact,
+  albums: Albums,
   topArtist: TopArtist,
   topSongs: TopSongs,
   clock: Clock,
   discovery: Discovery,
   live: Live,
   era: Era,
+  artistCards: ArtistCards,
+  vibe: Vibe,
+  timeMachineIntro: TimeMachineIntro,
+  timeMachineYear: TimeMachineYearSlide,
   summary: Summary,
 };
+
+/** Slide ids that have a component; the page leaves the others out. */
+export const RENDERABLE: ReadonlySet<SlideId> = new Set(
+  Object.keys(COMPONENTS) as SlideId[],
+);
 
 /** Renders one slide by id. */
 export function WrappedSlide({ id, ...props }: SlideProps & { id: SlideId }) {
   const Component = COMPONENTS[id];
-  return <Component {...props} />;
+  return Component ? <Component {...props} /> : null;
 }

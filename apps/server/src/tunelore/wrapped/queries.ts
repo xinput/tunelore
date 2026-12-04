@@ -28,6 +28,22 @@ export interface WrappedSong {
   artistName: string;
   imageUrl: string | null;
   plays: number;
+  ms: number;
+}
+
+export interface WrappedFirstSong {
+  id: string;
+  name: string;
+  artistName: string;
+  imageUrl: string | null;
+  playedAt: Date;
+  /** Wall time in the user's timezone, "YYYY-MM-DD HH:mm". */
+  local: string;
+}
+
+export interface WrappedGenres {
+  distinct: number;
+  top: { name: string; share: number }[];
 }
 
 export interface WrappedEra {
@@ -143,6 +159,7 @@ export async function topSongs(
       $group: {
         _id: "$id",
         plays: { $sum: 1 },
+        ms: { $sum: PLAYED_MS },
         albumId: { $first: "$albumId" },
         artistId: { $first: "$primaryArtistId" },
       },
@@ -184,7 +201,97 @@ export async function topSongs(
     artistName: r.artist?.name ?? UNKNOWN,
     imageUrl: pickImage(r.album?.images),
     plays: r.plays,
+    ms: r.ms,
   }));
+}
+
+/** The earliest play of the period. */
+export async function firstSong(
+  user: User,
+  start: Date,
+  end: Date,
+): Promise<WrappedFirstSong | null> {
+  const rows = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    { $sort: { played_at: 1 } },
+    { $limit: 1 },
+    {
+      $addFields: {
+        local: {
+          $dateToString: {
+            date: "$played_at",
+            format: "%Y-%m-%d %H:%M",
+            timezone: userTimezone(user),
+          },
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: "tracks",
+        localField: "id",
+        foreignField: "id",
+        as: "track",
+      },
+    },
+    { $unwind: { path: "$track", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "albums",
+        localField: "albumId",
+        foreignField: "id",
+        as: "album",
+      },
+    },
+    { $unwind: { path: "$album", preserveNullAndEmptyArrays: true } },
+    {
+      $lookup: {
+        from: "artists",
+        localField: "primaryArtistId",
+        foreignField: "id",
+        as: "artist",
+      },
+    },
+    { $unwind: { path: "$artist", preserveNullAndEmptyArrays: true } },
+  ]);
+  const r = rows[0];
+  if (!r) {
+    return null;
+  }
+  return {
+    id: r.id,
+    name: r.track?.name ?? UNKNOWN,
+    artistName: r.artist?.name ?? UNKNOWN,
+    imageUrl: pickImage(r.album?.images),
+    playedAt: r.played_at,
+    local: r.local,
+  };
+}
+
+/** Number of different tracks and albums played in the period. */
+export async function distinctCounts(
+  user: User,
+  start: Date,
+  end: Date,
+): Promise<{ songs: number; albums: number }> {
+  const rows: { songs: number; albums: number }[] = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    {
+      $group: {
+        _id: null,
+        songs: { $addToSet: "$id" },
+        albums: { $addToSet: "$albumId" },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        songs: { $size: "$songs" },
+        albums: { $size: "$albums" },
+      },
+    },
+  ]);
+  return rows[0] ?? { songs: 0, albums: 0 };
 }
 
 /** Month (1–12) with most plays of the artist; ties go to the earlier month. */
@@ -363,5 +470,69 @@ export async function era(
     })),
     averageYear: Math.round(yearSum / total),
     shareThisYear: thisYear / total,
+  };
+}
+
+const MIN_GENRE_COVERAGE = 0.5;
+const TOP_GENRES = 5;
+
+/**
+ * Genre shares of the period. Each credited artist's CREDIT_WEIGHT is split
+ * evenly over its genres; artists without genres are left out. Null when
+ * fewer than half of the `plays` (the period's total) have a credited artist with genres.
+ */
+export async function genres(
+  user: User,
+  start: Date,
+  end: Date,
+  plays: number,
+): Promise<WrappedGenres | null> {
+  const weights: { _id: string; weight: number }[] = await InfosModel.aggregate(
+    [
+      ...basicMatch(user._id, start, end),
+      ...creditedArtists("artistId"),
+      { $group: { _id: "$artistId", weight: { $sum: CREDIT_WEIGHT } } },
+    ],
+  );
+  const artists = await ArtistModel.find({
+    id: { $in: weights.map((w) => w._id) },
+    "genres.0": { $exists: true },
+  })
+    .select({ id: 1, genres: 1 })
+    .lean();
+  if (artists.length === 0) {
+    return null;
+  }
+  const withGenres = new Map(artists.map((a) => [a.id, a.genres]));
+  const [covered] = await InfosModel.aggregate([
+    ...basicMatch(user._id, start, end),
+    ...creditedArtists("artistId"),
+    { $match: { artistId: { $in: [...withGenres.keys()] } } },
+    { $group: { _id: "$_id" } },
+    { $count: "plays" },
+  ]);
+  if (!covered || covered.plays / plays < MIN_GENRE_COVERAGE) {
+    return null;
+  }
+  const perGenre = new Map<string, number>();
+  let sum = 0;
+  for (const w of weights) {
+    const list = withGenres.get(w._id);
+    if (!list?.length) {
+      continue;
+    }
+    for (const g of list) {
+      perGenre.set(g, (perGenre.get(g) ?? 0) + w.weight / list.length);
+    }
+    sum += w.weight;
+  }
+  const ranked = [...perGenre]
+    .filter(([, weight]) => weight > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  return {
+    distinct: ranked.length,
+    top: ranked
+      .slice(0, TOP_GENRES)
+      .map(([name, weight]) => ({ name, share: weight / sum })),
   };
 }
