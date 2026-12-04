@@ -156,12 +156,18 @@ describe("wrapped routes", () => {
 
 describe("time machine route", () => {
   it("returns the earlier years", async () => {
-    const { cookie } = await setup();
+    const { user, cookie } = await setup();
+    await playTrack(user._id, "t0", "a0", [new Date(Date.UTC(YEAR - 1, 5, 1))]);
     const res = await request(app)
       .get(`${BASE}/${YEAR}/time-machine`)
       .set("Cookie", cookie);
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body.years)).toBe(true);
+    expect(res.body.years.length).toBeGreaterThan(0);
+    expect(res.body.years[0]).toMatchObject({
+      year: YEAR - 1,
+      topArtist: { name: expect.any(String) },
+      fact: { kind: expect.any(String) },
+    });
   });
 
   it("needs login", async () => {

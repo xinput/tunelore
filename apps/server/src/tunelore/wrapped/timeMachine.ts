@@ -143,9 +143,9 @@ export async function getTimeMachine(
     const find = w.bestNewFind;
     const artistRows = perArtist.get(artist.id);
     const thisYear = artistRows?.get(w.year)?.ms ?? 0;
-    const peak = [...(artistRows?.values() ?? [])].every(
-      (r) => thisYear >= r.ms,
-    );
+    const peak =
+      thisYear > 0 &&
+      [...(artistRows?.values() ?? [])].every((r) => thisYear >= r.ms);
     let foundPlaysSince: number | null = null;
     if (find) {
       foundPlaysSince = 0;

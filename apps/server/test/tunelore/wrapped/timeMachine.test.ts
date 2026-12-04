@@ -2,6 +2,7 @@ import type { Types } from "mongoose";
 import { describe, expect, it, vi } from "vitest";
 
 import type { User } from "../../../src/database/schemas/user";
+import { WrappedCacheModel } from "../../../src/tunelore/models";
 import { getTimeMachine } from "../../../src/tunelore/wrapped/timeMachine";
 import { addPlays, makeUser, playTrack, useMemoryMongo } from "../helpers";
 
@@ -131,6 +132,18 @@ describe("getTimeMachine", () => {
       { kind: "stillPlaying", songName: "Unknown", playsNow: 5 },
       { kind: "faded", artistName: "Unknown", msNow: 360_000 },
     ]);
+  });
+
+  it("an artist without plays never claims peakYear", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    await getTimeMachine(u, 2026, NOW);
+    await WrappedCacheModel.updateOne(
+      { userId: u._id, year: 2025 },
+      { $set: { "data.topArtists.0.id": "ghost" } },
+    );
+    const years = await getTimeMachine(u, 2026, NOW);
+    expect(years[0]!.fact.kind).not.toBe("peakYear");
   });
 
   it("found counts plays from that year to the story year", async () => {
