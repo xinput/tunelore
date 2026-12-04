@@ -153,3 +153,19 @@ describe("wrapped routes", () => {
     expect(res.body).toEqual({ spotifyStatus: 403 });
   });
 });
+
+describe("time machine route", () => {
+  it("returns the earlier years", async () => {
+    const { cookie } = await setup();
+    const res = await request(app)
+      .get(`${BASE}/${YEAR}/time-machine`)
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.years)).toBe(true);
+  });
+
+  it("needs login", async () => {
+    const res = await request(app).get(`${BASE}/${YEAR}/time-machine`);
+    expect(res.status).toBe(401);
+  });
+});
