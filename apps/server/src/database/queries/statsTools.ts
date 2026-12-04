@@ -26,16 +26,31 @@ export const basicMatch = (
 export const PLAYED_MS = { $ifNull: ["$msPlayed", "$durationMs"] };
 
 /**
+ * Tunelore: how much a featured artist's credit counts in artist rankings;
+ * the primary artist's counts 1. Spotify weights the primary artist higher
+ * without saying by how much, so this is a guess.
+ */
+export const FEATURED_ARTIST_WEIGHT = 0.5;
+
+/**
+ * Tunelore: the ranking weight of a document from creditedArtists; 1 for a
+ * document that did not go through it.
+ */
+export const CREDIT_WEIGHT = { $ifNull: ["$creditWeight", 1] };
+
+/**
  * Tunelore: one document per credited artist of a play, with the artist in
  * `field`, so featured artists get the play too. Plays without `artistIds`
- * keep their primary artist.
+ * keep their primary artist. `creditWeight` is 1 for the primary artist
+ * (the first of `artistIds`) and FEATURED_ARTIST_WEIGHT for the others:
+ * play counts stay whole, rankings sum CREDIT_WEIGHT.
  */
 export const creditedArtists = (
   field: string,
 ): PipelineStage.FacetPipelineStage[] => [
   {
     $addFields: {
-      [field]: {
+      _credits: {
         $cond: [
           { $gt: [{ $size: { $ifNull: ["$artistIds", []] } }, 0] },
           "$artistIds",
@@ -44,7 +59,15 @@ export const creditedArtists = (
       },
     },
   },
-  { $unwind: `$${field}` },
+  { $unwind: { path: "$_credits", includeArrayIndex: "_creditIdx" } },
+  {
+    $addFields: {
+      [field]: "$_credits",
+      creditWeight: {
+        $cond: [{ $eq: ["$_creditIdx", 0] }, 1, FEATURED_ARTIST_WEIGHT],
+      },
+    },
+  },
 ];
 
 export const basicMatchUsers = (

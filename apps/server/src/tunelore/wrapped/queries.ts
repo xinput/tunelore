@@ -3,6 +3,7 @@ import type { Types } from "mongoose";
 import { AlbumModel, ArtistModel, InfosModel } from "../../database/Models";
 import {
   basicMatch,
+  CREDIT_WEIGHT,
   creditedArtists,
   getGroupByDateProjection,
   PLAYED_MS,
@@ -101,9 +102,15 @@ export async function topArtists(
     ...basicMatch(user._id, start, end),
     ...creditedArtists("artistId"),
     {
-      $group: { _id: "$artistId", plays: { $sum: 1 }, ms: { $sum: PLAYED_MS } },
+      $group: {
+        _id: "$artistId",
+        plays: { $sum: 1 },
+        ms: { $sum: PLAYED_MS },
+        // Featured credits rank lower; plays stay whole.
+        score: { $sum: CREDIT_WEIGHT },
+      },
     },
-    { $sort: { plays: -1, _id: 1 } },
+    { $sort: { score: -1, plays: -1, _id: 1 } },
     { $limit: nb },
     {
       $lookup: {
