@@ -148,6 +148,17 @@ describe("buildWrapped", () => {
     expect((await buildWrapped(u, 2026, NOW)).previousYearMs).toBe(360_000);
   });
 
+  it("musical age of a partial year compares with all of last year", async () => {
+    const u = await user(new Date("2025-01-05T00:00:00Z"));
+    await known("t1", "a1", { releaseDate: "1990-05-01" });
+    await known("t2", "a2", { releaseDate: "2010-05-01" });
+    await play(u, "t1", "a1", "2026-02-01T10:00:00Z");
+    await play(u, "t1", "a1", "2025-02-01T10:00:00Z"); // before 10 Oct 2025
+    await play(u, "t2", "a2", "2025-11-01T10:00:00Z"); // after: still counts
+    const d = await buildWrapped(u, 2026, NOW);
+    expect(d.musicalAge).toEqual({ age: 52, previousAge: 41 });
+  });
+
   it("first year has null newArtists", async () => {
     const u = await user(new Date("2026-01-05T00:00:00Z"));
     await play(u, "t1", "a1", "2026-02-01T10:00:00Z");

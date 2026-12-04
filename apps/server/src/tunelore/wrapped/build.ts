@@ -84,10 +84,11 @@ export async function buildWrapped(
     hours(user, start, end),
     discovery(user, start, end, !firstYear),
     era(user, start, end, year),
-    era(user, previous.start, previous.end, year - 1),
+    // The quiz compares with all of last year, matching last year's own story.
+    era(user, lastYear.start, lastYear.end, year - 1),
     firstSong(user, start, end),
     distinctCounts(user, start, end),
-    genres(user, start, end),
+    genres(user, start, end, total.plays),
     topAlbums(user, start, end, TOP),
   ]);
   const [peakMonth, facts, cards] = await Promise.all([

@@ -359,7 +359,7 @@ describe("genres", () => {
     await play(user, "t1", "a", "2026-03-05T10:00:00Z", 2);
     await play(user, "t2", "b", "2026-03-06T10:00:00Z", 2);
     const r = range(2026);
-    const g = await genres(user, r.start, r.end);
+    const g = await genres(user, r.start, r.end, 4);
     expect(g!.distinct).toBe(3);
     expect(g!.top).toEqual([
       { name: "pop rock", share: 0.5 },
@@ -377,7 +377,7 @@ describe("genres", () => {
     await play(user, "t1", "a", "2026-03-05T10:00:00Z", 2);
     await play(user, "t2", "b", "2026-03-06T10:00:00Z", 3);
     const r = range(2026);
-    expect(await genres(user, r.start, r.end)).toBeNull();
+    expect(await genres(user, r.start, r.end, 5)).toBeNull();
   });
 
   it("featured credits weigh less", async () => {
@@ -390,7 +390,7 @@ describe("genres", () => {
       artistIds: ["a", "f"],
     });
     const r = range(2026);
-    const g = await genres(user, r.start, r.end);
+    const g = await genres(user, r.start, r.end, 2);
     const total = 1 + FEATURED_ARTIST_WEIGHT;
     expect(g!.top.map((x) => x.name)).toEqual(["rock", "jazz"]);
     expect(g!.top[0]!.share).toBeCloseTo(1 / total);
@@ -403,7 +403,7 @@ describe("genres", () => {
     await withGenres("a", ["g", "f", "e", "d", "c", "b", "a"]);
     await play(user, "t1", "a", "2026-03-05T10:00:00Z");
     const r = range(2026);
-    const g = await genres(user, r.start, r.end);
+    const g = await genres(user, r.start, r.end, 1);
     expect(g!.distinct).toBe(7);
     expect(g!.top.map((x) => x.name)).toEqual(["a", "b", "c", "d", "e"]);
   });

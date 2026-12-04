@@ -45,6 +45,8 @@ async function artistYears(
     plays: number;
     ms: number;
   }[] = await InfosModel.aggregate([
+    // Reads all history on purpose: mirrors basicMatch's owner + blacklist
+    // filter, without the played_at range.
     {
       $match: {
         owner: user._id as Types.ObjectId,

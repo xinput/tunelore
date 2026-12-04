@@ -479,12 +479,13 @@ const TOP_GENRES = 5;
 /**
  * Genre shares of the period. Each credited artist's CREDIT_WEIGHT is split
  * evenly over its genres; artists without genres are left out. Null when
- * fewer than half of the plays have a credited artist with genres.
+ * fewer than half of the `plays` (the period's total) have a credited artist with genres.
  */
 export async function genres(
   user: User,
   start: Date,
   end: Date,
+  plays: number,
 ): Promise<WrappedGenres | null> {
   const weights: { _id: string; weight: number }[] = await InfosModel.aggregate(
     [
@@ -510,7 +511,6 @@ export async function genres(
     { $group: { _id: "$_id" } },
     { $count: "plays" },
   ]);
-  const { plays } = await totals(user, start, end);
   if (!covered || covered.plays / plays < MIN_GENRE_COVERAGE) {
     return null;
   }
