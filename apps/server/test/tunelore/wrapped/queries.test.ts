@@ -8,6 +8,10 @@ import {
 } from "../../../src/database/Models";
 import { FEATURED_ARTIST_WEIGHT } from "../../../src/database/queries/statsTools";
 import type { User } from "../../../src/database/schemas/user";
+import {
+  artistCards,
+  topAlbums,
+} from "../../../src/tunelore/wrapped/albumsArtists";
 import { yearRange } from "../../../src/tunelore/wrapped/period";
 import {
   discovery,
@@ -401,5 +405,142 @@ describe("genres", () => {
     const g = await genres(user, r.start, r.end);
     expect(g!.distinct).toBe(7);
     expect(g!.top.map((x) => x.name)).toEqual(["a", "b", "c", "d", "e"]);
+  });
+});
+
+describe("topAlbums", () => {
+  const dayN = (n: number) =>
+    new Date(Date.UTC(2026, 0, 1, 10) + n * 86_400_000).toISOString();
+
+  /** Sets the album's primary artist, which `song` leaves empty. */
+  const credit = (id: string, artistId: string) =>
+    AlbumModel.updateOne({ id: `album-${id}` }, { artists: [artistId] });
+
+  it("ranks by plays, ties by id", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await song("t3", "a1");
+    await credit("t2", "a1");
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z", 2);
+    await play(user, "t2", "a1", "2026-02-02T10:00:00Z", 2);
+    await play(user, "t3", "a1", "2026-02-03T10:00:00Z", 5);
+    const r = range(2026);
+    const list = await topAlbums(user, r.start, r.end, 3);
+    expect(list.map((a) => a.id)).toEqual(["album-t3", "album-t1", "album-t2"]);
+    expect(list[2]).toMatchObject({
+      name: "Album t2",
+      artistName: "Artist a1",
+      imageUrl: "mid-t2",
+      plays: 2,
+      ms: 360_000,
+      days: 1,
+    });
+    expect(list[1]!.artistName).toBe("Unknown");
+  });
+
+  it("#1 fact is days when played on 30+ local days", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    for (let n = 0; n < 30; n++) {
+      await play(user, "t1", "a1", dayN(n));
+    }
+    const r = range(2026);
+    const [a] = await topAlbums(user, r.start, r.end, 1);
+    expect(a!.days).toBe(30);
+    expect(a!.fact).toEqual({ kind: "days", days: 30 });
+  });
+
+  it("#1 fact is minutes below 30 days", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    for (let n = 0; n < 29; n++) {
+      await play(user, "t1", "a1", dayN(n));
+    }
+    const r = range(2026);
+    const [a] = await topAlbums(user, r.start, r.end, 1);
+    expect(a!.fact).toEqual({ kind: "minutes", ms: 29 * 180_000 });
+  });
+
+  it("only #1 has a fact", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z", 2);
+    await play(user, "t2", "a1", "2026-02-02T10:00:00Z", 1);
+    const r = range(2026);
+    const list = await topAlbums(user, r.start, r.end, 5);
+    expect(list.map((a) => a.fact !== null)).toEqual([true, false]);
+  });
+
+  it("returns fewer than nb when the year has fewer albums", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z");
+    const r = range(2026);
+    expect(await topAlbums(user, r.start, r.end, 5)).toHaveLength(1);
+  });
+});
+
+describe("artistCards", () => {
+  it("counts featured credits", async () => {
+    const user = await berlinUser();
+    await song("t1", "main");
+    await ArtistModel.create({ id: "guest", name: "Guest" });
+    await play(user, "t1", "main", "2026-02-01T10:00:00Z", 2, {
+      artistIds: ["main", "guest"],
+    });
+    const r = range(2026);
+    const cards = await artistCards(user, r.start, r.end, ["guest", "none"], 0);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ id: "guest", songs: 1, ms: 360_000 });
+  });
+
+  it("share is ms / totalMs, 0 without total", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z", 2);
+    const r = range(2026);
+    const [c] = await artistCards(user, r.start, r.end, ["a1"], 1_440_000);
+    expect(c!.share).toBeCloseTo(0.25);
+    const [z] = await artistCards(user, r.start, r.end, ["a1"], 0);
+    expect(z!.share).toBe(0);
+  });
+
+  it("aggregates days, songs, first play and keeps input order", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await song("t3", "a2");
+    await play(user, "t1", "a1", "2026-03-01T10:00:00Z");
+    await play(user, "t2", "a1", "2026-02-01T10:00:00Z");
+    await play(user, "t2", "a1", "2026-02-01T12:00:00Z");
+    await play(user, "t3", "a2", "2026-02-05T10:00:00Z");
+    const r = range(2026);
+    const cards = await artistCards(user, r.start, r.end, ["a2", "a1"], 1);
+    expect(cards.map((c) => c.id)).toEqual(["a2", "a1"]);
+    expect(cards[1]).toMatchObject({ days: 2, songs: 2 });
+    expect(cards[1]!.firstPlayedAt).toEqual(new Date("2026-02-01T10:00:00Z"));
+  });
+
+  it("topSong is the artist's most-played track", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await song("t2", "a1");
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z", 1);
+    await play(user, "t2", "a1", "2026-02-02T10:00:00Z", 3);
+    const r = range(2026);
+    const [c] = await artistCards(user, r.start, r.end, ["a1"], 1);
+    expect(c!.topSong!.name).toBe("Song t2");
+  });
+
+  it("topSong image comes from the album, not the artist", async () => {
+    const user = await berlinUser();
+    await song("t1", "a1");
+    await ArtistModel.updateOne({ id: "a1" }, { images: [] });
+    await play(user, "t1", "a1", "2026-02-01T10:00:00Z");
+    const r = range(2026);
+    const [c] = await artistCards(user, r.start, r.end, ["a1"], 1);
+    expect(c!.topSong).toEqual({ name: "Song t1", imageUrl: "mid-t1" });
   });
 });
