@@ -1,6 +1,6 @@
 import { ExpandMore, IosShare, PlaylistAdd } from "@mui/icons-material";
 import { Button, Menu, MenuItem } from "@mui/material";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
   Navigate,
@@ -13,7 +13,11 @@ import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { selectUser } from "../../services/redux/modules/user/selector";
 import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
-import type { WrappedData, WrappedPlaylistDto } from "../types";
+import type {
+  TimeMachineYear,
+  WrappedData,
+  WrappedPlaylistDto,
+} from "../types";
 import { spotifyPlaylistUrl } from "../weekly";
 import { exportSlide, shareOrDownload } from "./share";
 import { RENDERABLE, WrappedSlide } from "./slides/slides";
@@ -22,6 +26,7 @@ import {
   closeTarget,
   parseYearParam,
   shareFileName,
+  slideIndexBySlug,
   slideList,
   slideSlug,
   wrappedErrorMessage,
@@ -52,6 +57,8 @@ export default function WrappedPage() {
   const [ready, setReady] = useState<{ index: number; blob: Blob } | null>(
     null,
   );
+  /** Earlier years for the time machine; empty until loaded or on failure. */
+  const [timeMachine, setTimeMachine] = useState<TimeMachineYear[]>([]);
   const [playlist, setPlaylist] = useState<WrappedPlaylistDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
@@ -72,16 +79,36 @@ export default function WrappedPage() {
     setIndex(0);
     setSlideHold(false);
     setPlaylist(null);
+    setTimeMachine([]);
+    // A year change makes the responses of this one stale.
+    let stale = false;
     tuneloreApi
       .wrapped(year)
-      .then(({ data }) => setLoad({ state: "ready", data }))
-      .catch((e) =>
-        setLoad({ state: e?.response?.status === 422 ? "empty" : "error" }),
-      );
+      .then(({ data }) => {
+        if (stale) return;
+        setLoad({ state: "ready", data });
+        return tuneloreApi
+          .wrappedTimeMachine(year)
+          .then(({ data: tm }) => tm.years)
+          .catch((e) => {
+            console.warn(e);
+            return [];
+          })
+          .then((list) => {
+            if (!stale) setTimeMachine(list);
+          });
+      })
+      .catch((e) => {
+        if (!stale)
+          setLoad({ state: e?.response?.status === 422 ? "empty" : "error" });
+      });
     tuneloreApi
       .wrappedPlaylist(year)
       .then(({ data }) => setPlaylist(data))
       .catch(console.error);
+    return () => {
+      stale = true;
+    };
   }, [year]);
 
   /** Every move starts without a hold; the new slide asks for its own. */
@@ -89,6 +116,35 @@ export default function WrappedPage() {
     setSlideHold(false);
     setIndex(next);
   }, []);
+
+  const slides = useMemo(
+    () =>
+      load.state === "ready"
+        ? slideList(load.data, timeMachine).filter((e) => RENDERABLE.has(e.id))
+        : [],
+    [load, timeMachine],
+  );
+
+  // New time-machine slides arrive late; keep the viewer on the same slide.
+  const slideKey = useRef<string>(undefined);
+  const count = useRef(0);
+  useEffect(() => {
+    const at = slides[Math.min(index, slides.length - 1)];
+    if (slides.length !== count.current && slideKey.current && at) {
+      const moved = slideIndexBySlug(slides, slideKey.current);
+      if (moved !== -1 && moved !== index) setIndex(moved);
+    }
+    count.current = slides.length;
+    slideKey.current = at ? slideSlug(at) : undefined;
+  }, [slides, index]);
+
+  const goTo = useCallback(
+    (slug: string) => {
+      const target = slideIndexBySlug(slides, slug);
+      if (target !== -1) changeIndex(target);
+    },
+    [slides, changeIndex],
+  );
 
   const close = useCallback(() => {
     const target = closeTarget(location.key);
@@ -100,10 +156,6 @@ export default function WrappedPage() {
     return <Navigate to="/wrapped" replace />;
   }
 
-  const slides =
-    load.state === "ready"
-      ? slideList(load.data, []).filter((e) => RENDERABLE.has(e.id))
-      : [];
   const current = slides[Math.min(index, slides.length - 1)];
 
   const share = async () => {
@@ -256,7 +308,8 @@ export default function WrappedPage() {
         username={user?.username ?? ""}
         exporting={sharing}
         onHold={setSlideHold}
-        timeMachine={[]}
+        timeMachine={timeMachine}
+        goTo={goTo}
         ref={slideRef}
       />
     </StoryPlayer>

@@ -16,7 +16,7 @@ import y from "./yearSlides.module.css";
 type Answer = "younger" | "same" | "older";
 
 /** Keeps a tap on a control from reaching the story's tap zones. */
-const keepTap = {
+export const keepTap = {
   onPointerDown: (e: PointerEvent) => e.stopPropagation(),
   onPointerUp: (e: PointerEvent) => e.stopPropagation(),
 };

@@ -53,6 +53,11 @@ export function slideSlug(e: SlideEntry): string {
   return e.n === undefined ? SLUGS[e.id] : `${SLUGS[e.id]}-${e.n}`;
 }
 
+/** Index of the entry with this slug, -1 when there is none. */
+export function slideIndexBySlug(entries: SlideEntry[], slug: string): number {
+  return entries.findIndex((e) => slideSlug(e) === slug);
+}
+
 /** The slides to show, in story order; a slide without data is left out. */
 export function slideList(d: WrappedData, tm: TimeMachineYear[]): SlideEntry[] {
   const one = (id: SlideId, show = true): SlideEntry[] =>

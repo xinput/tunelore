@@ -11,6 +11,7 @@ import {
   peakLabel,
   rangeLabel,
   shareFileName,
+  slideIndexBySlug,
   slideList,
   slideSlug,
   type SlideEntry,
@@ -337,5 +338,23 @@ describe("changeLabel", () => {
     expect(changeLabel(-20, 2025, true)).toBe(
       "20% less than by this time in 2025",
     );
+  });
+});
+
+describe("slideIndexBySlug", () => {
+  const entries = [
+    { id: "intro" as const },
+    { id: "songFact" as const, n: 2 },
+    { id: "timeMachineYear" as const, n: 2024 },
+  ];
+
+  it("finds the entry with that slug", () => {
+    expect(slideIndexBySlug(entries, "intro")).toBe(0);
+    expect(slideIndexBySlug(entries, "song-2")).toBe(1);
+    expect(slideIndexBySlug(entries, "time-machine-2024")).toBe(2);
+  });
+
+  it("returns -1 for a slug that is not in the list", () => {
+    expect(slideIndexBySlug(entries, "time-machine-2019")).toBe(-1);
   });
 });

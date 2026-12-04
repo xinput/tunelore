@@ -11,6 +11,7 @@ import {
   rangeLabel,
   type SlideId,
 } from "../wrapped";
+import { ArtistCards } from "./ArtistCards";
 import {
   ArtTile,
   Brand,
@@ -21,6 +22,8 @@ import {
   Slide,
   useCountUp,
 } from "./Slide";
+import { TimeMachineIntro, TimeMachineYearSlide } from "./TimeMachine";
+import { Vibe } from "./Vibe";
 import {
   Albums,
   FirstSong,
@@ -42,6 +45,8 @@ export interface SlideProps {
   /** A slide that waits for the user holds the story with this. */
   onHold: (hold: boolean) => void;
   timeMachine: TimeMachineYear[];
+  /** Jumps to the slide with this slug (see `slideSlug`). */
+  goTo: (slug: string) => void;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -466,7 +471,7 @@ function Summary({ data, username, ref }: SlideProps) {
 }
 
 const COMPONENTS: Partial<
-  Record<SlideId, (p: SlideProps) => React.JSX.Element>
+  Record<SlideId, (p: SlideProps) => React.JSX.Element | null>
 > = {
   intro: Intro,
   firstSong: FirstSong,
@@ -482,6 +487,10 @@ const COMPONENTS: Partial<
   discovery: Discovery,
   live: Live,
   era: Era,
+  artistCards: ArtistCards,
+  vibe: Vibe,
+  timeMachineIntro: TimeMachineIntro,
+  timeMachineYear: TimeMachineYearSlide,
   summary: Summary,
 };
 
