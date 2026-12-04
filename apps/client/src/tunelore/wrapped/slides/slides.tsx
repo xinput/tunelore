@@ -26,6 +26,8 @@ import s from "../index.module.css";
 interface SlideProps {
   data: WrappedData;
   username: string;
+  /** Song rank or time-machine year of the slide, when it has one. */
+  n?: number;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -448,7 +450,9 @@ function Summary({ data, username, ref }: SlideProps) {
   );
 }
 
-const COMPONENTS: Record<SlideId, (p: SlideProps) => React.JSX.Element> = {
+const COMPONENTS: Partial<
+  Record<SlideId, (p: SlideProps) => React.JSX.Element>
+> = {
   intro: Intro,
   minutes: Minutes,
   topArtist: TopArtist,
@@ -460,8 +464,13 @@ const COMPONENTS: Record<SlideId, (p: SlideProps) => React.JSX.Element> = {
   summary: Summary,
 };
 
+/** Slide ids that have a component; the page leaves the others out. */
+export const RENDERABLE: ReadonlySet<SlideId> = new Set(
+  Object.keys(COMPONENTS) as SlideId[],
+);
+
 /** Renders one slide by id. */
 export function WrappedSlide({ id, ...props }: SlideProps & { id: SlideId }) {
   const Component = COMPONENTS[id];
-  return <Component {...props} />;
+  return Component ? <Component {...props} /> : null;
 }

@@ -28,6 +28,7 @@ import type {
   SettingsResponse,
   UntrackedArtist,
   ArtistHit,
+  TimeMachineYear,
   WrappedData,
   WrappedPlaylistDto,
 } from "./types";
@@ -129,6 +130,10 @@ export const tuneloreApi = {
     axios.get("/tunelore/wrapped/years"),
   wrapped: (year: number): Promise<{ data: WrappedData }> =>
     axios.get(`/tunelore/wrapped/${year}`),
+  wrappedTimeMachine: (
+    year: number,
+  ): Promise<{ data: { years: TimeMachineYear[] } }> =>
+    axios.get(`/tunelore/wrapped/${year}/time-machine`),
   wrappedPlaylist: (
     year: number,
   ): Promise<{ data: WrappedPlaylistDto | null }> =>

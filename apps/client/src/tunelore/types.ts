@@ -177,6 +177,70 @@ export interface AffinitySaveBody {
   nb?: number;
 }
 
+export interface WrappedGenres {
+  distinct: number;
+  top: { name: string; share: number }[];
+}
+
+export type SongFact =
+  | { kind: "streak"; days: number }
+  | { kind: "oneDay"; plays: number; date: string }
+  | { kind: "firstMonth"; month: number }
+  | { kind: "total"; plays: number };
+
+export type VibeId =
+  | "basementShow"
+  | "arenaSoundcheck"
+  | "nightDrive"
+  | "festivalMainStage"
+  | "arcadeAfterClosing"
+  | "campfire"
+  | "studyDesk"
+  | "vinylCafe"
+  | "rooftopGoldenHour"
+  | "garageRehearsal";
+
+export interface WrappedAlbum {
+  id: string;
+  name: string;
+  artistName: string;
+  imageUrl: string | null;
+  plays: number;
+  ms: number;
+  days: number;
+  /** Only the #1 album has one. */
+  fact: { kind: "days"; days: number } | { kind: "minutes"; ms: number } | null;
+}
+
+export interface WrappedArtistCard {
+  id: string;
+  /** ISO string. */
+  firstPlayedAt: string;
+  days: number;
+  songs: number;
+  ms: number;
+  share: number;
+  topSong: { name: string; imageUrl: string | null } | null;
+}
+
+export type TimeMachineFact =
+  | { kind: "found"; artistName: string; playsSince: number }
+  | { kind: "peakYear"; artistName: string; ms: number }
+  | { kind: "loop"; songName: string; artistName: string; ms: number }
+  | { kind: "album"; albumName: string; artistName: string; plays: number }
+  | { kind: "stillPlaying"; songName: string; playsNow: number }
+  | { kind: "faded"; artistName: string; msNow: number }
+  | { kind: "minutes" };
+
+/** One earlier year of the time machine (`/tunelore/wrapped/:year/time-machine`). */
+export interface TimeMachineYear {
+  year: number;
+  topArtist: { name: string; imageUrl: string | null };
+  topSong: { name: string; artistName: string; imageUrl: string | null } | null;
+  ms: number;
+  fact: TimeMachineFact;
+}
+
 /** A user's Wrapped year (`/tunelore/wrapped/:year`). Dates are ISO strings. */
 export interface WrappedData {
   year: number;
@@ -202,7 +266,27 @@ export interface WrappedData {
     artistName: string;
     imageUrl: string | null;
     plays: number;
+    ms: number;
   }[];
+  /** The earliest play of the year. */
+  firstSong: {
+    id: string;
+    name: string;
+    artistName: string;
+    imageUrl: string | null;
+    playedAt: string;
+  } | null;
+  /** Null without a usable release year. */
+  musicalAge: { age: number; previousAge: number | null } | null;
+  genres: WrappedGenres | null;
+  /** Facts about the first three top songs. */
+  songFacts: { id: string; fact: SongFact }[];
+  distinctSongs: number;
+  distinctAlbums: number;
+  topAlbums: WrappedAlbum[];
+  /** One card per top artist with plays. */
+  artistCards: WrappedArtistCard[];
+  vibe: VibeId | null;
   hourMs: number[];
   peakHour: number;
   lateShare: number;

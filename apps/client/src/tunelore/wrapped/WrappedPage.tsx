@@ -16,13 +16,14 @@ import { tuneloreApi } from "../api";
 import type { WrappedData, WrappedPlaylistDto } from "../types";
 import { spotifyPlaylistUrl } from "../weekly";
 import { exportSlide, shareOrDownload } from "./share";
-import { WrappedSlide } from "./slides/slides";
+import { RENDERABLE, WrappedSlide } from "./slides/slides";
 import StoryPlayer from "./StoryPlayer";
 import {
   closeTarget,
   parseYearParam,
   shareFileName,
   slideList,
+  slideSlug,
   wrappedErrorMessage,
 } from "./wrapped";
 
@@ -90,7 +91,10 @@ export default function WrappedPage() {
     return <Navigate to="/wrapped" replace />;
   }
 
-  const slides = load.state === "ready" ? slideList(load.data) : [];
+  const slides =
+    load.state === "ready"
+      ? slideList(load.data, []).filter((e) => RENDERABLE.has(e.id))
+      : [];
   const current = slides[Math.min(index, slides.length - 1)];
 
   const share = async () => {
@@ -236,7 +240,9 @@ export default function WrappedPage() {
         </>
       }>
       <WrappedSlide
-        id={current}
+        key={slideSlug(current)}
+        id={current.id}
+        n={current.n}
         data={load.data}
         username={user?.username ?? ""}
         ref={slideRef}
