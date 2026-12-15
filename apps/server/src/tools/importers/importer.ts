@@ -44,7 +44,7 @@ export async function cleanupImport(existingStateId: string) {
   if (!instanceClass) {
     return;
   }
-  const user = await getUserFromField("_id", importState._id, false);
+  const user = await getUserFromField("_id", importState.user, false);
   if (!user) {
     return;
   }

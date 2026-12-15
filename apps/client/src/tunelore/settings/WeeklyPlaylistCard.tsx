@@ -1,4 +1,5 @@
 import { Button, MenuItem, Select, Switch } from "@mui/material";
+import { isAxiosError } from "axios";
 import { useState } from "react";
 
 import Text from "../../components/Text";
@@ -72,6 +73,15 @@ export default function WeeklyPlaylistCard({
         }),
       );
     } catch (e) {
+      if (isAxiosError(e) && e.response?.status === 409) {
+        dispatch(
+          alertMessage({
+            level: "info",
+            message: "The weekly playlist is already being rebuilt.",
+          }),
+        );
+        return;
+      }
       console.error(e);
       dispatch(
         alertMessage({
@@ -103,7 +113,7 @@ export default function WeeklyPlaylistCard({
           <Switch
             checked={settings.enabled}
             onChange={(_, checked) => {
-              save({ weekly: { enabled: checked } }).catch(console.error);
+              void save({ weekly: { enabled: checked } });
             }}
           />
         }
@@ -151,9 +161,7 @@ export default function WeeklyPlaylistCard({
               size="small"
               value={settings.day}
               onChange={(e) => {
-                save({ weekly: { day: Number(e.target.value) } }).catch(
-                  console.error,
-                );
+                void save({ weekly: { day: Number(e.target.value) } });
               }}>
               {DAYS.map((name, day) => (
                 <MenuItem key={name} value={day}>
@@ -165,9 +173,7 @@ export default function WeeklyPlaylistCard({
               size="small"
               value={settings.hour}
               onChange={(e) => {
-                save({ weekly: { hour: Number(e.target.value) } }).catch(
-                  console.error,
-                );
+                void save({ weekly: { hour: Number(e.target.value) } });
               }}>
               {HOURS.map((h) => (
                 <MenuItem key={h} value={h}>

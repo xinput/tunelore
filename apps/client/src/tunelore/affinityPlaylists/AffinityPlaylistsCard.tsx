@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import Text from "../../components/Text";
 import TitleCard from "../../components/TitleCard";
@@ -29,7 +29,8 @@ const formatDay = (d: Date) => DateFormatter.toWeekdayDayMonth(d, false);
 
 /**
  * "Affinity playlists" on the Affinity page: every playlist the user is part
- * of, whoever created it; hidden when empty. Every member can update one
+ * of, whoever created it; hidden when empty, a retry line when the list
+ * fails to load. Every member can update one
  * (it is written to the creator's Spotify account); only the creator can
  * forget it. The playlist is collaborative: the creator pastes Spotify's
  * invite link and members join it from here.
@@ -38,15 +39,29 @@ export default function AffinityPlaylistsCard() {
   const dispatch = useAppDispatch();
   const [list, setList] = useState<AffinityPlaylist[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** The playlist the Forget dialog asks about; kept while the dialog closes. */
   const [forgetting, setForgetting] = useState<AffinityPlaylist | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [forgetBusy, setForgetBusy] = useState(false);
+  // Guards a double click before the busy state renders.
+  const forgetRunning = useRef(false);
   const [inviting, setInviting] = useState<AffinityPlaylist | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
-  useEffect(() => {
-    tuneloreApi
+  const load = useCallback(() => {
+    setLoadFailed(false);
+    return tuneloreApi
       .affinityPlaylists()
       .then(({ data }) => setList(data))
-      .catch(console.error);
+      .catch((e) => {
+        console.error(e);
+        setLoadFailed(true);
+      });
   }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const update = async (playlist: AffinityPlaylist) => {
     setBusyId(playlist.id);
@@ -69,10 +84,22 @@ export default function AffinityPlaylistsCard() {
     }
   };
 
+  const askForget = (playlist: AffinityPlaylist) => {
+    setForgetting(playlist);
+    setConfirmOpen(true);
+  };
+
+  const closeConfirm = () => {
+    if (!forgetRunning.current) setConfirmOpen(false);
+  };
+
   const forget = async (playlist: AffinityPlaylist) => {
-    setForgetting(null);
+    if (forgetRunning.current) return;
+    forgetRunning.current = true;
+    setForgetBusy(true);
     try {
       await tuneloreApi.forgetAffinityPlaylist(playlist.id);
+      setConfirmOpen(false);
       setList((old) => old.filter((p) => p.id !== playlist.id));
     } catch (e) {
       console.error(e);
@@ -82,8 +109,24 @@ export default function AffinityPlaylistsCard() {
           message: "Could not forget the playlist",
         }),
       );
+    } finally {
+      forgetRunning.current = false;
+      setForgetBusy(false);
     }
   };
+
+  if (loadFailed) {
+    return (
+      <TitleCard title="Affinity playlists" className={s.card}>
+        <div className={s.row} role="alert">
+          <Text size="small" greyed>
+            Could not load your affinity playlists.
+          </Text>
+          <Button onClick={() => void load()}>Retry</Button>
+        </div>
+      </TitleCard>
+    );
+  }
 
   if (list.length === 0) {
     return null;
@@ -128,7 +171,7 @@ export default function AffinityPlaylistsCard() {
               <Button onClick={() => setInviting(p)}>Invite link</Button>
             )}
             {p.mine && (
-              <Button color="inherit" onClick={() => setForgetting(p)}>
+              <Button color="inherit" onClick={() => askForget(p)}>
                 Forget
               </Button>
             )}
@@ -142,17 +185,23 @@ export default function AffinityPlaylistsCard() {
           setList((old) => old.map((p) => (p.id === data.id ? data : p)))
         }
       />
-      <Dialog open={forgetting !== null} onClose={() => setForgetting(null)}>
+      <Dialog
+        open={confirmOpen}
+        onClose={closeConfirm}
+        slotProps={{ transition: { onExited: () => setForgetting(null) } }}>
         <DialogTitle>Forget {forgetting?.name}?</DialogTitle>
         <DialogContent>
           Tunelore stops updating this playlist. It stays in Spotify.
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setForgetting(null)}>Cancel</Button>
+          <Button disabled={forgetBusy} onClick={closeConfirm}>
+            Cancel
+          </Button>
           <Button
             color="error"
+            disabled={forgetBusy}
             onClick={() => forgetting && void forget(forgetting)}>
-            Forget
+            {forgetBusy ? "Forgetting…" : "Forget"}
           </Button>
         </DialogActions>
       </Dialog>

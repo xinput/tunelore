@@ -31,7 +31,7 @@
 }
 
 .live .label {
-  color: #f6c453;
+  color: var(--tl-gold);
 }
 
 @media (min-width: 900px) {

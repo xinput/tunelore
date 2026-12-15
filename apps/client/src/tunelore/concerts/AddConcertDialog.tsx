@@ -9,7 +9,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
@@ -27,6 +27,9 @@ import s from "./index.module.css";
 /** Page size of the search (server RESULTS_PER_PAGE). */
 const PER_PAGE = 20;
 
+const MIN_YEAR = 1950;
+const MAX_YEAR = 2100;
+
 type SectionName = "upcoming" | "past";
 
 interface Props {
@@ -41,6 +44,7 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [year, setYear] = useState("");
+  const [yearTouched, setYearTouched] = useState(false);
   const [nearby, setNearby] = useState(true);
   const [result, setResult] = useState<ConcertSearchDto | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,35 +52,50 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const [more, setMore] = useState<SectionName | null>(null);
   const phone = useMediaQuery("(max-width: 600px)");
   const navigate = useNavigate();
+  // Each search gets a number; an answer for an older one is dropped
+  const searchId = useRef(0);
 
-  const params = (nextNearby: boolean) => {
-    const y = Number(year);
-    return {
-      query: query.trim(),
-      city: city.trim() || undefined,
-      year: Number.isInteger(y) && y >= 1950 && y <= 2100 ? y : undefined,
-      nearby: nextNearby,
-    };
-  };
+  const yearNumber = Number(year);
+  const yearValid =
+    year === "" ||
+    (Number.isInteger(yearNumber) &&
+      yearNumber >= MIN_YEAR &&
+      yearNumber <= MAX_YEAR);
+  const yearError = !yearValid && (yearTouched || year.length === 4);
+
+  const params = (nextNearby: boolean) => ({
+    query: query.trim(),
+    city: city.trim() || undefined,
+    year: year && yearValid ? yearNumber : undefined,
+    nearby: nextNearby,
+  });
 
   const run = async (nextNearby = nearby) => {
     if (!query.trim()) return;
+    if (!yearValid) {
+      setYearTouched(true);
+      return;
+    }
+    const id = ++searchId.current;
     setLoading(true);
+    setMore(null);
     try {
       const { data } = await concertsApi.search(params(nextNearby));
-      setResult(data);
+      if (id === searchId.current) setResult(data);
     } catch {
+      if (id !== searchId.current) return;
       dispatch(
         alertMessage({ level: "error", message: "Search failed. Try again." }),
       );
     } finally {
-      setLoading(false);
+      if (id === searchId.current) setLoading(false);
     }
   };
 
   // Next page of one section, appended; the other source is not asked again.
   const loadMore = async (name: SectionName) => {
     if (!result) return;
+    const id = searchId.current;
     setMore(name);
     try {
       const { data } = await concertsApi.search({
@@ -84,6 +103,8 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
         page: result[name].page + 1,
         only: name,
       });
+      // A new search started meanwhile: this page belongs to the old one
+      if (id !== searchId.current) return;
       setResult((r) =>
         r
           ? {
@@ -96,11 +117,12 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
           : r,
       );
     } catch {
+      if (id !== searchId.current) return;
       dispatch(
         alertMessage({ level: "error", message: "Search failed. Try again." }),
       );
     } finally {
-      setMore(null);
+      if (id === searchId.current) setMore(null);
     }
   };
 
@@ -215,6 +237,13 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
             label="Year (past shows)"
             value={year}
             onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))}
+            onBlur={() => setYearTouched(true)}
+            error={yearError}
+            helperText={
+              yearError
+                ? `Use a year from ${MIN_YEAR} to ${MAX_YEAR}.`
+                : undefined
+            }
             size="small"
             slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 4 } }}
           />
@@ -260,7 +289,7 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
             )
           ) : (
             <p className={s.note}>
-              Past shows need a setlist.fm API key on the server.
+              Past shows aren't available on this server.
             </p>
           ))}
         <p className={s.note}>

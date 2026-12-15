@@ -1,5 +1,6 @@
 import { ExpandMore, IosShare, PlaylistAdd } from "@mui/icons-material";
-import { Button, Menu, MenuItem } from "@mui/material";
+import { Button, CircularProgress, Menu, MenuItem } from "@mui/material";
+import FocusTrap from "@mui/material/Unstable_TrapFocus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -7,6 +8,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  useSearchParams,
 } from "react-router-dom";
 
 import { alertMessage } from "../../services/redux/modules/message/reducer";
@@ -21,7 +23,7 @@ import type {
 import { spotifyPlaylistUrl } from "../weekly";
 import { exportSlide, shareOrDownload } from "./share";
 import { RENDERABLE, WrappedSlide } from "./slides/slides";
-import StoryPlayer from "./StoryPlayer";
+import StoryPlayer, { storyTrapEnabled } from "./StoryPlayer";
 import {
   closeTarget,
   parseYearParam,
@@ -45,6 +47,12 @@ export default function WrappedPage() {
   const { year: param } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  // The key of the entry Wrapped opened on: replace navigations (year, slide)
+  // give the location a new key, so Close must decide on the first one.
+  const entryKey = useRef(location.key);
+  const [searchParams, setSearchParams] = useSearchParams();
+  /** The `?slide=` to open on; waits for its slide, cleared on any move. */
+  const pendingSlide = useRef(searchParams.get("slide"));
   const dispatch = useAppDispatch();
   const user = useSelector(selectUser);
   const [years, setYears] = useState<{ years: number[]; current: number }>();
@@ -60,14 +68,25 @@ export default function WrappedPage() {
   const [playlist, setPlaylist] = useState<WrappedPlaylistDto | null>(null);
   const [saving, setSaving] = useState(false);
   const [menu, setMenu] = useState<HTMLElement | null>(null);
+  /** Bumped by Retry to load again. */
+  const [attempt, setAttempt] = useState(0);
   const slideRef = useRef<HTMLDivElement>(null);
+  const chipRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    let stale = false;
     tuneloreApi
       .wrappedYears()
-      .then(({ data }) => setYears(data))
-      .catch(() => setLoad({ state: "error" }));
-  }, []);
+      .then(({ data }) => {
+        if (!stale) setYears(data);
+      })
+      .catch(() => {
+        if (!stale) setLoad({ state: "error" });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [attempt]);
 
   const year = years ? parseYearParam(param, years.current) : undefined;
 
@@ -102,15 +121,27 @@ export default function WrappedPage() {
       });
     tuneloreApi
       .wrappedPlaylist(year)
-      .then(({ data }) => setPlaylist(data))
-      .catch(console.error);
+      .then(({ data }) => {
+        if (!stale) setPlaylist(data);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (stale) return;
+        dispatch(
+          alertMessage({
+            level: "error",
+            message: "Could not check your Wrapped playlist",
+          }),
+        );
+      });
     return () => {
       stale = true;
     };
-  }, [year]);
+  }, [year, attempt, dispatch]);
 
   /** Every move starts without a hold; the new slide asks for its own. */
   const changeIndex = useCallback((next: number) => {
+    pendingSlide.current = null;
     setSlideHold(false);
     setIndex(next);
   }, []);
@@ -136,6 +167,26 @@ export default function WrappedPage() {
     slideKey.current = at ? slideSlug(at) : undefined;
   }, [slides, index]);
 
+  // Open on the `?slide=` slide once it exists (time-machine slides come late).
+  useEffect(() => {
+    if (!pendingSlide.current) return;
+    const target = slideIndexBySlug(slides, pendingSlide.current);
+    if (target === -1) return;
+    pendingSlide.current = null;
+    setIndex(target);
+  }, [slides]);
+
+  // Keep the slide in the URL, so a reload opens on it.
+  const current = slides[Math.min(index, slides.length - 1)];
+  const currentSlug = current ? slideSlug(current) : undefined;
+  useEffect(() => {
+    if (!currentSlug || pendingSlide.current) return;
+    if (searchParams.get("slide") === currentSlug) return;
+    const next = new URLSearchParams(searchParams);
+    next.set("slide", currentSlug);
+    setSearchParams(next, { replace: true });
+  }, [currentSlug, searchParams, setSearchParams]);
+
   const goTo = useCallback(
     (slug: string) => {
       const target = slideIndexBySlug(slides, slug);
@@ -145,16 +196,19 @@ export default function WrappedPage() {
   );
 
   const close = useCallback(() => {
-    const target = closeTarget(location.key);
+    const target = closeTarget(entryKey.current);
     if (target === -1) navigate(-1);
     else navigate(target);
-  }, [navigate, location.key]);
+  }, [navigate]);
+
+  const retry = () => {
+    setLoad({ state: "loading" });
+    setAttempt((a) => a + 1);
+  };
 
   if (years && year === null) {
     return <Navigate to="/wrapped" replace />;
   }
-
-  const current = slides[Math.min(index, slides.length - 1)];
 
   const share = async () => {
     if (!slideRef.current || load.state !== "ready" || !current) return;
@@ -217,6 +271,7 @@ export default function WrappedPage() {
   const yearMenu = years && year && (
     <>
       <button
+        ref={chipRef}
         type="button"
         className={s.yearChip}
         aria-haspopup="menu"
@@ -236,6 +291,7 @@ export default function WrappedPage() {
             selected={y === year}
             onClick={() => {
               setMenu(null);
+              pendingSlide.current = null;
               navigate(`/wrapped/${y}`, { replace: true });
             }}>
             {y}
@@ -247,22 +303,58 @@ export default function WrappedPage() {
   );
 
   if (load.state !== "ready" || !current) {
+    const otherYears =
+      years !== undefined &&
+      (years.years.length ? years.years : [years.current]).some(
+        (y) => y !== year,
+      );
     return (
-      <div className={s.overlay} role="dialog" aria-modal="true">
-        <div className={s.top}>
-          <div>{yearMenu}</div>
-          <Button onClick={close}>Close</Button>
+      <FocusTrap open isEnabled={storyTrapEnabled}>
+        <div
+          className={s.overlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label={year ? `Wrapped ${year}` : "Wrapped"}
+          tabIndex={-1}>
+          <div className={s.top}>
+            <div>{yearMenu}</div>
+            <Button onClick={close}>Close</Button>
+          </div>
+          <div
+            className={s.state}
+            role={load.state === "loading" ? "status" : undefined}>
+            {load.state === "loading" && (
+              <>
+                <CircularProgress className={s.spinner} color="inherit" />
+                <p>Loading your year…</p>
+              </>
+            )}
+            {load.state === "empty" && (
+              <>
+                <h1 className={s.stateTitle}>No plays recorded in {year}</h1>
+                {otherYears && (
+                  <>
+                    <p>Pick another year to see its story.</p>
+                    <Button
+                      variant="outlined"
+                      onClick={() => setMenu(chipRef.current)}>
+                      Choose another year
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+            {load.state === "error" && (
+              <>
+                <h1 className={s.stateTitle}>Could not load your Wrapped</h1>
+                <Button variant="contained" onClick={retry}>
+                  Retry
+                </Button>
+              </>
+            )}
+          </div>
         </div>
-        <div className={s.state}>
-          {load.state === "loading" && <p>Loading your year…</p>}
-          {load.state === "empty" && (
-            <h1 className={s.stateTitle}>No plays recorded in {year}</h1>
-          )}
-          {load.state === "error" && (
-            <h1 className={s.stateTitle}>Could not load your Wrapped</h1>
-          )}
-        </div>
-      </div>
+      </FocusTrap>
     );
   }
 

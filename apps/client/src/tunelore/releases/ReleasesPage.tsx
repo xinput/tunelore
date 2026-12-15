@@ -1,5 +1,5 @@
 import { Check } from "@mui/icons-material";
-import { Chip } from "@mui/material";
+import { Button, Chip } from "@mui/material";
 import { useMemo, useState } from "react";
 
 import Loader from "../../components/Loader";
@@ -37,7 +37,11 @@ function toggle<T>(set: Set<T>, value: T) {
 }
 
 export default function ReleasesPage() {
-  const { data: releases, error } = useTuneloreFeed(tuneloreApi.releases);
+  const {
+    data: releases,
+    error,
+    reload,
+  } = useTuneloreFeed(tuneloreApi.releases);
   const [sort, setSort] = useState<Sort>("newest");
   const [types, setTypes] = useState<Set<ReleaseType>>(
     new Set(["album", "single", "ep"]),
@@ -125,7 +129,12 @@ export default function ReleasesPage() {
       subtitle="New releases from artists you follow or play">
       {releases && toolbar}
       {!releases && !error && <Loader />}
-      {error && <RadarEmpty text="Could not load releases." />}
+      {error && (
+        <RadarEmpty
+          text="Could not load releases."
+          action={<Button onClick={reload}>Retry</Button>}
+        />
+      )}
       {releases && releases.length === 0 && (
         <RadarEmpty text="Nothing yet. Tunelore checks for new releases every day." />
       )}

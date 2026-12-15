@@ -1,4 +1,5 @@
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
+import { Button } from "@mui/material";
 import clsx from "clsx";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -34,8 +35,14 @@ function Row({ to, children }: { to: string | null; children: ReactNode }) {
 
 /** Figures over the concerts the user went to. */
 export default function ConcertStats() {
-  const { data, error } = useTuneloreFeed(concertsApi.stats);
-  if (error) return <RadarEmpty text="Could not load your concert stats." />;
+  const { data, error, reload } = useTuneloreFeed(concertsApi.stats);
+  if (error)
+    return (
+      <RadarEmpty
+        text="Could not load your concert stats."
+        action={<Button onClick={reload}>Retry</Button>}
+      />
+    );
   if (data === null) return <Loader />;
   if (data === false) return <RadarEmpty text="No concerts you went to yet." />;
   const max = Math.max(...data.perYear.map((y) => y.count));

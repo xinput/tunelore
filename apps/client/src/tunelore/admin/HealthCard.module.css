@@ -49,11 +49,16 @@
 
 /* Amber: stopped by Spotify's rate limit, not failing. */
 .dotPaused {
-  background: #e0a63a;
+  background: var(--tl-warn);
 }
 
 .paused {
-  color: #e0a63a;
+  color: var(--tl-warn);
+  font-size: 0.9em;
+}
+
+.ok {
+  color: var(--tl-text-muted);
   font-size: 0.9em;
 }
 

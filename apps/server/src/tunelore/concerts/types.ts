@@ -76,6 +76,11 @@ export interface ConcertEvent {
   setlistsLastUpdated: Date | null;
   /** concertarchives page a manual event was filled from, or "". */
   sourceUrl: string;
+  /**
+   * User who added a manual event; only they edit it. null = provider event
+   * or a manual event from before this field (any user tracking it edits).
+   */
+  createdBy?: Types.ObjectId | null;
 }
 
 /** A user's own concert entry (`tl_concerts`); repeats are separate rows. */

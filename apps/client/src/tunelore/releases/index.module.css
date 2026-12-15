@@ -11,3 +11,28 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Touch screens: a 44px tap area around the small filter chips, same look */
+@media (pointer: coarse) {
+  .toolbar {
+    gap: 20px;
+  }
+
+  .chips {
+    row-gap: 20px;
+  }
+
+  .chips :global(.MuiChip-clickable) {
+    position: relative;
+    overflow: visible;
+  }
+
+  .chips :global(.MuiChip-clickable)::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 44px;
+    min-width: 44px;
+    transform: translateY(-50%);
+  }
+}

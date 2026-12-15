@@ -10,6 +10,7 @@ import type { TlSettings } from "../models";
 import { runReleaseSync } from "../releases";
 import { getSettings, isWeeklyDue, setWeeklyState } from "../settings";
 import { ignoredArtists } from "../untracked";
+import { userTimezone } from "../wrapped/period";
 import { createDeezerClient, type DeezerClient } from "./deezer";
 import { createLastfmClient, type LastfmClient } from "./lastfm";
 import { mixWeekly } from "./mix";
@@ -180,7 +181,10 @@ export async function runWeeklyBuild(
   for (const user of users) {
     try {
       const { weekly } = await getSettings(user._id);
-      if ("onlyDue" in options && !isWeeklyDue(weekly, now)) {
+      if (
+        "onlyDue" in options &&
+        !isWeeklyDue(weekly, now, userTimezone(user))
+      ) {
         continue;
       }
       await buildForUser(user._id, weekly, deps, now);

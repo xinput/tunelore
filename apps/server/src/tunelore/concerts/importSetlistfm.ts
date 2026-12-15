@@ -4,9 +4,11 @@
  */
 import type { Types } from "mongoose";
 
+import { UserModel } from "../../database/Models";
 import { logger } from "../../tools/logger";
 import { ConcertEventModel, ConcertModel, SettingsModel } from "../models";
 import { getSettings } from "../settings";
+import { userTimezone } from "../wrapped/period";
 import { serverTimezone } from "./env";
 import {
   getSetlistfmClient,
@@ -16,7 +18,8 @@ import {
 } from "./setlistfm";
 import { fromSetlistfmBill } from "./snapshot";
 import { trackConcert } from "./store";
-import { cityKey } from "./text";
+import { cityKey, venueKey } from "./text";
+import type { ConcertEvent } from "./types";
 
 /** 2000 attended setlists. */
 const MAX_PAGES = 100;
@@ -44,10 +47,26 @@ function groups(
   return [...out.values()];
 }
 
+type Tracked = Pick<ConcertEvent, "key" | "venueName" | "city" | "isFestival">;
+
+/**
+ * Whether a tracked event on the same date and in the same city is the same
+ * show. Different venues are different shows; a festival (stages differ),
+ * an unnamed venue, or one venue name containing the other ("Underground"
+ * vs "Underground Club") count as the same, so a show is rather skipped
+ * with a warning than tracked twice.
+ */
+function sameShow(a: Tracked, b: Tracked): boolean {
+  if (a.isFestival || b.isFestival) return true;
+  const [va] = venueKey(a.venueName, a.city);
+  const [vb] = venueKey(b.venueName, b.city);
+  return !va || !vb || va.includes(vb) || vb.includes(va);
+}
+
 /**
  * One completed concert per attended show. A show the user already tracks
- * under another id (same date and city) is skipped with a warning; one
- * already imported is skipped silently.
+ * under another id (same date, city and venue, see sameShow) is skipped
+ * with a warning; one already imported is skipped silently.
  */
 export async function importAttended(
   userId: Types.ObjectId,
@@ -83,18 +102,22 @@ export async function importAttended(
   const keys = await ConcertModel.distinct("eventKey", { userId });
   const events = await ConcertEventModel.find(
     { key: { $in: keys } },
-    { key: 1, date: 1, city: 1 },
+    { key: 1, date: 1, city: 1, venueName: 1, isFestival: 1 },
   ).lean();
-  const tracked = new Map(
-    events.map((e) => [`${e.date}|${cityKey(e.city)}`, e.key]),
-  );
+  /** Tracked events by date and city. */
+  const tracked = new Map<string, Tracked[]>();
+  const add = (date: string, e: Tracked) => {
+    const at = `${date}|${cityKey(e.city)}`;
+    tracked.set(at, [...(tracked.get(at) ?? []), e]);
+  };
+  for (const e of events) add(e.date, e);
 
   for (const g of groups(raws)) {
     const snapshot = { ...fromSetlistfmBill(g.raws), isFestival: g.festival };
-    const at = `${snapshot.date}|${cityKey(snapshot.city)}`;
-    const other = tracked.get(at);
-    if (other === snapshot.key) continue;
-    if (other) {
+    const there =
+      tracked.get(`${snapshot.date}|${cityKey(snapshot.city)}`) ?? [];
+    if (there.some((e) => e.key === snapshot.key)) continue;
+    if (there.some((e) => sameShow(e, snapshot))) {
       result.skipped++;
       result.warnings.push(
         `${snapshot.title} on ${snapshot.date}: already tracked`,
@@ -102,7 +125,7 @@ export async function importAttended(
       continue;
     }
     await trackConcert(userId, snapshot, now, tz);
-    tracked.set(at, snapshot.key);
+    add(snapshot.date, snapshot);
     result.imported++;
   }
   await getSettings(userId); // creates the settings document when missing
@@ -128,12 +151,9 @@ export async function runScheduledSetlistfmImports(
     const { concerts } = await getSettings(userId);
     if (!concerts.setlistfmUsername) continue;
     try {
-      await importAttended(
-        userId,
-        concerts.setlistfmUsername,
-        now,
-        serverTimezone(),
-      );
+      const user = await UserModel.findById(userId, { settings: 1 }).lean();
+      const tz = user ? userTimezone(user) : serverTimezone();
+      await importAttended(userId, concerts.setlistfmUsername, now, tz);
     } catch (e) {
       logger.warn(
         `[tunelore] setlist.fm import for ${String(userId)} failed`,

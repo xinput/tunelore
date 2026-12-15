@@ -21,7 +21,13 @@ const DOT: Record<Tone, string> = {
   bad: s.dotBad,
 };
 /** Bar and legend colors of the request sources, in bySource order. */
-const SOURCE_COLORS = ["#00e5ab", "#3b82f6", "#e0a63a", "#b07cf0", "#848c99"];
+const SOURCE_COLORS = [
+  "var(--tl-teal)",
+  "var(--tl-blue)",
+  "var(--tl-warn)",
+  "var(--tl-violet)",
+  "var(--tl-text-faint)",
+];
 
 const n = (v: number) => v.toLocaleString();
 
@@ -42,6 +48,7 @@ function EntryRow({ entry }: { entry: HealthEntryDto }) {
     <li className={s.row}>
       <span
         className={DOT[tone]}
+        role="img"
         aria-label={failing ? "Failing" : paused ? "Paused" : "OK"}
       />
       <div className={s.rowText}>
@@ -51,6 +58,11 @@ function EntryRow({ entry }: { entry: HealthEntryDto }) {
             {entry.lastSuccessAt ? relativeTime(entry.lastSuccessAt) : "never"}
           </span>
         </div>
+        {tone === "ok" && (
+          <span className={s.ok} aria-hidden="true">
+            OK
+          </span>
+        )}
         {paused && (
           <span className={s.paused}>Waiting for the Spotify rate limit</span>
         )}
@@ -283,7 +295,7 @@ export default function HealthCard() {
     <TitleCard title="Health">
       <div className={s.root}>
         <div className={`${s.banner} ${s[`banner_${status.tone}`]}`}>
-          <span className={DOT[status.tone]} />
+          <span className={DOT[status.tone]} aria-hidden="true" />
           <span className={s.bannerTitle}>{status.title}</span>
         </div>
         <SpotifySection spotify={report.spotify} />

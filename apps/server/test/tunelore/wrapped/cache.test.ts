@@ -67,6 +67,15 @@ describe("getWrapped", () => {
     expect((await getWrapped(u, 2025, NOW)).totalPlays).toBe(2);
   });
 
+  it("recomputes a past year after a timezone change", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    const utc = await getWrapped(u, 2025, NOW);
+    u.settings.timezone = "Asia/Tokyo";
+    const moved = await getWrapped(u, 2025, NOW);
+    expect(moved.start).not.toBe(utc.start);
+  });
+
   it("recomputes after a version bump", async () => {
     const u = await user();
     await play(u, "2025-03-01T10:00:00Z");

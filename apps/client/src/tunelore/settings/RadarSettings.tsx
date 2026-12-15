@@ -80,7 +80,7 @@ function TextSetting({ label, value, onCommit }: TextSettingProps) {
 
 export default function RadarSettings() {
   const dispatch = useAppDispatch();
-  const { data, error } = useTuneloreFeed(tuneloreApi.settings);
+  const { data, error, reload } = useTuneloreFeed(tuneloreApi.settings);
   const ignored = useTuneloreFeed(tuneloreApi.untrackedArtists);
   const [resp, setResp] = useState<SettingsResponse | null>(null);
   const [pushOn, setPushOn] = useState(false);
@@ -105,6 +105,7 @@ export default function RadarSettings() {
     return (
       <TitleCard title="Radar">
         <Text size="normal">Could not load Radar settings.</Text>
+        <Button onClick={reload}>Retry</Button>
       </TitleCard>
     );
   }
@@ -232,6 +233,15 @@ export default function RadarSettings() {
         }),
       );
     } catch (e) {
+      if (axios.isAxiosError(e) && e.response?.status === 409) {
+        dispatch(
+          alertMessage({
+            level: "info",
+            message: "A sync is already running.",
+          }),
+        );
+        return;
+      }
       console.error(e);
       dispatch(
         alertMessage({ level: "error", message: "Could not start sync" }),
@@ -252,12 +262,12 @@ export default function RadarSettings() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const round = (n: number) => Math.round(n * 10000) / 10000;
-        save({
+        void save({
           events: {
             lat: round(pos.coords.latitude),
             lon: round(pos.coords.longitude),
           },
-        }).catch(console.error);
+        });
       },
       () =>
         dispatch(
@@ -323,9 +333,9 @@ export default function RadarSettings() {
               size="small"
               value={settings.releases.intervalHours}
               onChange={(e) => {
-                save({
+                void save({
                   releases: { intervalHours: e.target.value as IntervalHours },
-                }).catch(console.error);
+                });
               }}>
               {INTERVALS.map((i) => (
                 <MenuItem key={i.value} value={i.value}>
@@ -352,7 +362,7 @@ export default function RadarSettings() {
             <Switch
               checked={settings.notify.releases}
               onChange={(_, checked) => {
-                save({ notify: { releases: checked } }).catch(console.error);
+                void save({ notify: { releases: checked } });
               }}
             />
           }
@@ -363,7 +373,7 @@ export default function RadarSettings() {
             <Switch
               checked={settings.notify.events}
               onChange={(_, checked) => {
-                save({ notify: { events: checked } }).catch(console.error);
+                void save({ notify: { events: checked } });
               }}
             />
           }
@@ -469,9 +479,9 @@ export default function RadarSettings() {
               size="small"
               value={settings.events.intervalHours}
               onChange={(e) => {
-                save({
+                void save({
                   events: { intervalHours: e.target.value as IntervalHours },
-                }).catch(console.error);
+                });
               }}>
               {INTERVALS.map((i) => (
                 <MenuItem key={i.value} value={i.value}>
@@ -494,9 +504,7 @@ export default function RadarSettings() {
             <Switch
               checked={settings.events.fallbackProviders}
               onChange={(_, checked) => {
-                save({ events: { fallbackProviders: checked } }).catch(
-                  console.error,
-                );
+                void save({ events: { fallbackProviders: checked } });
               }}
             />
           }

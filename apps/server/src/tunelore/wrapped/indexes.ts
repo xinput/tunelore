@@ -15,4 +15,9 @@ export async function ensureWrappedIndexes(): Promise<void> {
     { owner: 1, artistIds: 1, played_at: 1 },
     { name: "tl_owner_artists_played" },
   );
+  // Import dedupe: a stored play of the same track around the same time.
+  await InfosModel.collection.createIndex(
+    { owner: 1, id: 1, played_at: 1 },
+    { name: "tl_owner_track_played" },
+  );
 }

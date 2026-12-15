@@ -6,6 +6,7 @@ vi.mock("../../src/tools/misc", async (importOriginal) => ({
   wait: async () => {},
 }));
 
+import { HttpError } from "../../src/tools/apis/queueHttpClient";
 import {
   SpotifyAPI,
   type SpotifyAlbumItem,
@@ -20,6 +21,7 @@ import {
 import {
   TRACK_BACKFILL_PER_SYNC,
   lookbackDate,
+  releaseDateEnd,
   runReleaseSync,
   toRelease,
   withCredits,
@@ -149,6 +151,15 @@ describe("SpotifyAPI.artistAlbums", () => {
       "/artists/art/albums?include_groups=single&limit=20&market=from_token",
     ]);
     expect(items.map((i) => i.id)).toEqual(["a1", "s1"]);
+  });
+});
+
+describe("releaseDateEnd", () => {
+  it("pads year and year-month dates to the end of the period", () => {
+    expect(releaseDateEnd("2026")).toBe("2026-12-31");
+    expect(releaseDateEnd("2026-12")).toBe("2026-12-31");
+    expect(releaseDateEnd("2028-02")).toBe("2028-02-29");
+    expect(releaseDateEnd("2026-11-05")).toBe("2026-11-05");
   });
 });
 
@@ -360,6 +371,82 @@ describe("runReleaseSync", () => {
     expect(notifier.mock.calls[0]![2].map((r: Release) => r.id)).toEqual([
       "r1",
     ]);
+  });
+
+  it("keeps year and year-month dates of the lookback period", async () => {
+    await makeUser();
+    const spotify = {
+      followedArtists: async () => [{ id: "a", name: "A" }],
+      artistAlbums: async () => [
+        album("year", { release_date: "2026" }),
+        album("month", { release_date: "2026-07" }),
+        album("old-month", { release_date: "2026-06" }),
+      ],
+    };
+    await runReleaseSync({
+      spotifyFor: () => spotify as unknown as ReleaseSpotify,
+      notifier: vi.fn(),
+      now: () => NOW,
+    });
+    // Lookback without a previous sync: 2026-07-01.
+    expect((await ReleaseModel.distinct("id")).sort()).toEqual([
+      "month",
+      "year",
+    ]);
+  });
+
+  describe("lookback after an incomplete run", () => {
+    const LAST = new Date("2026-09-20T08:00:00Z");
+    const artists = [
+      { id: "a", name: "A" },
+      { id: "b", name: "B" },
+    ];
+
+    it("keeps lastSyncAt when a block stops the artist loop", async () => {
+      const u = await makeUser();
+      await setReleasesSyncedAt(u._id, LAST);
+      let blocked = false;
+      await runReleaseSync({
+        spotifyFor: () =>
+          ({
+            followedArtists: async () => artists,
+            artistAlbums: async () => {
+              blocked = true;
+              return [album("x")];
+            },
+          }) as unknown as ReleaseSpotify,
+        notifier: vi.fn(),
+        now: () => NOW,
+        blocked: () => blocked,
+      });
+      expect((await getSettings(u._id)).releases.lastSyncAt).toEqual(LAST);
+      expect((await getGlobal()).releasesCheckedAt).toBeNull();
+    });
+
+    it("keeps lastSyncAt when an artist fails, but not for an artist gone from Spotify", async () => {
+      const u = await makeUser();
+      await setReleasesSyncedAt(u._id, LAST);
+      const run = (error: Error) =>
+        runReleaseSync({
+          spotifyFor: () =>
+            ({
+              followedArtists: async () => artists,
+              artistAlbums: async (id: string) => {
+                if (id === "b") throw error;
+                return [album("x")];
+              },
+            }) as unknown as ReleaseSpotify,
+          notifier: vi.fn(),
+          now: () => NOW,
+        });
+      await run(new Error("socket hang up"));
+      expect((await getSettings(u._id)).releases.lastSyncAt).toEqual(LAST);
+      await run(
+        new HttpError({ status: 404, statusText: "Not Found", body: "" }),
+      );
+      expect((await getSettings(u._id)).releases.lastSyncAt).toEqual(NOW);
+      expect((await getGlobal()).releasesCheckedAt).toEqual(NOW);
+    });
   });
 
   describe("every artist fetch fails", () => {
@@ -606,10 +693,10 @@ describe("track credits", () => {
     ).toBeUndefined();
   });
 
-  it("keeps the release credits when the track lookup fails", async () => {
+  it("keeps the release credits when the release is gone from Spotify", async () => {
     await makeUser();
     const albumTracks = vi.fn(async () => {
-      throw new Error("gone");
+      throw new HttpError({ status: 404, statusText: "Not Found", body: "" });
     });
     await sync({ artistAlbums: async () => [oneByOne], albumTracks });
     expect(await ReleaseModel.findOne({ id: "obo" }).lean()).toMatchObject({
@@ -617,6 +704,17 @@ describe("track credits", () => {
       artistName: "We Came As Romans",
       trackArtists: [],
     });
+  });
+
+  it("retries the track lookup later after a server or network error", async () => {
+    await makeUser();
+    const albumTracks = vi.fn(async () => {
+      throw new HttpError({ status: 503, statusText: "Unavailable", body: "" });
+    });
+    await sync({ artistAlbums: async () => [oneByOne], albumTracks });
+    const stored = await ReleaseModel.findOne({ id: "obo" }).lean();
+    expect(stored).toMatchObject({ artistIds: ["wcar"] });
+    expect(stored?.trackArtists).toBeUndefined();
   });
 
   it("skips track lookups while Spotify blocks every call", async () => {

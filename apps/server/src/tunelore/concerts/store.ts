@@ -1,7 +1,10 @@
 /** Tracked concerts: the shared event snapshot plus each user's own entries. */
 import type { Types } from "mongoose";
 
+import { UserModel } from "../../database/Models";
 import { ConcertEventModel, ConcertModel } from "../models";
+import { userTimezone } from "../wrapped/period";
+import { serverTimezone } from "./env";
 import type { ManualEdit } from "./manual";
 import { isStageName } from "./setlistfm";
 import {
@@ -9,6 +12,7 @@ import {
   fromManual,
   lastDay,
   localDate,
+  localInstant,
   type Snapshot,
 } from "./snapshot";
 import type { ConcertEntry, ConcertEvent, Setlists } from "./types";
@@ -65,18 +69,26 @@ export async function trackConcert(
   const event = await upsertEvent(s);
   const defaults = defaultEntry(event, now, tz);
   const filter = { userId, eventKey: event.key, startDate: defaults.startDate };
-  const entry = await ConcertModel.findOneAndUpdate(
-    filter,
-    {
-      $setOnInsert: {
-        ...filter,
-        status: defaults.status,
-        endDate: defaults.endDate,
+  try {
+    const entry = await ConcertModel.findOneAndUpdate(
+      filter,
+      {
+        $setOnInsert: {
+          ...filter,
+          status: defaults.status,
+          endDate: defaults.endDate,
+        },
       },
-    },
-    { upsert: true, new: true, lean: true },
-  );
-  return entry as ConcertEntry;
+      { upsert: true, new: true, lean: true },
+    );
+    return entry as ConcertEntry;
+  } catch (e) {
+    // A concurrent request inserted the same entry first
+    if ((e as { code?: number }).code !== 11000) throw e;
+    const entry = await ConcertModel.findOne(filter).lean<ConcertEntry>();
+    if (!entry) throw e;
+    return entry;
+  }
 }
 
 export async function updateEntry(
@@ -142,16 +154,47 @@ export async function getDetail(
   return { event, entries, posterUrl: posterUrl(event) };
 }
 
+/*
+ * Setlists are keyed by act name, which can contain "." or start with "$"
+ * ("Mr. Bungle", "$uicideboy$"), so they cannot be addressed by dotted
+ * paths. The writes below are update pipelines instead: they change single
+ * acts inside the stored object in one atomic update, so they do not undo
+ * a setlist sync that wrote in between, as a read-then-$set would.
+ */
+
+/** The stored setlists without the acts `keep` rejects (`$$this` is {k, v}). */
+function filterSetlists(keep: object) {
+  return {
+    $arrayToObject: {
+      $filter: {
+        input: { $objectToArray: { $ifNull: ["$setlists", {}] } },
+        cond: keep,
+      },
+    },
+  };
+}
+
 /** "Not part of this event": hide a festival stage and drop its setlists. */
 export async function hideStage(key: string, venueId: string): Promise<void> {
-  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
-  if (!event) return;
-  const setlists = Object.fromEntries(
-    Object.entries(event.setlists).filter(([, s]) => s.venue_id !== venueId),
-  );
+  const id = { $literal: venueId };
+  const hidden = { $ifNull: ["$hiddenVenues", []] };
   await ConcertEventModel.updateOne(
     { key },
-    { $addToSet: { hiddenVenues: venueId }, $set: { setlists } },
+    [
+      {
+        $set: {
+          hiddenVenues: {
+            $cond: [
+              { $in: [id, hidden] },
+              hidden,
+              { $concatArrays: [hidden, [id]] },
+            ],
+          },
+          setlists: filterSetlists({ $ne: ["$$this.v.venue_id", id] }),
+        },
+      },
+    ],
+    { updatePipeline: true },
   );
 }
 
@@ -203,16 +246,87 @@ export async function addProbableSetlists(
   key: string,
   setlists: Setlists,
 ): Promise<void> {
-  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
-  if (!event) return;
-  const added = Object.entries(setlists).filter(
-    ([act]) => !event.setlists[act],
-  );
-  if (added.length === 0) return;
-  await ConcertEventModel.updateOne(
-    { key },
-    { $set: { setlists: { ...event.setlists, ...Object.fromEntries(added) } } },
-  );
+  const acts = Object.entries(setlists);
+  if (acts.length === 0) return;
+  // Each act is set only when the stored setlists have none for it
+  let merged: object = { $ifNull: ["$setlists", {}] };
+  for (const [act, setlist] of acts) {
+    const field = { $literal: act };
+    merged = {
+      $setField: {
+        field,
+        input: merged,
+        value: {
+          $ifNull: [
+            { $getField: { field, input: "$setlists" } },
+            { $literal: setlist },
+          ],
+        },
+      },
+    };
+  }
+  await ConcertEventModel.updateOne({ key }, [{ $set: { setlists: merged } }], {
+    updatePipeline: true,
+  });
+}
+
+const DAY_MS = 86_400_000;
+
+/** Days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+}
+
+/** The same local wall-clock time `days` later in `tz`. */
+function shiftLocal(at: Date, days: number, tz: string): Date {
+  const date = new Date(Date.parse(localDate(at, tz)) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(at);
+  return localInstant(date, time, tz);
+}
+
+/**
+ * Entries of a moved event move with it: the start by the change of the
+ * first day, the end by the change of the last day, each at the same local
+ * time in the owner's timezone. Planned entries have no dates to move.
+ */
+async function moveEntries(
+  key: string,
+  before: Pick<ConcertEvent, "date" | "endDate">,
+  after: Pick<ConcertEvent, "date" | "endDate">,
+): Promise<void> {
+  const startDays = daysBetween(before.date, after.date);
+  const endDays = daysBetween(lastDay(before), lastDay(after));
+  if (startDays === 0 && endDays === 0) return;
+  const entries = await ConcertModel.find({
+    eventKey: key,
+    $or: [{ startDate: { $ne: null } }, { endDate: { $ne: null } }],
+  }).lean<ConcertEntry[]>();
+  if (entries.length === 0) return;
+  const users = await UserModel.find(
+    { _id: { $in: entries.map((e) => e.userId) } },
+    { settings: 1 },
+  ).lean();
+  const tzOf = new Map(users.map((u) => [String(u._id), userTimezone(u)]));
+  for (const entry of entries) {
+    const tz = tzOf.get(String(entry.userId)) ?? serverTimezone();
+    await ConcertModel.updateOne(
+      { _id: entry._id },
+      {
+        $set: {
+          startDate:
+            entry.startDate && shiftLocal(entry.startDate, startDays, tz),
+          endDate: entry.endDate && shiftLocal(entry.endDate, endDays, tz),
+        },
+      },
+    );
+  }
 }
 
 /**
@@ -227,31 +341,40 @@ export async function editManualEvent(
   if (!event) return "not-found";
   if (event.source !== "manual") return "not-manual";
   const next = fromManual(input, key);
-  const acts = new Set(next.artists.map((a) => a.name));
-  const setlists = Object.fromEntries(
-    Object.entries(event.setlists).filter(
-      ([act, s]) => !s.probable || acts.has(act),
-    ),
-  );
+  const acts = next.artists.map((a) => a.name);
   const moved =
     next.date !== event.date ||
     next.endDate !== event.endDate ||
     next.venueName !== event.venueName;
-  return (await ConcertEventModel.findOneAndUpdate(
+  const fields = {
+    title: next.title,
+    date: next.date,
+    endDate: next.endDate,
+    venueName: next.venueName,
+    city: next.city,
+    isFestival: next.isFestival,
+    artists: next.artists,
+    ...(moved ? { setlistfmVenueId: "" } : {}),
+  };
+  const updated = (await ConcertEventModel.findOneAndUpdate(
     { key },
-    {
-      $set: {
-        title: next.title,
-        date: next.date,
-        endDate: next.endDate,
-        venueName: next.venueName,
-        city: next.city,
-        isFestival: next.isFestival,
-        artists: next.artists,
-        setlists,
-        ...(moved ? { setlistfmVenueId: "" } : {}),
+    [
+      {
+        $set: {
+          ...Object.fromEntries(
+            Object.entries(fields).map(([k, v]) => [k, { $literal: v }]),
+          ),
+          setlists: filterSetlists({
+            $or: [
+              { $ne: ["$$this.v.probable", true] },
+              { $in: ["$$this.k", { $literal: acts }] },
+            ],
+          }),
+        },
       },
-    },
-    { new: true, lean: true },
+    ],
+    { new: true, lean: true, updatePipeline: true },
   )) as ConcertEvent;
+  await moveEntries(key, event, next);
+  return updated;
 }

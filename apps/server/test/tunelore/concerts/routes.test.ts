@@ -225,15 +225,22 @@ describe("concert routes", () => {
     ).toBe(404);
   });
 
-  it("refresh returns 429 within 5 minutes", async () => {
-    const { cookie } = await login();
+  it("refresh needs a tracked event and returns 429 within 5 minutes", async () => {
+    const { user, cookie } = await login();
     await ConcertEventModel.create(
       eventDoc("eventim:1", { setlistsCheckedAt: new Date() }),
     );
-    const r = await request(app)
-      .post("/tunelore/concerts/events/eventim:1/refresh")
-      .set("Cookie", cookie);
-    expect(r.status).toBe(429);
+    const refresh = () =>
+      request(app)
+        .post("/tunelore/concerts/events/eventim:1/refresh")
+        .set("Cookie", cookie);
+    expect((await refresh()).status).toBe(404);
+    await ConcertModel.create({
+      userId: user._id,
+      eventKey: "eventim:1",
+      status: "planning",
+    });
+    expect((await refresh()).status).toBe(429);
   });
 
   it("hide-stage needs a tracked event", async () => {
@@ -614,6 +621,64 @@ describe("manual concerts", () => {
       status: "completed",
     });
     expect((await put(cookie, "setlistfm:v_2010-04-14")).status).toBe(400);
+  });
+
+  it("only the creator changes a shared manual event", async () => {
+    const a = await login();
+    const b = await login();
+    await post(a.cookie, body);
+    // b tracks it too and brings another probable setlist
+    await post(b.cookie, {
+      ...body,
+      probableSetlists: [{ ...body.probableSetlists[0], act: "Face" }],
+    });
+    const created = await ConcertEventModel.findOne({ key: KEY }).lean();
+    expect(String(created!.createdBy)).toBe(String(a.user._id));
+    expect(created!.setlists["Face"]).toBeUndefined();
+
+    const edit = { ...body, title: "Hijacked" };
+    delete (edit as Partial<typeof body>).sourceUrl;
+    delete (edit as Partial<typeof body>).probableSetlists;
+    const events = `/tunelore/concerts/events/${KEY}`;
+    const tries = (c: string) => [
+      request(app).put(`${events}/manual`).set("Cookie", c).send(edit),
+      request(app)
+        .put(`${events}/festival`)
+        .set("Cookie", c)
+        .send({ name: "Hijacked" }),
+      request(app).delete(`${events}/festival`).set("Cookie", c),
+      request(app)
+        .post(`${events}/hide-stage`)
+        .set("Cookie", c)
+        .send({ venueId: "v" }),
+    ];
+    for (const r of await Promise.all(tries(b.cookie)))
+      expect(r.status).toBe(403);
+    expect((await ConcertEventModel.findOne({ key: KEY }).lean())!.title).toBe(
+      body.title,
+    );
+    for (const r of await Promise.all(tries(a.cookie)))
+      expect(r.status).toBeLessThan(300);
+  });
+
+  it("a manual event without a creator is edited by any user tracking it", async () => {
+    const a = await login();
+    const b = await login();
+    await post(a.cookie, body);
+    await post(b.cookie, body);
+    await ConcertEventModel.updateOne(
+      { key: KEY },
+      { $unset: { createdBy: 1 } },
+    );
+    const edit = { ...body, title: "Underground 2010" };
+    delete (edit as Partial<typeof body>).sourceUrl;
+    delete (edit as Partial<typeof body>).probableSetlists;
+    const r = await request(app)
+      .put(`/tunelore/concerts/events/${KEY}/manual`)
+      .set("Cookie", b.cookie)
+      .send(edit);
+    expect(r.status).toBe(200);
+    expect(r.body.title).toBe("Underground 2010");
   });
 });
 

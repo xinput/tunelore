@@ -1,6 +1,6 @@
 import { InfosModel } from "../../database/Models";
 import type { User } from "../../database/schemas/user";
-import { WrappedCacheModel } from "../models";
+import { WrappedCacheModel, type WrappedCache } from "../models";
 import { buildWrapped } from "./build";
 import { wrappedConcerts } from "./concerts";
 import { userTimezone, yearRange } from "./period";
@@ -29,23 +29,26 @@ export async function getWrapped(
 /**
  * The play-based part of a Wrapped year, from `tl_wrapped` when still valid. A past year
  * stays valid while its play count is unchanged (an import into an old year
- * makes it stale); the current year for 6 hours. A year without plays
- * throws NoPlaysError and is not stored.
+ * makes it stale); the current year for 6 hours. A timezone change makes
+ * either stale: the year's bounds and every local time move. A year without
+ * plays throws NoPlaysError and is not stored.
  */
 export async function getWrappedYear(
   user: User,
   year: number,
   now = new Date(),
 ): Promise<WrappedYear> {
-  const { start, end, partial } = yearRange(year, userTimezone(user), now);
+  const timezone = userTimezone(user);
+  const { start, end, partial } = yearRange(year, timezone, now);
   const cached = await WrappedCacheModel.findOne({
     userId: user._id,
     year,
-  }).lean();
+  }).lean<WrappedCache>();
   // An entry from while the year was running is stale once it has ended.
   const usable =
     cached &&
     cached.version === WRAPPED_DATA_VERSION &&
+    cached.timezone === timezone &&
     cached.data.partial === partial;
   if (
     usable &&
@@ -67,7 +70,13 @@ export async function getWrappedYear(
   await WrappedCacheModel.updateOne(
     { userId: user._id, year },
     {
-      $set: { version: WRAPPED_DATA_VERSION, playCount, data, computedAt: now },
+      $set: {
+        version: WRAPPED_DATA_VERSION,
+        playCount,
+        data,
+        computedAt: now,
+        timezone,
+      },
     },
     { upsert: true },
   );

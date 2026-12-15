@@ -188,6 +188,8 @@ export interface WrappedCache {
   playCount: number;
   data: WrappedYear;
   computedAt: Date;
+  /** Timezone the year was computed in; another timezone makes it stale. */
+  timezone?: string;
 }
 
 /** The "Tunelore Top <year>" playlist of a user. */
@@ -430,6 +432,7 @@ const wrappedCacheSchema = new Schema<WrappedCache>({
   playCount: { type: Number, required: true },
   data: { type: Schema.Types.Mixed, required: true },
   computedAt: { type: Date, required: true },
+  timezone: { type: String },
 });
 wrappedCacheSchema.index({ userId: 1, year: 1 }, { unique: true });
 
@@ -546,6 +549,7 @@ const concertEventSchema = new Schema<ConcertEvent>(
     setlistsCheckedAt: { type: Date, default: null },
     setlistsLastUpdated: { type: Date, default: null },
     sourceUrl: { type: String, default: "" },
+    createdBy: { type: Schema.Types.ObjectId, default: null },
   },
   { minimize: false },
 );
@@ -597,6 +601,12 @@ export interface TlPendingPlay {
   artistName: string;
   /** From the export; becomes the play's exact msPlayed. */
   msPlayed?: number;
+  /** Other versions of the track; a stored play of one is a duplicate. */
+  sameAs?: string[];
+  /** Failed lookups of the track; at MAX_TRACK_ATTEMPTS it is parked. */
+  attempts?: number;
+  /** The track is not looked up again before this (after a failed lookup). */
+  retryAfter?: Date;
 }
 
 const pendingPlaySchema = new Schema<TlPendingPlay>({
@@ -606,6 +616,9 @@ const pendingPlaySchema = new Schema<TlPendingPlay>({
   trackName: { type: String, default: "" },
   artistName: { type: String, default: "" },
   msPlayed: { type: Number },
+  sameAs: { type: [String], default: undefined },
+  attempts: { type: Number },
+  retryAfter: { type: Date },
 });
 pendingPlaySchema.index(
   { owner: 1, trackId: 1, playedAt: 1 },
@@ -619,6 +632,27 @@ export const PendingPlayModel = model(
 );
 
 export const HealthModel = model("TlHealth", healthSchema, "tl_health");
+
+/**
+ * Spotify requests of the history import, counted per bucket of time, so the
+ * import's hourly and daily budget survives a restart (pendingPlays.ts).
+ */
+export interface TlImportRequests {
+  /** Start of the bucket. */
+  at: Date;
+  count: number;
+}
+
+const importRequestsSchema = new Schema<TlImportRequests>({
+  at: { type: Date, required: true, unique: true },
+  count: { type: Number, required: true, default: 0 },
+});
+
+export const ImportRequestsModel = model(
+  "TlImportRequests",
+  importRequestsSchema,
+  "tl_import_requests",
+);
 
 export const tuneloreModels = [
   HealthModel,
@@ -639,6 +673,7 @@ export const tuneloreModels = [
   ConcertEventModel,
   ConcertModel,
   ConcertPosterModel,
+  ImportRequestsModel,
 ];
 
 /** Get-or-create the single `tl_global` document (atomic, race-free). */

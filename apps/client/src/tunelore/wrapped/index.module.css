@@ -16,6 +16,11 @@
   font-family: var(--tl-font-body);
 }
 
+/* The focus trap focuses the dialog itself on open; no ring around the page. */
+.overlay:focus {
+  outline: none;
+}
+
 .progress {
   display: flex;
   gap: 4px;
@@ -50,6 +55,25 @@
 
 .segmentPaused {
   animation-play-state: paused;
+}
+
+/* No auto-advance: the bar marks the current slide, dimmer than a seen one. */
+.segmentCurrent {
+  width: 100%;
+  opacity: 0.5;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.spinner {
+  color: var(--tl-teal);
 }
 
 @keyframes fill {

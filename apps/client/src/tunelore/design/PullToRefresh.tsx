@@ -10,6 +10,27 @@ import {
 
 import s from "./PullToRefresh.module.css";
 
+const OPEN_MODAL =
+  ".MuiDialog-root:not(.MuiModal-hidden), .MuiModal-root:not(.MuiModal-hidden)";
+
+/**
+ * A full reload would throw away an open dialog or a field being typed in,
+ * so no pull starts then.
+ */
+export function editingInProgress(
+  doc: Pick<Document, "querySelector" | "activeElement"> = document,
+): boolean {
+  if (doc.querySelector(OPEN_MODAL)) return true;
+  const el = doc.activeElement as HTMLElement | null;
+  if (!el) return false;
+  return (
+    el.tagName === "INPUT" ||
+    el.tagName === "TEXTAREA" ||
+    el.tagName === "SELECT" ||
+    el.isContentEditable === true
+  );
+}
+
 /** Pull down at the top of any page to reload the app (installed web apps have no native one). */
 export default function PullToRefresh() {
   const [pull, setPull] = useState(0);
@@ -26,7 +47,10 @@ export default function PullToRefresh() {
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
       start.current =
-        e.touches.length === 1 && t && canStartPull(e.target)
+        e.touches.length === 1 &&
+        t &&
+        canStartPull(e.target) &&
+        !editingInProgress()
           ? { x: t.clientX, y: t.clientY }
           : null;
     };
@@ -46,7 +70,7 @@ export default function PullToRefresh() {
     const onEnd = () => {
       if (!start.current) return;
       start.current = null;
-      if (pullRef.current >= PULL_THRESHOLD) {
+      if (pullRef.current >= PULL_THRESHOLD && !editingInProgress()) {
         setRefreshing(true);
         window.location.reload();
       } else {

@@ -21,4 +21,12 @@ describe("readImportFile", () => {
     await writeFile(join(dir, "packed"), gzipSync(json));
     expect(await readImportFile(join(dir, "packed"))).toBe(json);
   });
+
+  it("refuses a file that unpacks to more than the cap", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "import-"));
+    await writeFile(join(dir, "bomb"), gzipSync(Buffer.alloc(10_000)));
+    await expect(readImportFile(join(dir, "bomb"), 1000)).rejects.toThrow(
+      /unpacks to more than 1000 bytes/,
+    );
+  });
 });

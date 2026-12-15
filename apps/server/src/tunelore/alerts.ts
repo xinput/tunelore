@@ -84,11 +84,13 @@ export async function deliverNew(
 
   let sent = 0;
   if (settings.notify[key] && fresh.length > 0) {
-    sent = fresh.length;
     try {
       await notifier(userId, kind, fresh);
+      sent = fresh.length;
     } catch (e) {
+      // Not recorded, so the next sync sends them again.
       logger.error(`Tunelore: ${kind} notifier failed for ${userId}`, e);
+      return { baseline: false, sent: 0 };
     }
   }
   await writeLedger(userId, kind, fresh, "notified", now);

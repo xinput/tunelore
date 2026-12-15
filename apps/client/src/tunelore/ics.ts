@@ -36,8 +36,13 @@ export function icsTimes(datetime: string): { start: string; end: string } {
 
 const encoder = new TextEncoder();
 
-/** RFC 5545 line folding: at most 75 octets per line, continuation starts with a space. */
-export function foldLine(line: string): string {
+/**
+ * RFC 5545 line folding: at most 75 octets per line, continuation starts with
+ * a space. A raw CR or LF would end the property and start a forged one, so
+ * they are dropped (TEXT values have them escaped as "\\n" already).
+ */
+export function foldLine(raw: string): string {
+  const line = raw.replace(/[\r\n]/g, "");
   const parts: string[] = [];
   let current = "";
   let octets = 0;
@@ -62,7 +67,7 @@ function esc(text: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n?|\n/g, "\\n");
 }
 
 export function buildIcs(e: EventFeedItem): string {
@@ -77,7 +82,9 @@ export function buildIcs(e: EventFeedItem): string {
     .map((l) => esc(l as string))
     .join("\\n");
   const location = [e.venueName, e.venueCity].filter(Boolean).join(", ");
-  const url = e.ticketUrl || e.eventUrl;
+  const link = e.ticketUrl || e.eventUrl;
+  // URL is not TEXT and has no escaping: only a plain http(s) link goes in
+  const url = link && /^https?:\/\/\S+$/.test(link) ? link : null;
 
   return [
     "BEGIN:VCALENDAR",

@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 
 import { DateFormatter } from "../../services/date";
 import { formatEventDateTime, parseLocalDate } from "../dates";
+import { tokens } from "../design/tokens";
 import {
   type Artwork,
   BG_HEIGHT,
@@ -459,7 +460,7 @@ function Stars({ score }: { score: number }) {
       <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}>
         <defs>
           <linearGradient id="concert-card-half">
-            <stop offset="50%" stopColor="#f6c453" />
+            <stop offset="50%" stopColor={tokens.gold} />
             <stop offset="50%" stopColor="rgba(255,255,255,0.22)" />
           </linearGradient>
         </defs>
@@ -468,7 +469,7 @@ function Stars({ score }: { score: number }) {
         const v = stars - i;
         const fill =
           v >= 1
-            ? "#f6c453"
+            ? tokens.gold
             : v >= 0.5
               ? "url(#concert-card-half)"
               : "rgba(255,255,255,0.22)";

@@ -53,6 +53,36 @@ function parse(url: string): URL | null {
   }
 }
 
+/** Host names that resolve inside the server's network. */
+const INTERNAL_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".internal",
+  ".lan",
+  ".home",
+  ".home.arpa",
+  ".intranet",
+  ".corp",
+];
+
+/**
+ * The image behind a degoog proxy URL: https on the default port, no
+ * credentials, and a public DNS name. IP literals, single-label names (Docker
+ * service names like "mongo") and internal suffixes are refused, so degoog
+ * cannot be made to fetch the server's network for us.
+ */
+function isPublicImageUrl(target: string, degoog: URL): boolean {
+  const t = parse(target);
+  if (!t || t.protocol !== "https:" || t.port || t.username || t.password)
+    return false;
+  const host = t.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".") || host.startsWith("[")) return false;
+  // The URL parser has already normalised IPv4 forms like 0x7f.1
+  if (/^[\d.]+$/.test(host)) return false;
+  if (host === degoog.hostname.toLowerCase()) return false;
+  return !INTERNAL_SUFFIXES.some((s) => `.${host}`.endsWith(s));
+}
+
 export function isAllowedPosterUrl(
   url: string,
   degoogUrl: string | undefined = concertsEnv().degoogUrl,
@@ -61,7 +91,13 @@ export function isAllowedPosterUrl(
   if (!u) return false;
   const degoog = degoogUrl ? parse(degoogUrl) : null;
   if (degoog && u.protocol === degoog.protocol && u.host === degoog.host) {
-    return u.pathname === DEGOOG_PROXY_PATH;
+    // degoog fetches the `url` parameter, so that target is checked too
+    const targets = u.searchParams.getAll("url");
+    return (
+      u.pathname === DEGOOG_PROXY_PATH &&
+      targets.length === 1 &&
+      isPublicImageUrl(targets[0]!, degoog)
+    );
   }
   return (
     u.protocol === "https:" &&
