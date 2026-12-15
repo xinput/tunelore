@@ -371,6 +371,8 @@ export interface ConcertEventDto {
   title: string;
   /** Set while the user named the event as a festival. */
   originalTitle?: string | null;
+  /** Who added a shared manual event; only they may edit it. Unset on older events. */
+  createdBy?: string | null;
   date: string;
   endDate: string | null;
   time: string | null;

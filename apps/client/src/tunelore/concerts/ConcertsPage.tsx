@@ -67,7 +67,12 @@ export default function ConcertsPage() {
 }
 
 function NearYou() {
-  const { data: events, error, mutate } = useTuneloreFeed(tuneloreApi.events);
+  const {
+    data: events,
+    error,
+    reload,
+    mutate,
+  } = useTuneloreFeed(tuneloreApi.events);
   const [sort, setSort] = useState<Sort>("soonest");
 
   const visible = useMemo(() => {
@@ -112,7 +117,12 @@ function NearYou() {
         </div>
       )}
       {!events && !error && <Loader />}
-      {error && <RadarEmpty text="Could not load concerts." />}
+      {error && (
+        <RadarEmpty
+          text="Could not load concerts."
+          action={<Button onClick={reload}>Retry</Button>}
+        />
+      )}
       {events && events.length === 0 && (
         <RadarEmpty
           text="No concerts near you yet. Check your location and radius in Settings → Radar."

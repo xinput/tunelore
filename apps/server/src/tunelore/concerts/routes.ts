@@ -5,7 +5,7 @@ import {
   type Request,
   type Response,
 } from "express";
-import { isValidObjectId } from "mongoose";
+import { isValidObjectId, type Types } from "mongoose";
 import multer from "multer";
 import { z } from "zod";
 
@@ -185,6 +185,40 @@ async function tracks(req: Request, key: string): Promise<boolean> {
   );
 }
 
+/**
+ * Whether the user may change the shared event: they track it (else 404)
+ * and, for a manual event with a known creator, they created it (else 403).
+ * Answers the request and returns false when not allowed.
+ */
+async function mayEdit(
+  req: Request,
+  res: Response,
+  key: string,
+): Promise<boolean> {
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return false;
+  }
+  if (!isCreatorOrUnowned(req, await eventCreator(key))) {
+    res.status(403).send({ error: "Only the user who added it can change it" });
+    return false;
+  }
+  return true;
+}
+
+async function eventCreator(key: string) {
+  const e = await ConcertEventModel.findOne({ key }, { createdBy: 1 }).lean();
+  return e?.createdBy ?? null;
+}
+
+function isCreatorOrUnowned(
+  req: Request,
+  createdBy: Types.ObjectId | null,
+): boolean {
+  const { user } = req as LoggedRequest;
+  return !createdBy || createdBy.equals(user._id);
+}
+
 router.get("/", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.send(await listMine(user._id, new Date(), tzOf(req)));
@@ -245,11 +279,13 @@ router.post("/manual", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   const body = validate(req.body, manualSchema);
   const key = manualKey(body.sourceUrl);
-  const snapshot = fromManual(body, key);
+  const snapshot = { ...fromManual(body, key), createdBy: user._id };
   const now = new Date();
   const entry = await trackConcert(user._id, snapshot, now, tzOf(req));
-  // The event may exist already (another user added it first)
-  await addProbableSetlists(key, snapshot.setlists);
+  // The event may exist already (another user added it first); then only
+  // its creator adds setlists to it.
+  if (isCreatorOrUnowned(req, await eventCreator(key)))
+    await addProbableSetlists(key, snapshot.setlists);
   const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
   if (event) inBackground("setlists", () => syncEvent(event, now));
   res.send(entry);
@@ -331,6 +367,10 @@ router.get("/events/:key/forecast", logged, async (req, res) => {
 router.post("/events/:key/refresh", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
+  if (!(await tracks(req, key))) {
+    res.status(404).end();
+    return;
+  }
   const result = await refreshSetlists(key, new Date());
   if (result === "too-soon") res.status(429).send({ result });
   else if (result === "disabled") res.status(503).send({ result });
@@ -341,10 +381,7 @@ router.post("/events/:key/hide-stage", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
   const { venueId } = validate(req.body, hideStageSchema);
-  if (!(await tracks(req, key))) {
-    res.status(404).end();
-    return;
-  }
+  if (!(await mayEdit(req, res, key))) return;
   await hideStage(key, venueId);
   res.status(204).end();
 });
@@ -353,10 +390,7 @@ router.put("/events/:key/festival", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
   const { name } = validate(req.body, festivalSchema);
-  if (!(await tracks(req, key))) {
-    res.status(404).end();
-    return;
-  }
+  if (!(await mayEdit(req, res, key))) return;
   const event = await nameFestival(key, name);
   if (!event) {
     res.status(404).end();
@@ -372,10 +406,7 @@ router.put("/events/:key/festival", logged, async (req, res) => {
 router.delete("/events/:key/festival", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
-  if (!(await tracks(req, key))) {
-    res.status(404).end();
-    return;
-  }
+  if (!(await mayEdit(req, res, key))) return;
   const event = await unnameFestival(key);
   if (!event) res.status(404).end();
   else res.send(event);
@@ -385,10 +416,7 @@ router.put("/events/:key/manual", logged, async (req, res) => {
   const key = eventKey(req, res);
   if (!key) return;
   const body = validate(req.body, manualEditSchema);
-  if (!(await tracks(req, key))) {
-    res.status(404).end();
-    return;
-  }
+  if (!(await mayEdit(req, res, key))) return;
   const event = await editManualEvent(key, body);
   if (event === "not-found") {
     res.status(404).end();

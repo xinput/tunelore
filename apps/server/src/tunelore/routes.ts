@@ -47,7 +47,12 @@ import {
 import { initVapid, sendTest } from "./notifications";
 import { pendingPlayCount } from "./pendingPlays";
 import { ntfyUrlError } from "./publicUrl";
-import { triggerSync, triggerWeeklyBuild } from "./scheduler";
+import {
+  isSyncRunning,
+  isWeeklyBuildRunning,
+  triggerSync,
+  triggerWeeklyBuild,
+} from "./scheduler";
 import {
   getSettings,
   settingsPatchSchema,
@@ -316,12 +321,20 @@ router.delete("/artists/:id/untrack", logged, async (req, res) => {
 
 router.post("/sync", logged, (req, res) => {
   const { user } = req as LoggedRequest;
+  if (isSyncRunning(user._id)) {
+    res.status(409).send({ reason: "running" });
+    return;
+  }
   triggerSync(user._id).catch((e) => logger.error("Tunelore: sync failed", e));
   res.status(202).end();
 });
 
 router.post("/weekly/build", logged, (req, res) => {
   const { user } = req as LoggedRequest;
+  if (isWeeklyBuildRunning()) {
+    res.status(409).send({ reason: "running" });
+    return;
+  }
   triggerWeeklyBuild(user._id).catch((e) =>
     logger.error("Tunelore: weekly build failed", e),
   );

@@ -990,7 +990,7 @@ img.avatar {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #f6c453;
+  color: var(--tl-gold);
   font-size: 12px;
 }
 
@@ -1003,7 +1003,7 @@ img.avatar {
 
 .rowStars {
   display: flex;
-  color: #f6c453;
+  color: var(--tl-gold);
 }
 
 .rowPoster {
@@ -1031,7 +1031,7 @@ img.avatar {
   padding: 2px 0;
   border-radius: 0 0 8px 8px;
   background: rgba(11, 15, 20, 0.8);
-  color: #f6c453;
+  color: var(--tl-gold);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1167,6 +1167,26 @@ img.avatar {
   margin: 8px 0;
 }
 
+/* Touch screens: a 44px tap area around the filter chips, same look */
+@media (pointer: coarse) {
+  .sortPills {
+    row-gap: 12px;
+  }
+
+  .sortPills :global(.MuiChip-clickable) {
+    position: relative;
+    overflow: visible;
+  }
+
+  .sortPills :global(.MuiChip-clickable)::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
 .addConcert.addConcert {
   margin-left: auto;
   height: 32px;
@@ -1212,5 +1232,5 @@ img.avatar {
 
 .manualError {
   margin: 0;
-  color: var(--mui-palette-error-main, #d32f2f);
+  color: var(--tl-danger);
 }

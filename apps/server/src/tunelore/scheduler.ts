@@ -22,6 +22,7 @@ import { initVapid } from "./notifications";
 import {
   enrichPendingPlays,
   PENDING_PLAYS_EVERY_MINUTES,
+  restoreImportRequests,
 } from "./pendingPlays";
 import { backfillPlayedMs } from "./playedTime";
 import { runReleaseSync } from "./releases";
@@ -73,16 +74,18 @@ export function withLock(
       return;
     }
     running = true;
-    await lock.lock();
     let failure: unknown;
+    let locked = false;
     try {
+      await lock.lock();
+      locked = true;
       // Spotify requests of this run count under the job's name (Health).
       await (health ? requestBudget.run(health.key, job) : job());
     } catch (e) {
       failure = e ?? new Error("unknown error");
       logger.error("Tunelore: scheduled job failed", e);
     } finally {
-      lock.unlock();
+      if (locked) lock.unlock();
       running = false;
     }
     if (health) {
@@ -157,6 +160,11 @@ function weeklyDeps() {
 
 let weeklyRunning = false;
 
+/** True while a weekly build runs; a new one would be skipped. */
+export function isWeeklyBuildRunning(): boolean {
+  return weeklyRunning;
+}
+
 /**
  * Weekly playlist build: every due user, or one user on "Rebuild now". A build
  * that starts while another is running is skipped.
@@ -192,6 +200,11 @@ export async function triggerWeeklyBuild(
 /** Users with a "Sync now" in flight; a repeated tap is skipped, not queued. */
 const manualSyncs = new Set<string>();
 
+/** True while the user's "Sync now" runs; a new one would be skipped. */
+export function isSyncRunning(userId: Types.ObjectId): boolean {
+  return manualSyncs.has(userId.toString());
+}
+
 export async function triggerSync(userId?: Types.ObjectId): Promise<void> {
   if (userId) {
     const key = userId.toString();
@@ -214,19 +227,47 @@ export async function triggerSync(userId?: Types.ObjectId): Promise<void> {
   }
 }
 
+/** Played time of plays stored before it was tracked; holds off the import enrichment. */
+async function backfillPlayedTime(): Promise<void> {
+  await pendingPlaysLock.lock();
+  try {
+    const estimated = await backfillPlayedMs();
+    if (estimated > 0) {
+      logger.info(`Tunelore: estimated played time of ${estimated} plays`);
+    }
+  } catch (e) {
+    logger.error("Tunelore: played time backfill failed", e);
+  } finally {
+    pendingPlaysLock.unlock();
+  }
+}
+
 export async function startTunelore(): Promise<void> {
   try {
     // The tl_global singleton unique index must exist before getGlobal runs.
     await Promise.all(tuneloreModels.map((m) => m.syncIndexes()));
+  } catch (e) {
+    logger.error("Tunelore: index sync failed", e);
+  }
+  try {
+    // First, on its own: after a restart during a long 429, a failed init
+    // step must not let the jobs hit Spotify again.
+    await restoreSpotifyBlock();
+  } catch (e) {
+    logger.error("Tunelore: restoring the Spotify block failed", e);
+  }
+  try {
+    // The import's hourly and daily budget, counted before the restart.
+    await restoreImportRequests();
+  } catch (e) {
+    logger.error("Tunelore: restoring the import budget failed", e);
+  }
+  try {
     const filled = await fillMissingSettings();
     if (filled > 0) {
       logger.info(`Tunelore: filled missing settings in ${filled} documents`);
     }
     await ensureWrappedIndexes();
-    const estimated = await backfillPlayedMs();
-    if (estimated > 0) {
-      logger.info(`Tunelore: estimated played time of ${estimated} plays`);
-    }
     const lineups = await dedupeStoredLineups();
     if (lineups > 0) {
       logger.info(`Tunelore: merged duplicate acts in ${lineups} lineups`);
@@ -236,7 +277,6 @@ export async function startTunelore(): Promise<void> {
       logger.info(`Tunelore: deleted ${dropped} dropped concert entries`);
     }
     await initVapid();
-    await restoreSpotifyBlock();
   } catch (e) {
     // Keep scheduling: syncs may recover, and /push/key inits VAPID lazily.
     logger.error("Tunelore: init failed", e);
@@ -254,7 +294,11 @@ export async function startTunelore(): Promise<void> {
   cron.schedule(POSTER_TICK, posterJob);
   cron.schedule(SETLISTFM_IMPORT_TICK, setlistfmImportJob);
   cron.schedule(PENDING_PLAYS_TICK, pendingPlaysJob);
-  void backfillAvatars();
+  // Can take a while on a large history; the crons need not wait for it.
+  void backfillPlayedTime();
+  backfillAvatars().catch((e) =>
+    logger.error("Tunelore: avatar backfill failed", e),
+  );
 
   // Fresh install: do not wait for the next RELEASE_CRON tick.
   if ((await getGlobal()).releasesCheckedAt === null) {

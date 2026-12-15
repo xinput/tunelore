@@ -32,15 +32,17 @@ import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.provide
 import {
   HttpError,
   IMPORT_BUDGET,
+  type QueuedHttpClientFactory,
   requestBudget,
+  type SentRequest,
 } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
 import { getTuneloreEnv } from "./env";
-import { PendingPlayModel } from "./models";
+import { ImportRequestsModel, PendingPlayModel } from "./models";
 import { isSearchKey } from "./nameMatch";
-import { estimatePlayedRange } from "./playedTime";
+import { estimatePlayedAround } from "./playedTime";
 
 export type ImportedPlay = {
   trackId: string;
@@ -81,6 +83,16 @@ const TRACKS_PER_RUN = 200;
  * the hourly budget on failed token refreshes in seconds.
  */
 export const MAX_FAILURES_IN_A_ROW = 3;
+/**
+ * Failed lookups of one track before it is parked: its plays stay pending and
+ * the track is looked up again only once a week (PARKED_RETRY_MS), so a long
+ * outage (a broken token) cannot park tracks for good. Before that, each
+ * failure makes the track wait (RETRY_BASE_MS, doubling, at most a day), so a
+ * track that always fails does not stop every run before the tracks after it.
+ */
+export const MAX_TRACK_ATTEMPTS = 8;
+export const RETRY_BASE_MS = HOUR_MS;
+export const PARKED_RETRY_MS = 7 * 24 * HOUR_MS;
 
 export type StoreResult = {
   stored: number;
@@ -96,6 +108,19 @@ async function toInfos(
   const infos: Omit<Infos, "owner">[] = [];
   const unknown: ImportedPlay[] = [];
   let duplicates = 0;
+  const window = DUPLICATE_WINDOW_S * 1000;
+  // Times of the plays kept so far, by track id and window-sized slot: a
+  // duplicate is in the same slot or a neighbouring one.
+  const kept = new Map<string, number[]>();
+  const slotKey = (id: string, slot: number) => `${slot}:${id}`;
+  const keptNear = (ids: string[], t: number) => {
+    const slot = Math.floor(t / window);
+    return ids.some((id) =>
+      [slot - 1, slot, slot + 1].some((s) =>
+        kept.get(slotKey(id, s))?.some((k) => Math.abs(k - t) <= window),
+      ),
+    );
+  };
   for (const play of plays) {
     const track = tracks.get(play.trackId);
     if (!track) {
@@ -105,14 +130,8 @@ async function toInfos(
     const [primaryArtistId] = track.artists;
     if (!primaryArtistId) continue;
     const t = play.playedAt.getTime();
-    const window = DUPLICATE_WINDOW_S * 1000;
     const ids = [track.id, ...(play.sameAs ?? [])];
-    if (
-      infos.some(
-        (i) =>
-          ids.includes(i.id) && Math.abs(i.played_at.getTime() - t) <= window,
-      )
-    ) {
+    if (keptNear(ids, t)) {
       duplicates += 1;
       continue;
     }
@@ -134,6 +153,8 @@ async function toInfos(
       }
       continue;
     }
+    const key = slotKey(track.id, Math.floor(t / window));
+    kept.set(key, [...(kept.get(key) ?? []), t]);
     infos.push({
       played_at: play.playedAt,
       id: track.id,
@@ -153,10 +174,12 @@ async function addInfos(owner: string, infos: Omit<Infos, "owner">[]) {
   if (infos.length === 0) return;
   await addTrackIdsToUser(owner, infos);
   const first = infos.reduce((a, b) => (b.played_at < a.played_at ? b : a));
-  const last = infos.reduce((a, b) => (b.played_at > a.played_at ? b : a));
   await storeFirstListenedAtIfLess(owner, first.played_at);
   // New plays change the estimates of their neighbours.
-  await estimatePlayedRange(owner, first.played_at, last.played_at);
+  await estimatePlayedAround(
+    owner,
+    infos.map((i) => i.played_at),
+  );
 }
 
 /** Pending plays already parked (a re-upload) are skipped by the unique index. */
@@ -212,6 +235,10 @@ export type EnrichDeps = {
     spentThisRun?: number;
   };
   sleep?: (ms: number) => Promise<unknown>;
+  /** Runs before a run looks anything up (restores the budget after a restart). */
+  init?: () => Promise<void>;
+  /** Saves the budget a run spent, so a restart keeps it. */
+  flush?: () => Promise<void>;
 };
 
 /** requestBudget name of the import's Spotify requests. */
@@ -278,6 +305,8 @@ export function defaultEnrichDeps(): EnrichDeps {
     search: (owner, trackName, artistName) =>
       asImport(() => searchTrack(owner, trackName, artistName)),
     storeTrack: (owner, track) => asImport(() => storeTrack(owner, track)),
+    init: () => restoreImportRequests(),
+    flush: () => saveImportRequests(),
     budget: (runStartedAt) => ({
       left:
         perHour - spotifyHttpClientFactory.sentWithin(HOUR_MS, IMPORT_BUDGET),
@@ -290,6 +319,104 @@ export function defaultEnrichDeps(): EnrichDeps {
       ),
     }),
   };
+}
+
+/**
+ * The import's requests are saved per bucket of this length, so its hourly
+ * and daily budget survives a restart (the client only counts in memory).
+ */
+export const IMPORT_REQUESTS_BUCKET_MS = 10 * 60 * 1000;
+/** Import requests sent but not saved yet, by bucket start. */
+const unsavedRequests = new Map<number, number>();
+let importRequestsRestored: Promise<void> | null = null;
+
+const bucketOf = (at: number) => at - (at % IMPORT_REQUESTS_BUCKET_MS);
+
+/**
+ * Once per process: adds the import requests of the last day, saved before a
+ * restart, to the client's count, and counts new ones for saveImportRequests.
+ */
+export function restoreImportRequests(
+  factory: QueuedHttpClientFactory = spotifyHttpClientFactory,
+): Promise<void> {
+  importRequestsRestored ??= (async () => {
+    factory.onSent((sent) => {
+      if (sent.budget !== IMPORT_BUDGET) return;
+      const bucket = bucketOf(sent.at);
+      unsavedRequests.set(bucket, (unsavedRequests.get(bucket) ?? 0) + 1);
+    });
+    const now = Date.now();
+    const saved = await ImportRequestsModel.find({
+      at: { $gt: new Date(now - 24 * HOUR_MS - IMPORT_REQUESTS_BUCKET_MS) },
+    }).lean();
+    const restored: SentRequest[] = [];
+    for (const bucket of saved) {
+      // At the end of its bucket: counted a little too long, never too short.
+      const at = Math.min(
+        bucket.at.getTime() + IMPORT_REQUESTS_BUCKET_MS - 1,
+        now,
+      );
+      for (let i = 0; i < bucket.count; i += 1) {
+        restored.push({ at, budget: IMPORT_BUDGET, path: "(before restart)" });
+      }
+    }
+    factory.restoreSent(restored);
+  })().catch((e) => {
+    importRequestsRestored = null;
+    throw e;
+  });
+  return importRequestsRestored;
+}
+
+/** Saves the import requests counted since the last save; drops old buckets. */
+export async function saveImportRequests(now = Date.now()): Promise<void> {
+  const pending = [...unsavedRequests];
+  unsavedRequests.clear();
+  try {
+    if (pending.length > 0) {
+      await ImportRequestsModel.bulkWrite(
+        pending.map(([at, count]) => ({
+          updateOne: {
+            filter: { at: new Date(at) },
+            update: { $inc: { count } },
+            upsert: true,
+          },
+        })),
+      );
+    }
+    await ImportRequestsModel.deleteMany({
+      at: { $lt: new Date(now - 2 * 24 * HOUR_MS) },
+    });
+  } catch (e) {
+    for (const [at, count] of pending) {
+      unsavedRequests.set(at, (unsavedRequests.get(at) ?? 0) + count);
+    }
+    logger.warn("[import] Could not save the import's Spotify requests", e);
+  }
+}
+
+/** For tests. */
+export function resetImportRequests() {
+  unsavedRequests.clear();
+  importRequestsRestored = null;
+}
+
+/** A failed lookup: the track waits before the next one, or is parked. */
+async function noteFailedTrack(trackId: string, attempts: number) {
+  const n = attempts + 1;
+  if (n >= MAX_TRACK_ATTEMPTS) {
+    logger.warn(
+      `[import] Track info for ${trackId} failed ${n} times; its plays stay pending and it is looked up again in a week`,
+    );
+  }
+  const waitMs =
+    n >= MAX_TRACK_ATTEMPTS
+      ? PARKED_RETRY_MS
+      : Math.min(24 * HOUR_MS, RETRY_BASE_MS * 2 ** (n - 1));
+  await PendingPlayModel.updateMany(
+    { trackId },
+    { $set: { attempts: n, retryAfter: new Date(Date.now() + waitMs) } },
+  );
 }
 
 async function searchTrack(
@@ -413,12 +540,16 @@ export async function enrichPendingPlays(
     waiting: 0,
     stoppedBy: "done",
   };
+  await deps.init?.();
   const next = await PendingPlayModel.aggregate<{
     _id: string;
     owner: Types.ObjectId;
     trackName: string;
     artistName: string;
+    attempts: number | null;
   }>([
+    // Tracks waiting after a failed lookup (parked ones wait a week).
+    { $match: { retryAfter: { $not: { $gt: new Date() } } } },
     {
       $group: {
         _id: "$trackId",
@@ -426,12 +557,17 @@ export async function enrichPendingPlays(
         owner: { $first: "$owner" },
         trackName: { $first: "$trackName" },
         artistName: { $first: "$artistName" },
+        attempts: { $max: "$attempts" },
       },
     },
     { $sort: { plays: -1, _id: 1 } },
     { $limit: TRACKS_PER_RUN },
   ]).allowDiskUse(true);
-  if (next.length === 0) return result;
+  if (next.length === 0) {
+    // Parked tracks and tracks waiting after a failed lookup still count.
+    result.waiting = await PendingPlayModel.countDocuments();
+    return result;
+  }
 
   let tried = 0;
   let failuresInARow = 0;
@@ -440,7 +576,7 @@ export async function enrichPendingPlays(
   // Requests sent this run: measured when the deps can, else the worst cases.
   let estimated = 0;
   const spent = () => deps.budget(runStartedAt).spentThisRun ?? estimated;
-  for (const { _id: trackId, owner, trackName, artistName } of next) {
+  for (const { _id: trackId, owner, trackName, artistName, attempts } of next) {
     const search = isSearchKey(trackId);
     const cost = search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK;
     const { left, blockedMs, perRun } = deps.budget(runStartedAt);
@@ -459,7 +595,10 @@ export async function enrichPendingPlays(
       skipped = true;
       continue;
     }
-    if (tried > 0) await sleep(LOOKUP_PACE_MS);
+    if (tried > 0) {
+      await deps.flush?.();
+      await sleep(LOOKUP_PACE_MS);
+    }
     tried += 1;
     const spentBefore = spent();
     estimated += cost;
@@ -489,6 +628,7 @@ export async function enrichPendingPlays(
         `[import] Track info for ${trackId} failed, trying again later`,
         e,
       );
+      await noteFailedTrack(trackId, attempts ?? 0);
       failuresInARow += 1;
       if (failuresInARow >= MAX_FAILURES_IN_A_ROW) {
         result.stoppedBy = "errors";
@@ -497,6 +637,7 @@ export async function enrichPendingPlays(
     }
   }
 
+  await deps.flush?.();
   if (result.stoppedBy === "done" && skipped) result.stoppedBy = "budget";
   result.waiting = await PendingPlayModel.countDocuments();
   logger.info(

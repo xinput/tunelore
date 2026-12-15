@@ -28,8 +28,21 @@ const OAUTH_COOKIE_NAME = "oauth";
 const spotifyCallbackOAuthCookie = z.object({ state: z.string() });
 type OAuthCookie = z.infer<typeof spotifyCallbackOAuthCookie>;
 
+let warnedOfflineInProduction = false;
+
+/** OFFLINE_DEV_ID logs anyone in without Spotify, so never in production. */
+export function offlineDevId(): string | undefined {
+  const id = get("OFFLINE_DEV_ID");
+  if (!id || get("NODE_ENV") !== "production") return id;
+  if (!warnedOfflineInProduction) {
+    warnedOfflineInProduction = true;
+    logger.warn("OFFLINE_DEV_ID is ignored because NODE_ENV is production");
+  }
+  return undefined;
+}
+
 router.get("/spotify", async (req, res) => {
-  const isOffline = get("OFFLINE_DEV_ID");
+  const isOffline = offlineDevId();
   if (isOffline) {
     await issueSession(req, res, isOffline);
     res.status(204).end();

@@ -81,15 +81,25 @@ describe("deliverNew", () => {
     ).toBe(1);
   });
 
-  it("still writes the ledger when the notifier throws", async () => {
+  it("does not record items when the notifier throws, so the next run resends them", async () => {
     const u = new Types.ObjectId();
     await deliverNew(u, "release", [], vi.fn());
-    await deliverNew(
-      u,
-      "release",
-      [rel("r1")],
-      vi.fn().mockRejectedValue(new Error("down")),
+    await expect(
+      deliverNew(
+        u,
+        "release",
+        [rel("r1")],
+        vi.fn().mockRejectedValue(new Error("down")),
+      ),
+    ).resolves.toEqual({ baseline: false, sent: 0 });
+    expect(await AlertModel.countDocuments({ userId: u, itemId: "r1" })).toBe(
+      0,
     );
+    const notifier = vi.fn();
+    await expect(
+      deliverNew(u, "release", [rel("r1")], notifier),
+    ).resolves.toEqual({ baseline: false, sent: 1 });
+    expect(notifier).toHaveBeenCalledWith(u, "release", [rel("r1")]);
     expect(await AlertModel.countDocuments({ userId: u, itemId: "r1" })).toBe(
       1,
     );

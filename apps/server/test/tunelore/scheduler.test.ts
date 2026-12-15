@@ -5,15 +5,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Lock } from "../../src/tools/lock";
 import { logger } from "../../src/tools/logger";
 import { runEventSync } from "../../src/tunelore/events/sync";
+import { restoreSpotifyBlock } from "../../src/tunelore/health";
 import { getGlobal, tuneloreModels } from "../../src/tunelore/models";
 import { initVapid } from "../../src/tunelore/notifications";
 import { runReleaseSync } from "../../src/tunelore/releases";
 import {
+  isSyncRunning,
+  isWeeklyBuildRunning,
   startTunelore,
   triggerSync,
   triggerWeeklyBuild,
   withLock,
 } from "../../src/tunelore/scheduler";
+import { fillMissingSettings } from "../../src/tunelore/settings";
 import { runWeeklyBuild } from "../../src/tunelore/weekly/run";
 import { ensureWrappedIndexes } from "../../src/tunelore/wrapped/indexes";
 
@@ -59,6 +63,13 @@ vi.mock("../../src/tunelore/concerts/store", async (importOriginal) => ({
 vi.mock("../../src/tunelore/playedTime", () => ({
   backfillPlayedMs: vi.fn().mockResolvedValue(0),
 }));
+vi.mock("../../src/tunelore/pendingPlays", async (importOriginal) => ({
+  ...(await importOriginal()),
+  restoreImportRequests: vi.fn(async () => {}),
+}));
+vi.mock("../../src/tunelore/avatars", () => ({
+  backfillAvatars: vi.fn(async () => {}),
+}));
 vi.mock("../../src/tunelore/wrapped/indexes", () => ({
   ensureWrappedIndexes: vi.fn().mockResolvedValue(undefined),
 }));
@@ -97,6 +108,23 @@ describe("withLock", () => {
     await expect(run()).resolves.toBeUndefined();
     await run();
     expect(job).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not stay marked running when taking the lock fails", async () => {
+    const lock = {
+      lock: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("lock"))
+        .mockResolvedValue(undefined),
+      unlock: vi.fn(),
+    } as unknown as Lock;
+    const job = vi.fn().mockResolvedValue(undefined);
+    const run = withLock(lock, job);
+    await expect(run()).resolves.toBeUndefined();
+    expect(lock.unlock).not.toHaveBeenCalled();
+    await run();
+    expect(job).toHaveBeenCalledTimes(1);
+    expect(lock.unlock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -154,11 +182,13 @@ describe("triggerSync", () => {
     const id = new Types.ObjectId();
     const first = triggerSync(id);
     await vi.waitFor(() => expect(runReleaseSync).toHaveBeenCalledTimes(1));
+    expect(isSyncRunning(new Types.ObjectId(id.toString()))).toBe(true);
     await triggerSync(id);
     await triggerSync(new Types.ObjectId(id.toString()));
     release();
     await first;
     expect(runReleaseSync).toHaveBeenCalledTimes(1);
+    expect(isSyncRunning(id)).toBe(false);
 
     // Once it finished, the user can sync again.
     await triggerSync(id);
@@ -261,6 +291,19 @@ describe("startTunelore", () => {
     );
     await expect(startTunelore()).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith(
+      "Tunelore: index sync failed",
+      expect.any(Error),
+    );
+    expect(vi.mocked(cron.schedule).mock.calls).toHaveLength(7);
+  });
+
+  it("restores the Spotify block even when a later init step fails", async () => {
+    stubIndexes();
+    vi.mocked(restoreSpotifyBlock).mockClear();
+    vi.mocked(fillMissingSettings).mockRejectedValueOnce(new Error("db down"));
+    await startTunelore();
+    expect(restoreSpotifyBlock).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
       "Tunelore: init failed",
       expect.any(Error),
     );
@@ -292,9 +335,11 @@ describe("triggerWeeklyBuild", () => {
     );
     const first = triggerWeeklyBuild();
     await new Promise((r) => setTimeout(r, 0));
+    expect(isWeeklyBuildRunning()).toBe(true);
     await triggerWeeklyBuild(new Types.ObjectId());
     expect(runWeeklyBuild).toHaveBeenCalledTimes(1);
     finish();
     await first;
+    expect(isWeeklyBuildRunning()).toBe(false);
   });
 });

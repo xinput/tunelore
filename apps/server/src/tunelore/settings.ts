@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getTuneloreEnv } from "./env";
 import { SettingsModel, type AlertKind, type TlSettings } from "./models";
+import { offsetAt } from "./wrapped/period";
 
 const intervalHoursSchema = z.union(INTERVAL_HOURS.map((h) => z.literal(h)));
 
@@ -303,13 +304,41 @@ export function weeklyCapsError(w: {
   return w.releasesCap + w.topCap > w.total ? "WEEKLY_CAPS_EXCEED_TOTAL" : null;
 }
 
-/** The most recent weekly slot at or before `now`, in server local time. */
-export function weeklySlotAt(day: number, hour: number, now: Date): Date {
-  const slot = new Date(now);
-  slot.setHours(hour, 0, 0, 0);
-  slot.setDate(slot.getDate() - ((now.getDay() - day + 7) % 7));
+/** The process timezone (TZ env), used when no user timezone is given. */
+function localTimezone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Wall-clock time of `now` in `timeZone`, as a Date read with getUTC*. */
+function wallClock(now: Date, timeZone: string): Date {
+  return new Date(now.getTime() + offsetAt(now, timeZone));
+}
+
+/** The instant whose wall-clock time in `timeZone` is `wall` (UTC fields). */
+function fromWallClock(wall: Date, timeZone: string): Date {
+  const guess = wall.getTime() - offsetAt(wall, timeZone);
+  // The offset at the result can differ from the one at the guess (DST).
+  return new Date(wall.getTime() - offsetAt(new Date(guess), timeZone));
+}
+
+/**
+ * The most recent weekly slot at or before `now`, in the user's timezone
+ * (default: server local time).
+ */
+export function weeklySlotAt(
+  day: number,
+  hour: number,
+  now: Date,
+  timeZone = localTimezone(),
+): Date {
+  const wall = wallClock(now, timeZone);
+  const back = (wall.getUTCDay() - day + 7) % 7;
+  wall.setUTCHours(hour, 0, 0, 0);
+  wall.setUTCDate(wall.getUTCDate() - back);
+  let slot = fromWallClock(wall, timeZone);
   if (slot > now) {
-    slot.setDate(slot.getDate() - 7);
+    wall.setUTCDate(wall.getUTCDate() - 7);
+    slot = fromWallClock(wall, timeZone);
   }
   return slot;
 }
@@ -323,11 +352,12 @@ export function isWeeklyDue(
     "enabled" | "day" | "hour" | "lastBuiltAt" | "lastAttemptAt"
   >,
   now: Date,
+  timeZone?: string,
 ): boolean {
   if (!w.enabled) {
     return false;
   }
-  const slot = weeklySlotAt(w.day, w.hour, now);
+  const slot = weeklySlotAt(w.day, w.hour, now, timeZone);
   if (w.lastBuiltAt !== null && new Date(w.lastBuiltAt) >= slot) {
     return false;
   }
@@ -341,7 +371,7 @@ export function isWeeklyDue(
 
 const HOUR_MS = 3_600_000;
 
-/** Release and concert checks run on fixed local hours counted from this anchor (TZ env). */
+/** Release and concert checks run on fixed local hours (user timezone) counted from this anchor. */
 export const SLOT_ANCHOR_HOUR = 6;
 
 /**
@@ -349,13 +379,17 @@ export const SLOT_ANCHOR_HOUR = 6;
  * min(interval, 24) hours from 06:00 local time: 6h = 00/06/12/18,
  * 12h = 06/18, 24h and longer = 06:00.
  */
-export function latestSlot(intervalHours: number, now: Date): Date {
+export function latestSlot(
+  intervalHours: number,
+  now: Date,
+  timeZone = localTimezone(),
+): Date {
   const period = Math.min(intervalHours, 24);
-  const hour = now.getHours();
+  const wall = wallClock(now, timeZone);
+  const hour = wall.getUTCHours();
   const sinceAnchor = (((hour - SLOT_ANCHOR_HOUR) % 24) + 24) % 24;
-  const slot = new Date(now);
-  slot.setHours(hour - (sinceAnchor % period), 0, 0, 0);
-  return slot;
+  wall.setUTCHours(hour - (sinceAnchor % period), 0, 0, 0);
+  return fromWallClock(wall, timeZone);
 }
 
 /**
@@ -371,12 +405,13 @@ export function isSlotDue(
     lastSyncAt,
   }: { intervalHours: number; lastSyncAt: Date | null },
   now: Date,
+  timeZone?: string,
 ): boolean {
   if (lastSyncAt === null) return true;
   const last = new Date(lastSyncAt).getTime();
   const period = Math.min(intervalHours, 24);
   return (
-    last < latestSlot(intervalHours, now).getTime() &&
+    last < latestSlot(intervalHours, now, timeZone).getTime() &&
     now.getTime() - last >= (intervalHours - period / 2) * HOUR_MS
   );
 }

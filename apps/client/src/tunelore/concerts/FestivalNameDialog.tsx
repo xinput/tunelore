@@ -8,8 +8,11 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 
+import { alertMessage } from "../../services/redux/modules/message/reducer";
+import { useAppDispatch } from "../../services/redux/tools";
 import { concertsApi } from "../api";
 import type { ConcertEventDto } from "../types";
+import { editErrorMessage } from "./editError";
 
 /**
  * Name a show as a festival, e.g. a Vainstream day that setlist.fm lists
@@ -29,6 +32,7 @@ export default function FestivalNameDialog({
   const named = Boolean(event.originalTitle);
   const [name, setName] = useState(named ? event.title : "");
   const [busy, setBusy] = useState(false);
+  const dispatch = useAppDispatch();
 
   const run = async (call: () => Promise<unknown>) => {
     setBusy(true);
@@ -36,6 +40,13 @@ export default function FestivalNameDialog({
       await call();
       onSaved();
       onClose();
+    } catch (e) {
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: editErrorMessage(e, "Could not save the festival name."),
+        }),
+      );
     } finally {
       setBusy(false);
     }

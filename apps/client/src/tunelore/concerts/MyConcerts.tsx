@@ -58,7 +58,12 @@ export default function MyConcerts({
         </Button>
       </div>
       {!data && !error && <Loader />}
-      {error && <RadarEmpty text="Could not load your concerts." />}
+      {error && (
+        <RadarEmpty
+          text="Could not load your concerts."
+          action={<Button onClick={reload}>Retry</Button>}
+        />
+      )}
       {data && view === "upcoming" && !next && (
         <RadarEmpty text="No upcoming concerts. Add one, or say you're going from Near you." />
       )}

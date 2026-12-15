@@ -2,6 +2,7 @@ import type { Types } from "mongoose";
 
 import { getAllUsers } from "../database/queries/user";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
+import { HttpError } from "../tools/apis/queueHttpClient";
 import { SpotifyAPI, type SpotifyAlbumItem } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { wait } from "../tools/misc";
@@ -18,6 +19,7 @@ import {
 import { notify } from "./notifications";
 import { getSettings, isSlotDue, setReleasesSyncedAt } from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
+import { userTimezone } from "./wrapped/period";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -99,6 +101,30 @@ export function lookbackDate(checkedAt: Date | null, now = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * The last day a Spotify release date can mean, as YYYY-MM-DD. Spotify gives
+ * year or year-month dates for some releases ("2026", "2026-12"); padding them
+ * to the end of the period keeps them recent in a "since" check.
+ */
+export function releaseDateEnd(date: string): string {
+  if (/^\d{4}$/.test(date)) {
+    return `${date}-12-31`;
+  }
+  const month = /^(\d{4})-(\d{2})$/.exec(date);
+  if (month) {
+    const last = new Date(
+      Date.UTC(Number(month[1]), Number(month[2]), 0),
+    ).getUTCDate();
+    return `${date}-${String(last).padStart(2, "0")}`;
+  }
+  return date;
+}
+
+/** Spotify no longer knows the album or artist: retrying will not help. */
+function isGone(e: unknown): boolean {
+  return e instanceof HttpError && (e.status === 404 || e.status === 410);
+}
+
 export type ReleaseSyncOptions = {
   /** Only users whose release interval has passed (the hourly tick). */
   onlyDue?: boolean;
@@ -170,8 +196,10 @@ async function backfillTrackArtists(
       trackArtists = await lookUpTrackArtists(spotify, r.id, deps);
     } catch (e) {
       if (deps.blocked()) break;
-      // Gone from Spotify or broken: keep the release credits, do not retry.
       logger.warn(`[tunelore] track credits failed for release ${r.id}`, e);
+      // Gone from Spotify: keep the release credits, do not retry. Any other
+      // error (5xx, network) is left for a later sync.
+      if (!isGone(e)) continue;
     }
     const { artistId, artistIds, artistName } = withCredits(r, trackArtists);
     await ReleaseModel.updateOne(
@@ -206,7 +234,11 @@ export async function runReleaseSync(
   }
   if (options.onlyDue) {
     users = users.filter((u) =>
-      isSlotDue(userSettings.get(u._id.toString())!.releases, now),
+      isSlotDue(
+        userSettings.get(u._id.toString())!.releases,
+        now,
+        userTimezone(u),
+      ),
     );
   }
   if (users.length === 0) {
@@ -250,6 +282,8 @@ export async function runReleaseSync(
   );
   let fetched = 0;
   let asked = 0;
+  /** Artists fetched (or gone from Spotify); a user's lookback only moves once all of theirs are. */
+  const done = new Set<string>();
   for (const [id, { name, userId, since }] of artists) {
     if (deps.blocked()) {
       logger.warn(
@@ -262,8 +296,9 @@ export async function runReleaseSync(
     try {
       const albums = await deps.spotifyFor(userId).artistAlbums(id);
       fetched += 1;
+      done.add(id);
       for (const item of albums) {
-        if (item.release_date < since) {
+        if (releaseDateEnd(item.release_date) < since) {
           continue;
         }
         // Played artists may have no name in the watchlist; never show an id.
@@ -303,8 +338,15 @@ export async function runReleaseSync(
         );
       }
     } catch (e) {
+      if (isGone(e)) done.add(id);
       logger.error(`Tunelore release fetch failed for artist ${id}`, e);
     }
+  }
+  const complete = [...artists.keys()].every((id) => done.has(id));
+  if (!complete) {
+    logger.warn(
+      `[tunelore] release sync: ${artists.size - done.size} artists not fetched; their users keep the previous lookback`,
+    );
   }
 
   // Spotify outage: a first baseline now would be empty and later alert all.
@@ -342,7 +384,10 @@ export async function runReleaseSync(
         deps.notifier,
         now,
       );
-      if (!allFailed) await setReleasesSyncedAt(userId, now);
+      // A skipped or failed artist would fall out of the next lookback.
+      if (ids.every((id) => done.has(id))) {
+        await setReleasesSyncedAt(userId, now);
+      }
       logger.info(
         `[tunelore] release sync for user ${userId}: ${ids.length} artists, ${releases.length} releases, ${baseline ? "baseline written" : `${sent} new`}`,
       );
@@ -351,7 +396,7 @@ export async function runReleaseSync(
     }
   }
 
-  if (!allFailed) {
+  if (complete) {
     await GlobalModel.updateOne(
       { singleton: "global" },
       { $set: { releasesCheckedAt: now } },

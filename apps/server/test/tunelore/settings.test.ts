@@ -357,6 +357,35 @@ describe("isWeeklyDue", () => {
       new Date(2026, 9, 9, 6, 0),
     );
   });
+
+  it("counts the day and hour in the user's timezone", () => {
+    // Friday 15:00 in Tokyo; the slot is Sunday 23:00 there.
+    expect(
+      weeklySlotAt(0, 23, new Date("2026-10-09T06:00:00Z"), "Asia/Tokyo"),
+    ).toEqual(new Date("2026-10-04T14:00:00Z"));
+    // Paris left summer time on Sunday 25 October: 06:00 is UTC+1 again.
+    expect(
+      weeklySlotAt(0, 6, new Date("2026-10-26T12:00:00Z"), "Europe/Paris"),
+    ).toEqual(new Date("2026-10-25T05:00:00Z"));
+  });
+
+  it("is due by the user's timezone", () => {
+    const weekly = {
+      enabled: true,
+      day: 5,
+      hour: 6,
+      lastBuiltAt: new Date("2026-10-02T12:00:00Z"),
+      lastAttemptAt: null,
+    };
+    // 06:15 in New York is 10:15 UTC; 05:15 there is not yet the slot.
+    const ny = "America/New_York";
+    expect(isWeeklyDue(weekly, new Date("2026-10-09T10:15:00Z"), ny)).toBe(
+      true,
+    );
+    expect(isWeeklyDue(weekly, new Date("2026-10-09T09:15:00Z"), ny)).toBe(
+      false,
+    );
+  });
 });
 
 describe("check slots", () => {
@@ -365,6 +394,27 @@ describe("check slots", () => {
     new Date(2026, 10, day, hour, min, 0, ms);
   const due = (intervalHours: number, last: Date | null, now: Date) =>
     isSlotDue({ intervalHours, lastSyncAt: last }, now);
+
+  it("counts slots from 06:00 in the user's timezone", () => {
+    const ny = "America/New_York";
+    // 07:00 in New York (UTC-5): the 12h slot is 06:00 there.
+    expect(latestSlot(12, new Date("2026-11-05T12:00:00Z"), ny)).toEqual(
+      new Date("2026-11-05T11:00:00Z"),
+    );
+    // 03:00 there: the slot is 18:00 the day before.
+    expect(latestSlot(12, new Date("2026-11-05T08:00:00Z"), ny)).toEqual(
+      new Date("2026-11-04T23:00:00Z"),
+    );
+    // Synced 06:30 New York time; at 17:00 there no new slot has passed.
+    const last = new Date("2026-11-05T11:30:00Z");
+    const now = new Date("2026-11-05T22:00:00Z");
+    expect(isSlotDue({ intervalHours: 12, lastSyncAt: last }, now, ny)).toBe(
+      false,
+    );
+    expect(isSlotDue({ intervalHours: 12, lastSyncAt: last }, now, "UTC")).toBe(
+      true,
+    );
+  });
 
   it("finds the latest slot from 06:00", () => {
     expect(latestSlot(12, at(5, 17, 59))).toEqual(at(5, 6));

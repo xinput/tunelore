@@ -12,8 +12,8 @@ import {
   upsertEvent,
 } from "../../../src/tunelore/concerts/store";
 import type { ConcertEvent } from "../../../src/tunelore/concerts/types";
-import { ConcertEventModel } from "../../../src/tunelore/models";
-import { useMemoryMongo } from "../helpers";
+import { ConcertEventModel, ConcertModel } from "../../../src/tunelore/models";
+import { makeUser, useMemoryMongo } from "../helpers";
 import { eventDoc } from "./fixtures";
 
 useMemoryMongo();
@@ -194,6 +194,62 @@ describe("editManualEvent", () => {
     expect(e.artists).toEqual([
       { name: "Dance Gavin Dance", mbid: "", headliner: true },
     ]);
+  });
+
+  it("keeps setlists of acts named with dots or dollars", async () => {
+    await upsertEvent(fromManual(input(), "manual:k"));
+    const p = (act: string) =>
+      probableSetlist({ act, date: "2010-04-20", url: AA_URL, songs: ["S"] });
+    await addProbableSetlists("manual:k", {
+      "Mr. Bungle": p("Mr. Bungle"),
+      $uicideboy$: p("$uicideboy$"),
+    });
+    const e = (await editManualEvent("manual:k", {
+      ...edit,
+      artists: [
+        { name: "Mr. Bungle", headliner: true },
+        { name: "$uicideboy$", headliner: false },
+      ],
+    })) as ConcertEvent;
+    expect(Object.keys(e.setlists).sort()).toEqual([
+      "$uicideboy$",
+      "Mr. Bungle",
+    ]);
+  });
+
+  it("moves the tracked entries with the date", async () => {
+    const user = await makeUser({
+      settings: {
+        timezone: "America/New_York",
+        dateFormat: "default",
+      } as never,
+    });
+    const event = (await upsertEvent(
+      fromManual(input({ endDate: "2010-04-15" }), "manual:k"),
+    )) as ConcertEvent;
+    const start = new Date("2010-04-15T00:00:00Z"); // 20:00 in New York
+    const end = new Date("2010-04-16T03:00:00Z"); // 23:00 on the last day
+    await ConcertModel.create([
+      {
+        userId: user._id,
+        eventKey: event.key,
+        status: "completed",
+        startDate: start,
+        endDate: end,
+      },
+      { userId: user._id, eventKey: event.key, status: "planning" },
+    ]);
+    await editManualEvent("manual:k", {
+      ...edit,
+      date: "2010-04-20",
+      endDate: "2010-04-22",
+    });
+    const [done, planned] = await ConcertModel.find({ eventKey: event.key })
+      .sort({ status: 1 })
+      .lean();
+    expect(done!.startDate).toEqual(new Date("2010-04-21T00:00:00Z"));
+    expect(done!.endDate).toEqual(new Date("2010-04-23T03:00:00Z"));
+    expect(planned!.startDate).toBeNull();
   });
 
   it("keeps the setlist.fm venue when date and venue are unchanged", async () => {

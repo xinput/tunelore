@@ -10,8 +10,16 @@ describe("contrastRatio", () => {
 });
 
 describe("brand tokens", () => {
-  const texts = ["text", "textMuted", "textFaint", "teal"] as const;
-  const grounds = ["bg", "bgRaised", "surface"] as const;
+  const texts = [
+    "text",
+    "textMuted",
+    "textFaint",
+    "teal",
+    "danger",
+    "gold",
+    "warn",
+  ] as const;
+  const grounds = ["bg", "bgRaised", "surface", "surfaceHover"] as const;
 
   for (const fg of texts) {
     for (const bg of grounds) {

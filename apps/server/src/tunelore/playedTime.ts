@@ -73,6 +73,35 @@ export async function estimatePlayedRange(
   return writeEstimates(rows, before?.played_at ?? null);
 }
 
+/** New plays further apart than this are re-estimated in separate ranges. */
+const CLUSTER_GAP_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Re-estimates around new plays of `owner`: each play and the play right
+ * after it. Plays close together share one range; plays far apart (e.g. the
+ * plays of one track over years) do not re-estimate everything between them.
+ * Returns how many plays changed.
+ */
+export async function estimatePlayedAround(
+  owner: Types.ObjectId | string,
+  playedAt: Date[],
+): Promise<number> {
+  const times = playedAt.map((d) => d.getTime()).sort((a, b) => a - b);
+  let changed = 0;
+  let start = 0;
+  for (let i = 0; i < times.length; i += 1) {
+    const next = times[i + 1];
+    if (next !== undefined && next - times[i]! <= CLUSTER_GAP_MS) continue;
+    changed += await estimatePlayedRange(
+      owner,
+      new Date(times[start]!),
+      new Date(times[i]!),
+    );
+    start = i + 1;
+  }
+  return changed;
+}
+
 async function writeEstimates(
   rows: Row[],
   previous: Date | null,

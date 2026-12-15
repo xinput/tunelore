@@ -64,3 +64,44 @@ describe("buildIcs", () => {
     }
   });
 });
+
+describe("buildIcs injection", () => {
+  const base = {
+    id: "ev_2",
+    artistName: "Korn",
+    eventName: "Korn",
+    performers: ["Korn"],
+    isFestival: false,
+    venueName: "Halle",
+    venueCity: "Köln",
+    datetime: "2026-11-01T20:00:00",
+    eventUrl: null,
+  };
+
+  it("drops a URL with CR/LF instead of starting a new property", () => {
+    const ics = buildIcs({
+      ...base,
+      ticketUrl: "https://x.test/\r\nATTACH:https://evil.test/",
+    } as unknown as EventFeedItem);
+    expect(ics).not.toMatch(/^ATTACH:/m);
+    expect(ics).not.toMatch(/^URL:/m);
+  });
+
+  it("keeps a plain https URL", () => {
+    const ics = buildIcs({
+      ...base,
+      ticketUrl: "https://x.test/t",
+    } as unknown as EventFeedItem);
+    expect(ics).toContain("\r\nURL:https://x.test/t\r\n");
+  });
+
+  it("escapes line breaks in text and strips raw ones from lines", () => {
+    const ics = buildIcs({
+      ...base,
+      venueName: "Halle\rX\nY",
+      ticketUrl: null,
+    } as unknown as EventFeedItem);
+    expect(ics).toContain("LOCATION:Halle\\nX\\nY\\, Köln");
+    expect(foldLine("SUMMARY:a\r\nb")).toBe("SUMMARY:ab");
+  });
+});

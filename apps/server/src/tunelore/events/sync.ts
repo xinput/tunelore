@@ -10,6 +10,7 @@ import type { TlSettings } from "../models";
 import { notify } from "../notifications";
 import { getSettings, isSlotDue, setEventsSyncedAt } from "../settings";
 import { watchedIds } from "../watchlist";
+import { userTimezone } from "../wrapped/period";
 import { deduplicateEvents } from "./dedupe";
 import { fetchEventimEvents } from "./eventim";
 import { withinRadius, type WatchedArtist } from "./geo";
@@ -20,8 +21,12 @@ export type EventSyncDeps = { notifier: Notifier; now: () => Date };
 
 const defaultDeps: EventSyncDeps = { notifier: notify, now: () => new Date() };
 
-export function isDue(settings: TlSettings, now: Date): boolean {
-  return isSlotDue(settings.events, now);
+export function isDue(
+  settings: TlSettings,
+  now: Date,
+  timeZone?: string,
+): boolean {
+  return isSlotDue(settings.events, now, timeZone);
 }
 
 function today(now: Date): string {
@@ -154,7 +159,7 @@ export async function runEventSync(
   const users = await getAllUsers(false);
   for (const user of users) {
     try {
-      if (isDue(await getSettings(user._id), deps.now())) {
+      if (isDue(await getSettings(user._id), deps.now(), userTimezone(user))) {
         await syncUserEvents(user._id, deps);
       }
     } catch (e) {

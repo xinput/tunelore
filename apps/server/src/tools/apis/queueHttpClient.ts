@@ -73,6 +73,8 @@ interface QueueState {
   blockedBy: BlockCause | null;
   /** Tunelore: called when a long 429 starts a block (e.g. to persist it). */
   onBlock?: (cause: BlockCause, until: number) => void;
+  /** Tunelore: called for each sent request (e.g. to persist a budget's count). */
+  onSent?: (sent: SentRequest) => void;
 }
 
 /** Tunelore: one sent request; `budget` names the job that queued it. */
@@ -215,6 +217,22 @@ export class QueuedHttpClientFactory {
     this.queueState.onBlock = listener;
   }
 
+  /** Tunelore: called for each sent request; keep it cheap, it runs on every send. */
+  onSent(listener: (sent: SentRequest) => void) {
+    this.queueState.onSent = listener;
+  }
+
+  /**
+   * Tunelore: adds requests sent before a restart, so the sliding-window
+   * budgets (sentWithin) count them.
+   */
+  restoreSent(sent: SentRequest[]) {
+    if (sent.length === 0) return;
+    this.queueState.sentAt.push(...sent);
+    this.queueState.sentAt.sort((a, b) => a.at - b.at);
+    pruneSent(this.queueState, Date.now());
+  }
+
   /** Tunelore: requests sent within `windowMs`, counted by `key`. */
   sentBy(windowMs: number, key: (s: SentRequest) => string) {
     pruneSent(this.queueState, Date.now());
@@ -346,11 +364,17 @@ export class QueuedHttpClient {
       });
     }
 
-    this.queueState.sentAt.push({
+    const sent: SentRequest = {
       at: Date.now(),
       budget: queueItem.budget,
       path: normalizePath(url.pathname),
-    });
+    };
+    this.queueState.sentAt.push(sent);
+    try {
+      this.queueState.onSent?.(sent);
+    } catch {
+      // Counting the request elsewhere is best effort.
+    }
     const response = await fetch(url, payload);
 
     if (!response.ok) {

@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   fromSetlistfmBill,
@@ -162,6 +162,39 @@ describe("concert store", () => {
     const e = (await ConcertEventModel.findOne({ key: "eventim:f" }).lean())!;
     expect(e.hiddenVenues).toEqual(["stage2"]);
     expect(Object.keys(e.setlists)).toEqual(["Rammstein"]);
+  });
+
+  it("hideStage handles act names with dots and dollars, and hides once", async () => {
+    const s = snap("eventim:f", "2026-06-05", { isFestival: true });
+    const rammstein = s.setlists["Rammstein"]!;
+    s.setlists = {
+      "Mr. Bungle": { ...rammstein, venue_id: "stage2" },
+      $uicideboy$: { ...rammstein, venue_id: "stage1" },
+    };
+    await upsertEvent(s);
+    await hideStage("eventim:f", "stage2");
+    await hideStage("eventim:f", "stage2");
+    const e = (await ConcertEventModel.findOne({ key: "eventim:f" }).lean())!;
+    expect(e.hiddenVenues).toEqual(["stage2"]);
+    expect(Object.keys(e.setlists)).toEqual(["$uicideboy$"]);
+  });
+
+  it("trackConcert returns the entry a concurrent request inserted", async () => {
+    const u = new Types.ObjectId();
+    const s = snap("setlistfm:x", "2026-01-29");
+    const first = await trackConcert(u, s, NOW, TZ);
+    const dup = Object.assign(new Error("E11000 duplicate key"), {
+      code: 11000,
+    });
+    const spy = vi
+      .spyOn(ConcertModel, "findOneAndUpdate")
+      .mockRejectedValueOnce(dup);
+    try {
+      const again = await trackConcert(u, s, NOW, TZ);
+      expect(String(again._id)).toBe(String(first._id));
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("nameFestival renames, marks a festival and keeps the first title", async () => {

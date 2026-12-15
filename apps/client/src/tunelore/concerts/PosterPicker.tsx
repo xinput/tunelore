@@ -4,6 +4,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
 import { ChangeEvent, useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import { ChangeEvent, useEffect, useState } from "react";
 import Loader from "../../components/Loader";
 import { concertsApi } from "../api";
 import type { PosterCandidateDto } from "../types";
+import { NOT_OWNER } from "./editError";
 
 import s from "./index.module.css";
 
@@ -36,14 +38,19 @@ export default function PosterPicker({
     null,
   );
   const [busy, setBusy] = useState(false);
+  const phone = useMediaQuery("(max-width: 600px)");
 
   useEffect(() => {
     if (!open || !searchEnabled) return;
+    let cancelled = false;
     setCandidates(null);
     concertsApi
       .posterCandidates(eventKey)
-      .then((r) => setCandidates(r.data))
-      .catch(() => setCandidates([]));
+      .then((r) => !cancelled && setCandidates(r.data))
+      .catch(() => !cancelled && setCandidates([]));
+    return () => {
+      cancelled = true;
+    };
   }, [open, eventKey, searchEnabled]);
 
   const run = async (call: () => Promise<unknown>) => {
@@ -57,7 +64,9 @@ export default function PosterPicker({
       onError(
         status === 413
           ? "The image is larger than 10 MB."
-          : "That image could not be loaded.",
+          : status === 403
+            ? NOT_OWNER
+            : "That image could not be loaded.",
       );
     } finally {
       setBusy(false);
@@ -65,18 +74,28 @@ export default function PosterPicker({
   };
 
   const upload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) void run(() => concertsApi.uploadPoster(eventKey, file));
+    const input = e.target;
+    const file = input.files?.[0];
+    // Cleared so picking the same file again fires onChange again
+    if (file) {
+      void run(() => concertsApi.uploadPoster(eventKey, file)).finally(() => {
+        input.value = "";
+      });
+    }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      fullScreen={phone}
+      maxWidth="md">
       <DialogTitle>Find poster</DialogTitle>
       <DialogContent>
         {!searchEnabled && (
           <p className={s.note}>
-            Poster search needs DEGOOG_URL on the server. You can still upload
-            one.
+            Poster search isn't set up on this server. You can still upload one.
           </p>
         )}
         {searchEnabled && candidates === null && <Loader />}

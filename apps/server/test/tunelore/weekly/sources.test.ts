@@ -159,6 +159,21 @@ describe("releaseTracks", () => {
     });
   });
 
+  it("counts year and year-month release dates as recent", async () => {
+    const user = await makeUser();
+    await watch(user._id, ["a"]);
+    await ReleaseModel.insertMany([
+      releaseFixture("r-month", { artistId: "a", releaseDate: "2026-10" }),
+      releaseFixture("r-year", { artistId: "a", releaseDate: "2026" }),
+      releaseFixture("r-old", { artistId: "a", releaseDate: "2026-09" }),
+    ]);
+    const spotify = {
+      albumTracks: vi.fn(async (id: string) => [albumTrack(`${id}-t`, id)]),
+    };
+    const result = await releaseTracks(user._id, spotify, NOW, 15, RANDOM);
+    expect(result.map((t) => t.id).sort()).toEqual(["r-month-t", "r-year-t"]);
+  });
+
   it("takes 3 to 4 tracks per release, round-robin over the releases", async () => {
     const user = await makeUser();
     await watch(user._id, ["a"]);

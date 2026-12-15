@@ -14,7 +14,12 @@ import {
   ReleaseModel,
   WatchlistModel,
 } from "../../src/tunelore/models";
-import { triggerSync, triggerWeeklyBuild } from "../../src/tunelore/scheduler";
+import {
+  isSyncRunning,
+  isWeeklyBuildRunning,
+  triggerSync,
+  triggerWeeklyBuild,
+} from "../../src/tunelore/scheduler";
 import { updateSettings } from "../../src/tunelore/settings";
 import {
   authCookie,
@@ -39,6 +44,8 @@ vi.mock("../../src/tunelore/scheduler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/tunelore/scheduler")>()),
   triggerSync: vi.fn(),
   triggerWeeklyBuild: vi.fn(),
+  isSyncRunning: vi.fn(() => false),
+  isWeeklyBuildRunning: vi.fn(() => false),
 }));
 
 useMemoryMongo();
@@ -357,6 +364,27 @@ describe("sync", () => {
     expect(String(vi.mocked(triggerWeeklyBuild).mock.calls[0]![0])).toBe(
       user._id.toString(),
     );
+  });
+
+  it("POST /tunelore/sync answers 409 while the user's sync runs", async () => {
+    const { cookie } = await login();
+    vi.mocked(isSyncRunning).mockReturnValueOnce(true);
+    const res = await request(app).post("/tunelore/sync").set("Cookie", cookie);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ reason: "running" });
+    expect(triggerSync).not.toHaveBeenCalled();
+  });
+
+  it("POST /tunelore/weekly/build answers 409 while a build runs", async () => {
+    const { cookie } = await login();
+    vi.mocked(triggerWeeklyBuild).mockClear();
+    vi.mocked(isWeeklyBuildRunning).mockReturnValueOnce(true);
+    const res = await request(app)
+      .post("/tunelore/weekly/build")
+      .set("Cookie", cookie);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ reason: "running" });
+    expect(triggerWeeklyBuild).not.toHaveBeenCalled();
   });
 
   it("POST /tunelore/sync logs a failing sync", async () => {

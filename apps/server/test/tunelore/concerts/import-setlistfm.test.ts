@@ -5,11 +5,15 @@ import {
   importAttended,
   runScheduledSetlistfmImports,
 } from "../../../src/tunelore/concerts/importSetlistfm";
-import { fromSetlistfmBill } from "../../../src/tunelore/concerts/snapshot";
+import {
+  fromSetlistfmBill,
+  startsAt,
+} from "../../../src/tunelore/concerts/snapshot";
 import { trackConcert } from "../../../src/tunelore/concerts/store";
+import type { ConcertEvent } from "../../../src/tunelore/concerts/types";
 import { ConcertEventModel, ConcertModel } from "../../../src/tunelore/models";
 import { getSettings, updateSettings } from "../../../src/tunelore/settings";
-import { jsonResponse, stubFetch, useMemoryMongo } from "../helpers";
+import { jsonResponse, makeUser, stubFetch, useMemoryMongo } from "../helpers";
 import { fixture } from "./fixtures";
 
 useMemoryMongo();
@@ -89,6 +93,49 @@ describe("importAttended", () => {
     expect(r.warnings[0]).toMatch(/already tracked/);
   });
 
+  it("imports another venue's show in the same city on the same date", async () => {
+    attended();
+    const u = new Types.ObjectId();
+    const first = PAGES.page1.setlist[0];
+    const other = fromSetlistfmBill([first]);
+    await trackConcert(
+      u,
+      {
+        ...other,
+        key: "eventim:999",
+        source: "eventim",
+        venueName: "Other Club",
+      },
+      NOW,
+      TZ,
+    );
+    const r = await importAttended(u, "example-user", NOW, TZ);
+    expect(r).toEqual({
+      imported: EXPECTED_CONCERTS,
+      skipped: 0,
+      warnings: [],
+    });
+  });
+
+  it("skips a show tracked by hand under a longer venue name", async () => {
+    attended();
+    const u = new Types.ObjectId();
+    const other = fromSetlistfmBill([PAGES.page1.setlist[0]]);
+    await trackConcert(
+      u,
+      {
+        ...other,
+        key: "manual:abc",
+        source: "manual",
+        venueName: `${other.venueName} Club`,
+      },
+      NOW,
+      TZ,
+    );
+    const r = await importAttended(u, "example-user", NOW, TZ);
+    expect(r.skipped).toBe(1);
+  });
+
   it("second run imports nothing", async () => {
     attended();
     const u = new Types.ObjectId();
@@ -134,5 +181,27 @@ describe("runScheduledSetlistfmImports", () => {
       EXPECTED_CONCERTS,
     );
     expect(await ConcertModel.countDocuments({ userId: off })).toBe(0);
+  });
+
+  it("dates the imported concerts in the user's timezone", async () => {
+    attended();
+    vi.stubEnv("TIMEZONE", "Europe/Berlin");
+    const user = await makeUser({
+      settings: {
+        timezone: "America/New_York",
+        dateFormat: "default",
+      } as never,
+    });
+    await updateSettings(user._id, {
+      concerts: { setlistfmUsername: "example-user", setlistfmAuto: true },
+    });
+    await runScheduledSetlistfmImports(NOW);
+    const entry = await ConcertModel.findOne({ userId: user._id }).lean();
+    const event = await ConcertEventModel.findOne({
+      key: entry!.eventKey,
+    }).lean();
+    expect(entry!.startDate).toEqual(
+      startsAt(event as ConcertEvent, "America/New_York"),
+    );
   });
 });

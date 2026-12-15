@@ -15,6 +15,7 @@ import { isAxiosError } from "axios";
 import { FormEvent, useState } from "react";
 
 import type { ManualConcertDraft } from "./concertArchives";
+import { NOT_OWNER } from "./editError";
 
 import s from "./index.module.css";
 
@@ -27,6 +28,12 @@ const EMPTY: ManualConcertDraft = {
   artists: [{ name: "", headliner: true }],
   probableSetlists: [],
 };
+
+/** Stable keys for act rows, which can be moved and removed. */
+let actSeq = 0;
+const actId = () => ++actSeq;
+
+type Field = "title" | "date" | "endDate" | "venueName" | "acts";
 
 interface Props {
   initial?: ManualConcertDraft;
@@ -44,8 +51,12 @@ export default function ManualConcertForm({
   showProbable,
 }: Props) {
   const [d, setD] = useState<ManualConcertDraft>(initial ?? EMPTY);
+  const [actIds, setActIds] = useState(() => d.artists.map(actId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Missing fields are marked once left empty, or all at once on submit
+  const [touched, setTouched] = useState<Set<Field>>(new Set());
+  const touch = (f: Field) => setTouched((prev) => new Set(prev).add(f));
 
   const set = (patch: Partial<ManualConcertDraft>) =>
     setD((prev) => ({ ...prev, ...patch }));
@@ -62,14 +73,29 @@ export default function ManualConcertForm({
     const [act] = next.splice(i, 1);
     next.splice(i + by, 0, act!);
     setActs(next);
+    const ids = [...actIds];
+    const [id] = ids.splice(i, 1);
+    ids.splice(i + by, 0, id!);
+    setActIds(ids);
   };
 
   const acts = d.artists.filter((a) => a.name.trim());
-  const ready =
-    d.title.trim() && d.date && d.venueName.trim() && acts.length > 0;
+  const missing: Record<Field, boolean> = {
+    title: !d.title.trim(),
+    date: !d.date,
+    endDate: Boolean(d.endDate && d.date && d.endDate < d.date),
+    venueName: !d.venueName.trim(),
+    acts: acts.length === 0,
+  };
+  const ready = !Object.values(missing).some(Boolean);
+  const invalid = (f: Field) => touched.has(f) && missing[f];
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!ready) {
+      setTouched(new Set(["title", "date", "endDate", "venueName", "acts"]));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -80,8 +106,10 @@ export default function ManualConcertForm({
       });
     } catch (err) {
       setError(
-        (isAxiosError(err) && err.response?.data?.error) ||
-          "Could not save the concert",
+        isAxiosError(err) && err.response?.status === 403
+          ? NOT_OWNER
+          : (isAxiosError(err) && err.response?.data?.error) ||
+              "Could not save the concert",
       );
     } finally {
       setBusy(false);
@@ -89,11 +117,14 @@ export default function ManualConcertForm({
   };
 
   return (
-    <form onSubmit={submit} className={s.manualForm}>
+    <form onSubmit={submit} className={s.manualForm} noValidate>
       <TextField
         label="Title"
         value={d.title}
         onChange={(e) => set({ title: e.target.value })}
+        onBlur={() => touch("title")}
+        error={invalid("title")}
+        helperText={invalid("title") ? "Add a title." : undefined}
         required
       />
       <div className={s.manualRow}>
@@ -102,6 +133,9 @@ export default function ManualConcertForm({
           type="date"
           value={d.date}
           onChange={(e) => set({ date: e.target.value })}
+          onBlur={() => touch("date")}
+          error={invalid("date")}
+          helperText={invalid("date") ? "Add a date." : undefined}
           slotProps={{ inputLabel: { shrink: true } }}
           required
         />
@@ -110,6 +144,9 @@ export default function ManualConcertForm({
           type="date"
           value={d.endDate ?? ""}
           onChange={(e) => set({ endDate: e.target.value || undefined })}
+          onBlur={() => touch("endDate")}
+          error={invalid("endDate")}
+          helperText={invalid("endDate") ? "Ends before it starts." : undefined}
           slotProps={{
             inputLabel: { shrink: true },
             htmlInput: { min: d.date },
@@ -121,6 +158,9 @@ export default function ManualConcertForm({
           label="Venue"
           value={d.venueName}
           onChange={(e) => set({ venueName: e.target.value })}
+          onBlur={() => touch("venueName")}
+          error={invalid("venueName")}
+          helperText={invalid("venueName") ? "Add a venue." : undefined}
           required
         />
         <TextField
@@ -140,7 +180,7 @@ export default function ManualConcertForm({
       />
       <h3 className={s.sectionTitle}>Lineup</h3>
       {d.artists.map((a, i) => (
-        <div key={i} className={s.manualAct}>
+        <div key={actIds[i]} className={s.manualAct}>
           <Radio
             size="small"
             checked={a.headliner}
@@ -153,6 +193,11 @@ export default function ManualConcertForm({
             size="small"
             label={a.headliner ? "Headliner" : "Act"}
             value={a.name}
+            onBlur={() => touch("acts")}
+            error={i === 0 && invalid("acts")}
+            helperText={
+              i === 0 && invalid("acts") ? "Add at least one act." : undefined
+            }
             onChange={(e) =>
               setActs(
                 d.artists.map((x, j) =>
@@ -183,6 +228,7 @@ export default function ManualConcertForm({
               const next = d.artists.filter((_, j) => j !== i);
               if (a.headliner) next[0] = { ...next[0]!, headliner: true };
               setActs(next);
+              setActIds(actIds.filter((_, j) => j !== i));
             }}>
             <DeleteOutlined fontSize="small" />
           </IconButton>
@@ -190,7 +236,10 @@ export default function ManualConcertForm({
       ))}
       <Button
         className={s.manualAdd}
-        onClick={() => setActs([...d.artists, { name: "", headliner: false }])}>
+        onClick={() => {
+          setActs([...d.artists, { name: "", headliner: false }]);
+          setActIds([...actIds, actId()]);
+        }}>
         Add act
       </Button>
       {showProbable && d.probableSetlists.length > 0 && (
@@ -221,7 +270,7 @@ export default function ManualConcertForm({
         </>
       )}
       {error && <p className={s.manualError}>{error}</p>}
-      <Button type="submit" variant="contained" disabled={busy || !ready}>
+      <Button type="submit" variant="contained" disabled={busy}>
         {submitLabel}
       </Button>
     </form>

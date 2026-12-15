@@ -16,6 +16,7 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
+  DialogContentText,
   DialogTitle,
   IconButton,
   Rating,
@@ -24,10 +25,12 @@ import {
 } from "@mui/material";
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import Loader from "../../components/Loader";
 import { alertMessage } from "../../services/redux/modules/message/reducer";
+import { selectUser } from "../../services/redux/modules/user/selector";
 import { useAppDispatch } from "../../services/redux/tools";
 import { apiAsset, concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
@@ -38,6 +41,7 @@ import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto } from "../types";
 import ActAvatar from "./ActAvatar";
 import { answerDidYouGo } from "./DidYouGoCard";
+import { editErrorMessage } from "./editError";
 import FestivalNameDialog from "./FestivalNameDialog";
 import ManualConcertForm from "./ManualConcertForm";
 import PosterPicker from "./PosterPicker";
@@ -60,25 +64,46 @@ export default function ConcertDetailPage() {
   const { key = "" } = useParams();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const { data, error, reload } = useTuneloreFeed(
-    () => concertsApi.detail(key),
-    [key],
-  );
+  const user = useSelector(selectUser);
+  const {
+    data,
+    error,
+    status: loadStatus,
+    reload,
+  } = useTuneloreFeed(() => concertsApi.detail(key), [key]);
   const { data: status } = useTuneloreFeed(concertsApi.status);
   const [picker, setPicker] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [naming, setNaming] = useState(false);
   const [editing, setEditing] = useState(false);
+  /** Entry waiting for "Remove" to be confirmed; didntGo words it as the answer. */
+  const [removing, setRemoving] = useState<{
+    entry: ConcertEntryDto;
+    didntGo: boolean;
+  } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const phone = useMediaQuery("(max-width: 600px)");
   const notify = (level: "info" | "error" | "success", message: string) =>
     dispatch(alertMessage({ level, message }));
 
-  if (error) return <RadarEmpty text="Concert not found." />;
+  if (error) {
+    return loadStatus === 404 ? (
+      <RadarEmpty text="Concert not found." />
+    ) : (
+      <RadarEmpty
+        text="Could not load this concert."
+        action={<Button onClick={reload}>Retry</Button>}
+      />
+    );
+  }
   if (!data) return <Loader />;
   const { event, entries } = data;
   const entry = entries[0];
   const tracked = entries.length > 0;
+  // Shared manual events can only be edited by the person who added them.
+  const canEdit =
+    tracked && (!event.createdBy || event.createdBy === user?._id);
   const now = new Date();
   const past = isPast(event, now);
   const started = hasStarted(event, now);
@@ -103,7 +128,9 @@ export default function ConcertDetailPage() {
         "error",
         code === 429
           ? "Checked a moment ago. Try again in a few minutes."
-          : "setlist.fm is unavailable right now.",
+          : code === 404
+            ? "Track this concert to refresh its setlists."
+            : "setlist.fm is unavailable right now.",
       );
     } finally {
       setRefreshing(false);
@@ -111,13 +138,30 @@ export default function ConcertDetailPage() {
   };
 
   const hideStage = async (venueId: string) => {
-    await concertsApi.hideStage(key, venueId);
-    reload();
+    try {
+      await concertsApi.hideStage(key, venueId);
+      reload();
+    } catch (e) {
+      notify("error", editErrorMessage(e, "Could not hide the stage."));
+    }
   };
 
-  const remove = async (e: ConcertEntryDto) => {
-    await concertsApi.deleteEntry(e._id);
-    navigate("/concerts?tab=mine");
+  const remove = async (e: ConcertEntryDto, didntGo: boolean) => {
+    setRemoveBusy(true);
+    try {
+      await answerDidYouGo(e._id, false);
+      setRemoving(null);
+      navigate("/concerts?tab=mine");
+    } catch {
+      notify(
+        "error",
+        didntGo
+          ? "Could not save your answer."
+          : "Could not remove the concert.",
+      );
+    } finally {
+      setRemoveBusy(false);
+    }
   };
 
   return (
@@ -159,17 +203,22 @@ export default function ConcertDetailPage() {
                 entry={entry}
                 awaitingAnswer={entry.status === "planning" && past}
                 onSaved={reload}
-                onRemoved={() => navigate("/concerts?tab=mine")}
+                onDidntGo={() => setRemoving({ entry, didntGo: true })}
+                onError={(m) => notify("error", m)}
               />
             ) : (
-              <TrackButton eventKey={key} onTracked={reload} />
+              <TrackButton
+                eventKey={key}
+                onTracked={reload}
+                onError={(m) => notify("error", m)}
+              />
             )}
           </section>
           {entry && (
             <button
               type="button"
               className={s.removeButton}
-              onClick={() => void remove(entry)}>
+              onClick={() => setRemoving({ entry, didntGo: false })}>
               Remove from My concerts
             </button>
           )}
@@ -227,7 +276,7 @@ export default function ConcertDetailPage() {
               startIcon={<IosShare />}>
               Share
             </Button>
-            {tracked && (!event.isFestival || event.originalTitle) && (
+            {canEdit && (!event.isFestival || event.originalTitle) && (
               <Button
                 variant="outlined"
                 onClick={() => setNaming(true)}
@@ -235,7 +284,7 @@ export default function ConcertDetailPage() {
                 {event.originalTitle ? "Festival name" : "Festival"}
               </Button>
             )}
-            {tracked && event.source === "manual" && (
+            {canEdit && event.source === "manual" && (
               <Button
                 variant="outlined"
                 onClick={() => setEditing(true)}
@@ -350,7 +399,7 @@ export default function ConcertDetailPage() {
               <SetlistBlock
                 event={event}
                 lineup={data.lineup ?? []}
-                canEdit={tracked}
+                canEdit={canEdit}
                 emptyText={
                   started
                     ? undefined
@@ -379,6 +428,35 @@ export default function ConcertDetailPage() {
         onChanged={reload}
         onError={(m) => notify("error", m)}
       />
+      <Dialog
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        aria-labelledby="remove-concert-title">
+        <DialogTitle id="remove-concert-title">
+          {removing?.didntGo ? "Didn't go?" : "Remove from My concerts?"}
+        </DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {removing?.didntGo
+              ? "Tunelore removes this concert from My concerts. Your notes for it are deleted."
+              : "Your rating and notes for this concert are deleted."}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button color="inherit" onClick={() => setRemoving(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={removeBusy}
+            onClick={() =>
+              removing && void remove(removing.entry, removing.didntGo)
+            }>
+            Remove
+          </Button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }
@@ -386,9 +464,11 @@ export default function ConcertDetailPage() {
 function TrackButton({
   eventKey,
   onTracked,
+  onError,
 }: {
   eventKey: string;
   onTracked: () => void;
+  onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -400,6 +480,7 @@ function TrackButton({
         concertsApi
           .track({ key: eventKey })
           .then(onTracked)
+          .catch(() => onError("Could not track the concert."))
           .finally(() => setBusy(false));
       }}>
       Track concert
@@ -411,19 +492,33 @@ function EntryEditor({
   entry,
   awaitingAnswer,
   onSaved,
-  onRemoved,
+  onDidntGo,
+  onError,
 }: {
   entry: ConcertEntryDto;
   /** Planned and over: ask "Did you go?" instead of the rating. */
   awaitingAnswer: boolean;
   onSaved: () => void;
-  onRemoved: () => void;
+  /** "Didn't go" removes the entry, so the page confirms it first. */
+  onDidntGo: () => void;
+  onError: (message: string) => void;
 }) {
   const [answering, setAnswering] = useState(false);
   const [notes, setNotes] = useState(entry.notes);
   useEffect(() => setNotes(entry.notes), [entry.notes]);
-  const save = (patch: Parameters<typeof concertsApi.updateEntry>[1]) =>
-    concertsApi.updateEntry(entry._id, patch).then(onSaved);
+  const save = async (patch: Parameters<typeof concertsApi.updateEntry>[1]) => {
+    try {
+      await concertsApi.updateEntry(entry._id, patch);
+      onSaved();
+    } catch {
+      // Keep the typed notes: leaving the field again retries the save.
+      onError(
+        patch.notes !== undefined
+          ? "Could not save your notes. Your text is kept; leave the field to try again."
+          : "Could not save your rating.",
+      );
+    }
+  };
 
   return (
     <div className={s.entry}>
@@ -439,6 +534,7 @@ function EntryEditor({
                 setAnswering(true);
                 void answerDidYouGo(entry._id, true)
                   .then(onSaved)
+                  .catch(() => onError("Could not save your answer."))
                   .finally(() => setAnswering(false));
               }}>
               I went
@@ -447,12 +543,7 @@ function EntryEditor({
               size="small"
               color="inherit"
               disabled={answering}
-              onClick={() => {
-                setAnswering(true);
-                void answerDidYouGo(entry._id, false)
-                  .then(onRemoved)
-                  .finally(() => setAnswering(false));
-              }}>
+              onClick={onDidntGo}>
               Didn't go
             </Button>
           </div>

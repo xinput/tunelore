@@ -18,6 +18,7 @@ import {
   type Release,
 } from "../models";
 import { getPlayCounts } from "../playCounts";
+import { releaseDateEnd } from "../releases";
 import { getSettings } from "../settings";
 import { watchedIds } from "../watchlist";
 import { artistKey, normalizeText, trackKey } from "./normalize";
@@ -120,10 +121,20 @@ async function watchedReleases(
   if (!watchlist) {
     return [];
   }
+  const day = localDay(since);
+  // Year or year-month dates ("2026", "2026-12") of the since day's period sort
+  // before it but may still be newer: count them by the period's last day.
+  const partial = [day.slice(0, 4), day.slice(0, 7)].filter(
+    (d) => releaseDateEnd(d) > day,
+  );
   return ReleaseModel.find({
     ...releasesBy(watchedIds(watchlist)),
     // Exclusive: on a weekly build the day 7 days back was last build's day.
-    releaseDate: { $gt: localDay(since) },
+    $and: [
+      {
+        $or: [{ releaseDate: { $gt: day } }, { releaseDate: { $in: partial } }],
+      },
+    ],
   })
     .sort({ releaseDate: -1 })
     .lean();
