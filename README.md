@@ -55,6 +55,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - Home dashboard with songs, minutes and artists (with the change against the previous period), highlights, top songs, time listened, listening by hour of day, upcoming concerts and recent plays.
 - Period pills on every page: Today, Last 7 days, Last 30 days, This year, All time and custom dates.
 - Top songs, artists and albums; detail pages for each artist, song and album with plays, rank, top months and recent plays. If you saw an artist or heard a song live, the page says so ("Seen live 2×").
+- Song pages show the lyrics ([LRCLIB](https://lrclib.net)), the credits: who wrote, produced and played on the song ([MusicBrainz](https://musicbrainz.org)), and a short background text (Wikipedia, or Last.fm when a key is set). The server looks them up once per song and caches them.
 - Longest listening sessions and an "All stats" page.
 - **Wrapped:** your year in music as a full-screen story in chapters: your first song of the year, minutes listened, a musical-age quiz, genres, your top three songs with a fact each, albums, flip cards for your top artists, your music spot, and a time machine back through earlier years. Any year, any time. Share a slide as an Instagram Story image or save the year's top 50 as a playlist.
 - **Affinity:** compare the taste of several users and save the shared favourites as a playlist ("Tunelore Alex x Ben").

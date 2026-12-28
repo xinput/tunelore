@@ -654,7 +654,45 @@ export const ImportRequestsModel = model(
   "tl_import_requests",
 );
 
+/**
+ * Lyrics, credits and background of a song, cached per Spotify track id
+ * (songInfo/). The fields are null or empty when the source had nothing.
+ */
+export interface TlSongInfo {
+  trackId: string;
+  lyrics: {
+    plain: string;
+    /** LRC text with [mm:ss.xx] stamps, kept for a future Now Playing view. */
+    synced: string | null;
+    instrumental: boolean;
+  } | null;
+  credits: { role: string; people: { name: string; detail?: string }[] }[];
+  about: { text: string; source: "wikipedia" | "lastfm"; url: string } | null;
+  /** The MusicBrainz recording the credits come from. */
+  mbid: string | null;
+  /** Every source answered (found or not found); false after an error. */
+  complete: boolean;
+  fetchedAt: Date;
+}
+
+const songInfoSchema = new Schema<TlSongInfo>({
+  trackId: { type: String, required: true, unique: true },
+  lyrics: { type: Schema.Types.Mixed, default: null },
+  credits: { type: Schema.Types.Mixed, default: [] },
+  about: { type: Schema.Types.Mixed, default: null },
+  mbid: { type: String, default: null },
+  complete: { type: Boolean, default: false },
+  fetchedAt: { type: Date, required: true },
+});
+
+export const SongInfoModel = model(
+  "TlSongInfo",
+  songInfoSchema,
+  "tl_song_info",
+);
+
 export const tuneloreModels = [
+  SongInfoModel,
   HealthModel,
   PendingPlayModel,
   ReleaseModel,

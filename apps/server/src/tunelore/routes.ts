@@ -59,6 +59,7 @@ import {
   updateSettings,
   weeklyCapsError,
 } from "./settings";
+import { getSongInfo } from "./songInfo";
 import {
   listUntrackedArtists,
   retrackArtist,
@@ -153,6 +154,16 @@ router.get("/events", logged, async (req, res) => {
 router.get("/artist/:id/radar", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   res.status(200).send(await artistRadar(user._id, req.params.id));
+});
+
+/** Lyrics, credits and background of a song page; the track is a Spotify id. */
+router.get("/track/:id/info", logged, async (req, res) => {
+  const info = await getSongInfo(req.params.id);
+  if (!info) {
+    res.status(404).send({ code: "UNKNOWN_TRACK" });
+    return;
+  }
+  res.status(200).send(info);
 });
 
 router.get("/import/pending", logged, async (req, res) => {
