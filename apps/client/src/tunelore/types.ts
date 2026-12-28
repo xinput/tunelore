@@ -507,6 +507,14 @@ export interface LiveDto {
   concerts: LiveConcertDto[];
 }
 
+/** Song page: lyrics, credits and background (GET /tunelore/track/:id/info). */
+export interface SongInfoDto {
+  lyrics: { plain: string; synced: boolean; instrumental: boolean } | null;
+  credits: { role: string; people: { name: string; detail?: string }[] }[];
+  about: { text: string; source: "wikipedia" | "lastfm"; url: string } | null;
+  musicbrainzUrl: string | null;
+}
+
 /** Settings → Admin → Health (GET /tunelore/admin/health). */
 export interface HealthEntryDto {
   key: string;
