@@ -30,13 +30,17 @@ All screenshots use a demo account with made-up artists, releases and venues.
 | --- | --- |
 | ![Artist page with plays, rank and top songs](docs/screenshots/artist.png) | ![Top artists of the last 30 days](docs/screenshots/top-artists.png) |
 
-| Wrapped | Radar settings |
+| Song page | Wrapped |
 | --- | --- |
-| ![Wrapped story slide with the top artist of the year](docs/screenshots/wrapped.png) | ![Settings for the weekly playlist, alert scope and notifications](docs/screenshots/settings-radar.png) |
+| ![Song page with background, credits and lyrics](docs/screenshots/song.png) | ![Wrapped story slide with the top artist of the year](docs/screenshots/wrapped.png) |
 
-| Health (admins) | Login |
+| Radar settings | Health (admins) |
 | --- | --- |
-| ![Admin health card with job and polling status](docs/screenshots/health.png) | ![Login page](docs/screenshots/login.png) |
+| ![Settings for the weekly playlist, alert scope and notifications](docs/screenshots/settings-radar.png) | ![Admin health card with job and polling status](docs/screenshots/health.png) |
+
+| Login | |
+| --- | --- |
+| ![Login page](docs/screenshots/login.png) | |
 
 On phones, Tunelore uses a bottom tab bar and can be installed to the home screen.
 
@@ -44,6 +48,7 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
   <img src="docs/screenshots/mobile-home.png" alt="Home on a phone" width="250">
   <img src="docs/screenshots/mobile-releases.png" alt="Releases on a phone" width="250">
   <img src="docs/screenshots/mobile-concert.png" alt="Concert page on a phone" width="250">
+  <img src="docs/screenshots/mobile-song.png" alt="Song credits and lyrics on a phone" width="250">
 </p>
 
 ## Features
@@ -55,8 +60,9 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - Home dashboard with songs, minutes and artists (with the change against the previous period), highlights, top songs, time listened, listening by hour of day, upcoming concerts and recent plays.
 - Period pills on every page: Today, Last 7 days, Last 30 days, This year, All time and custom dates.
 - Top songs, artists and albums; detail pages for each artist, song and album with plays, rank, top months and recent plays. If you saw an artist or heard a song live, the page says so ("Seen live 2×").
-- Song pages show the lyrics ([LRCLIB](https://lrclib.net)), the credits: who wrote, produced and played on the song ([MusicBrainz](https://musicbrainz.org)), and a short background text (Wikipedia, or Last.fm when a key is set). The server looks them up once per song and caches them.
+- Song pages show the lyrics ([LRCLIB](https://lrclib.net)), the credits: who wrote, produced and played on the song ([MusicBrainz](https://musicbrainz.org)), and a short background text (Wikipedia, or Last.fm when a key is set). The server looks them up once per song and caches them. Share a song as an image, like concerts and Wrapped.
 - Longest listening sessions and an "All stats" page.
+- Hide an artist from your statistics (blacklist), for example a podcast or white noise.
 - **Wrapped:** your year in music as a full-screen story in chapters: your first song of the year, minutes listened, a musical-age quiz, genres, your top three songs with a fact each, albums, flip cards for your top artists, your music spot, and a time machine back through earlier years. Any year, any time. Share a slide as an Instagram Story image or save the year's top 50 as a playlist.
 - **Affinity:** compare the taste of several users and save the shared favourites as a playlist ("Tunelore Alex x Ben").
 - Read-only sharing of your stats through a public link.
@@ -66,20 +72,21 @@ On phones, Tunelore uses a bottom tab bar and can be installed to the home scree
 - Watches the artists you follow plus the artists you play at least *N* times in *D* days (default 20 plays in 180 days).
 - Releases page with album, single and EP filters, why each release is listed ("You follow them", "You played them 127×"), and a NEW marker for the last 7 days.
 - Release checks run at fixed local hours (every 6, 12, 24, 48, 72 or 168 hours, counted from 06:00).
-- **Weekly playlist** (optional): a private "Tunelore Weekly" playlist, rebuilt once a week from new releases, your top tracks of the week and recommendations from Last.fm and Deezer similar artists.
+- **Weekly playlist** (optional): a private "Tunelore Weekly" playlist, rebuilt once a week from new releases, your top tracks of the week and recommendations from Last.fm and Deezer similar artists. Settings lists the artists recommended in the last build, and you can ignore any of them.
 
 ### Radar: concerts near you
 
 - Finds upcoming shows of your artists within a radius around a location you choose. Eventim is the main source; Ticketmaster and JamBase are optional fallbacks.
 - Groups shows that share a venue and date (festivals), removes duplicates, and offers ticket links and calendar export (`.ics`).
 - "Not this artist" hides a wrong match.
+- Artist pages show the artist's latest releases and upcoming concerts. "Ignore artist" in the artist menu ends release and concert alerts for that artist; their statistics stay (undo in Settings → Radar).
 
 ### Concert diary
 
-- Track a show with "I'm going", or search Eventim (upcoming) and [setlist.fm](https://www.setlist.fm) (past). Your next show sits on top with a countdown.
+- Track a show with "I'm going", or search Eventim (upcoming) and [setlist.fm](https://www.setlist.fm) (past), or add it by hand. A bookmarklet (Settings → Concerts) fills the form from a concertarchives.org concert page. Your next show sits on top with a countdown, and the home page asks "Did you go?" after a planned show.
 - Each concert has a poster, lineup, status (Planning or Went), rating, notes and setlists, fetched from setlist.fm in the days after the show. "Didn't go" removes the concert from My concerts. Festivals show setlists by day and stage.
 - Concert stats: concerts per year, top artists, venues and cities, and the songs you heard live most often.
-- Share a concert as an Instagram Story image ("I'm going" with a countdown, or "I was there" with your rating and setlist).
+- Share a concert as an Instagram Story image ("I'm going" with a countdown, or "I was there" with your rating and setlist), optionally with your listening stats for the act and the songs they have been playing lately.
 - Import your setlist.fm "I was there" list, once or every night.
 
 ### Notifications
@@ -179,7 +186,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Every push to `main` that passes CI is released as a new version and published as the `latest` image, plus the version tag of that build (`v0.1.92` at the time of writing). Pin a version tag in `docker-compose.yml` if you prefer to update on your own schedule.
+Every push to `main` that passes CI is released as a new version and published as the `latest` image, plus the version tag of that build (`v0.1.110` at the time of writing). Pin a version tag in `docker-compose.yml` if you prefer to update on your own schedule.
 
 ### Back up
 
@@ -199,7 +206,7 @@ Restore with `docker compose exec -T mongo mongorestore --archive --drop < tunel
 | `TZ` | no | Server timezone, for example `Europe/Berlin`. Release and concert checks and the weekly playlist run at local hours in this zone. Default `UTC`. |
 | `TIMEZONE` | no | Timezone for statistics when a user has not set one. The compose file uses `TZ`. |
 | `SETLISTFM_API_KEY` (or `SETLISTFM_API_KEY_FILE`) | no | [setlist.fm API key](https://www.setlist.fm/settings/api) (non-commercial use). Past concerts, setlists and the setlist.fm import. |
-| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations; Deezer works without a key. |
+| `LASTFM_API_KEY` | no | [Last.fm API key](https://www.last.fm/api/account/create). Adds Last.fm similar artists to the weekly playlist recommendations, and Last.fm's track text as the song background when Wikipedia has none. Deezer works without a key. |
 | `TICKETMASTER_API_KEY`, `JAMBASE_API_KEY` | no | Fallback concert providers, used only when Eventim fails. Eventim needs no key. |
 | `DEGOOG_URL` | no | Base URL of a degoog instance. Enables the poster image search. Without it, posters come from Eventim, Deezer or your uploads. |
 | `EVENTS_DEFAULT_RADIUS_KM` | no | Default concert radius for new users. Default `65`. |
@@ -256,4 +263,4 @@ Tunelore is a fork of [your_spotify](https://github.com/Yooooomi/your_spotify) b
 
 Like your_spotify, Tunelore is licensed under the [GNU GPL v3.0](LICENSE).
 
-Tunelore is not affiliated with or endorsed by Spotify. Concert data comes from Eventim, setlist.fm, Ticketmaster and JamBase, artist data from Deezer and Last.fm; their terms apply.
+Tunelore is not affiliated with or endorsed by Spotify. Concert data comes from Eventim, setlist.fm, Ticketmaster and JamBase, artist data from Deezer and Last.fm, and song lyrics, credits and background from LRCLIB, MusicBrainz, Wikidata, Wikipedia and Last.fm; their terms apply.
