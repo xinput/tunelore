@@ -5,6 +5,6 @@
   "author": "xinput",
   "private": true,
   "devDependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   }
 }
