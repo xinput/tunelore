@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import Header from "../../../../components/Header";
 import IdealImage from "../../../../components/IdealImage";
 import InlineArtist from "../../../../components/InlineArtist";
+import { PendingLoad } from "../../../../components/LoadError";
 import Text from "../../../../components/Text";
 import { api } from "../../../../services/apis/api";
 import { intervalToDisplay } from "../../../../services/date";
@@ -42,10 +43,12 @@ export default function Artists() {
   if (!result || !user) {
     return (
       <div className={s.loading}>
-        <CircularProgress size={18} />
-        <Text element="div" size="normal">
-          Loading your data
-        </Text>
+        <PendingLoad>
+          <CircularProgress size={18} />
+          <Text element="div" size="normal">
+            Loading your data
+          </Text>
+        </PendingLoad>
       </div>
     );
   }

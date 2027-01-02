@@ -58,6 +58,20 @@ export interface SpotifyArtistHit {
   image: string | null;
 }
 
+/**
+ * Spotify refuses this user's login, or there is none: trying again does not
+ * help until the user logs in again.
+ */
+export class SpotifyLoginError extends Error {}
+
+/** Whether a call failed because of the user's login, not the request. */
+export function isLoginError(e: unknown): boolean {
+  return (
+    e instanceof SpotifyLoginError ||
+    (e instanceof HttpError && (e.status === 401 || e.status === 403))
+  );
+}
+
 export class SpotifyAPI {
   constructor(private readonly userId: string) {}
 
@@ -69,18 +83,26 @@ export class SpotifyAPI {
     );
     let access: string | null | undefined = user?.accessToken;
     if (!user) {
-      throw new Error("User not found");
+      throw new SpotifyLoginError("User not found");
     }
     if (!user.spotifyId) {
-      throw new Error("User has no spotify id");
+      throw new SpotifyLoginError("User has no spotify id");
     }
     // Refresh the token if it expires in less than two minutes (1000ms * 120)
     if (Date.now() > user.expiresIn - 1000 * 120) {
       const token = user.refreshToken;
       if (!token) {
-        throw new Error("User has no refresh token");
+        throw new SpotifyLoginError("User has no refresh token");
       }
-      const infos = await spotifyProvider.refresh(token);
+      const infos = await spotifyProvider.refresh(token).catch((e) => {
+        // 400 invalid_grant: the user removed the app or changed the password
+        if (e instanceof HttpError && (e.status === 400 || e.status === 401)) {
+          throw new SpotifyLoginError("Spotify refused the refresh token", {
+            cause: e,
+          });
+        }
+        throw e;
+      });
 
       await storeInUser("_id", user._id, infos);
       logger.info(`Refreshed token for ${user.username}`);
@@ -89,7 +111,7 @@ export class SpotifyAPI {
     if (access) {
       return spotifyProvider.getHttpClient(access);
     } else {
-      throw new Error("Could not get any access token");
+      throw new SpotifyLoginError("Could not get any access token");
     }
   }
 

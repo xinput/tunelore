@@ -319,6 +319,30 @@ describe("findPoster", () => {
 });
 
 describe("runPosterJob", () => {
+  it("searches again after an outage, but not after an empty result", async () => {
+    await ConcertEventModel.create(imported());
+    const searchedAt = async () =>
+      (await ConcertEventModel.findOne({ key: imported().key }).lean())!
+        .posterSearchedAt;
+    stubFetch((url) =>
+      url.hostname === "api.deezer.com"
+        ? jsonResponse({ data: [] })
+        : new Response("", { status: 502 }),
+    );
+    await runPosterJob(40, new Date());
+    expect(await searchedAt()).toBeNull();
+    stubFetch((url) =>
+      url.hostname === "api.deezer.com"
+        ? new Response("", { status: 503 })
+        : jsonResponse({ results: [] }),
+    );
+    await runPosterJob(40, new Date());
+    expect(await searchedAt()).toBeNull();
+    web([], []);
+    await runPosterJob(40, new Date());
+    expect(await searchedAt()).not.toBeNull();
+  });
+
   it("does not search an event twice", async () => {
     await ConcertEventModel.create(imported({ posterSearchedAt: new Date() }));
     const f = web([hit("BABYMETAL 2023 Palladium poster", "ok")]);

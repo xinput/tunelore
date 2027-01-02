@@ -120,7 +120,7 @@ export const cleanupImport = myAsyncThunk<void, string>(
     } catch {
       tapi.dispatch(
         alertMessage({
-          level: "success",
+          level: "error",
           message: "Could not clean up your import",
         }),
       );

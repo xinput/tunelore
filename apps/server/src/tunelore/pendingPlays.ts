@@ -21,7 +21,7 @@
 import { Types } from "mongoose";
 
 import { addTrackIdsToUser, storeFirstListenedAtIfLess } from "../database";
-import { InfosModel, TrackModel } from "../database/Models";
+import { InfosModel, TrackModel, UserModel } from "../database/Models";
 import type { Infos } from "../database/schemas/info";
 import type { SpotifyTrack } from "../database/schemas/track";
 import {
@@ -36,7 +36,7 @@ import {
   requestBudget,
   type SentRequest,
 } from "../tools/apis/queueHttpClient";
-import { SpotifyAPI } from "../tools/apis/spotifyApi";
+import { isLoginError, SpotifyAPI } from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { beforeParenthesis, removeDiacritics, wait } from "../tools/misc";
 import { getTuneloreEnv } from "./env";
@@ -108,6 +108,10 @@ async function toInfos(
   const infos: Omit<Infos, "owner">[] = [];
   const unknown: ImportedPlay[] = [];
   let duplicates = 0;
+  const user = await UserModel.findById(owner)
+    .select({ "settings.blacklistedArtists": 1 })
+    .lean();
+  const blacklisted = new Set(user?.settings?.blacklistedArtists);
   const window = DUPLICATE_WINDOW_S * 1000;
   // Times of the plays kept so far, by track id and window-sized slot: a
   // duplicate is in the same slot or a neighbouring one.
@@ -164,6 +168,9 @@ async function toInfos(
       durationMs: track.duration_ms,
       ...(play.msPlayed !== undefined
         ? { msPlayed: play.msPlayed, msPlayedExact: true }
+        : {}),
+      ...(blacklisted.has(primaryArtistId)
+        ? { blacklistedBy: "artist" as const }
         : {}),
     });
   }
@@ -511,6 +518,8 @@ async function resolveTrack(trackId: string, track: SpotifyTrack) {
   }
   let added = 0;
   for (const [owner, plays] of byOwner) {
+    // Deleted while the track was looked up: their plays go below
+    if (!(await UserModel.exists({ _id: owner }))) continue;
     const { infos } = await toInfos(
       owner,
       plays,
@@ -523,6 +532,18 @@ async function resolveTrack(trackId: string, track: SpotifyTrack) {
     _id: { $in: pending.map((p) => p._id) },
   });
   return added;
+}
+
+/** Plays of users deleted before deleteUserData covered pending plays. */
+async function dropOrphans() {
+  const owners = await PendingPlayModel.distinct("owner");
+  const existing = new Set(
+    (await UserModel.distinct("_id", { _id: { $in: owners } })).map(String),
+  );
+  const gone = owners.filter((o) => !existing.has(String(o)));
+  if (gone.length > 0) {
+    await PendingPlayModel.deleteMany({ owner: { $in: gone } });
+  }
 }
 
 /**
@@ -541,9 +562,10 @@ export async function enrichPendingPlays(
     stoppedBy: "done",
   };
   await deps.init?.();
+  await dropOrphans();
   const next = await PendingPlayModel.aggregate<{
     _id: string;
-    owner: Types.ObjectId;
+    owners: Types.ObjectId[];
     trackName: string;
     artistName: string;
     attempts: number | null;
@@ -554,7 +576,7 @@ export async function enrichPendingPlays(
       $group: {
         _id: "$trackId",
         plays: { $sum: 1 },
-        owner: { $first: "$owner" },
+        owners: { $addToSet: "$owner" },
         trackName: { $first: "$trackName" },
         artistName: { $first: "$artistName" },
         attempts: { $max: "$attempts" },
@@ -576,7 +598,17 @@ export async function enrichPendingPlays(
   // Requests sent this run: measured when the deps can, else the worst cases.
   let estimated = 0;
   const spent = () => deps.budget(runStartedAt).spentThisRun ?? estimated;
-  for (const { _id: trackId, owner, trackName, artistName, attempts } of next) {
+  /** Users Spotify refused this run; their tracks go through other owners. */
+  const refused = new Set<string>();
+  let ownerless = false;
+  let item: (typeof next)[number] | undefined;
+  while ((item = next.shift())) {
+    const { _id: trackId, owners, trackName, artistName, attempts } = item;
+    const owner = owners.map(String).find((o) => !refused.has(o));
+    if (!owner) {
+      ownerless = true;
+      continue;
+    }
     const search = isSearchKey(trackId);
     const cost = search ? REQUESTS_PER_SEARCH : REQUESTS_PER_TRACK;
     const { left, blockedMs, perRun } = deps.budget(runStartedAt);
@@ -604,8 +636,8 @@ export async function enrichPendingPlays(
     estimated += cost;
     try {
       const track = search
-        ? await deps.search(owner.toString(), trackName, artistName)
-        : await deps.lookup(owner.toString(), trackId);
+        ? await deps.search(owner, trackName, artistName)
+        : await deps.lookup(owner, trackId);
       if (!track) {
         await PendingPlayModel.deleteMany({ trackId });
         noteLookup();
@@ -613,7 +645,7 @@ export async function enrichPendingPlays(
         failuresInARow = 0;
         continue;
       }
-      await deps.storeTrack(owner.toString(), track);
+      await deps.storeTrack(owner, track);
       const requests = spent() - spentBefore;
       result.added += await resolveTrack(trackId, track);
       noteLookup(requests);
@@ -623,6 +655,13 @@ export async function enrichPendingPlays(
       if (e instanceof HttpError && e.status === 429) {
         result.stoppedBy = "rate limit";
         break;
+      }
+      if (isLoginError(e)) {
+        // The user's problem, not the track's: try its other owners
+        logger.warn(`[import] Spotify refused user ${owner}, skipping them`, e);
+        refused.add(owner);
+        next.unshift(item);
+        continue;
       }
       logger.warn(
         `[import] Track info for ${trackId} failed, trying again later`,
@@ -639,6 +678,7 @@ export async function enrichPendingPlays(
 
   await deps.flush?.();
   if (result.stoppedBy === "done" && skipped) result.stoppedBy = "budget";
+  if (result.stoppedBy === "done" && ownerless) result.stoppedBy = "errors";
   result.waiting = await PendingPlayModel.countDocuments();
   logger.info(
     `[import] Track info: ${result.looked} tracks from Spotify, ${result.added} plays added, ${result.gone} tracks gone, ${result.waiting} plays still waiting (stopped: ${result.stoppedBy})`,

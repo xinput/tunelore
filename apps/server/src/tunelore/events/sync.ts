@@ -67,7 +67,8 @@ export async function syncUserEvents(
   if (eventim.hadError && fallbackProviders) {
     const [tmRes, jbRes] = await Promise.allSettled([
       fetchTicketmasterEvents(lat, lon, radiusKm, artists),
-      fetchJambaseEvents(artists),
+      // One request per artist from a monthly quota: only those Eventim missed
+      fetchJambaseEvents(eventim.failed),
     ]);
     if (tmRes.status === "fulfilled") {
       tm = tmRes.value;

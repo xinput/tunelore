@@ -65,6 +65,21 @@ describe("buildIcs", () => {
   });
 });
 
+describe("buildIcs over several days", () => {
+  it("is an all-day event that ends the day after the last one", () => {
+    const ics = buildIcs({
+      id: "manual-1",
+      artistName: "Korn",
+      eventName: "Rock am Ring",
+      performers: ["Korn"],
+      datetime: "2026-05-29T20:00:00",
+      endDate: "2026-05-31",
+    } as unknown as EventFeedItem);
+    expect(ics).toContain("DTSTART;VALUE=DATE:20260529\r\n");
+    expect(ics).toContain("DTEND;VALUE=DATE:20260601\r\n");
+  });
+});
+
 describe("buildIcs injection", () => {
   const base = {
     id: "ev_2",

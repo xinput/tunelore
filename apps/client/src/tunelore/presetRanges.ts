@@ -1,4 +1,4 @@
-import { startOfDay, startOfYear, subDays } from "date-fns";
+import { isSameDay, startOfDay, startOfYear, subDays } from "date-fns";
 
 export type PresetName = "Today" | "This week" | "This month" | "This year";
 
@@ -18,6 +18,13 @@ export function presetStart(name: PresetName, now: Date): Date {
     case "This year":
       return startOfYear(now);
   }
+}
+
+const MAX_AGE_MS = 60 * 60 * 1000;
+
+/** Periods computed at `since` no longer fit `now`: another day, or an hour old. */
+export function presetsAreOld(since: Date, now: Date): boolean {
+  return !isSameDay(since, now) || now.getTime() - since.getTime() > MAX_AGE_MS;
 }
 
 const LABELS: Record<string, string> = {

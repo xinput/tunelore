@@ -2,6 +2,7 @@ import { useSelector } from "react-redux";
 
 import Header from "../../components/Header";
 import Loader from "../../components/Loader";
+import { PendingLoad } from "../../components/LoadError";
 import Text from "../../components/Text";
 import { api } from "../../services/apis/api";
 import { useAPI } from "../../services/hooks/hooks";
@@ -28,10 +29,12 @@ export default function LongestSessions() {
       />
       <div className={s.content}>
         {!result && (
-          <Loader
-            className={s.loader}
-            text="Loading your longest sessions, this can take a bit of time"
-          />
+          <PendingLoad>
+            <Loader
+              className={s.loader}
+              text="Loading your longest sessions, this can take a bit of time"
+            />
+          </PendingLoad>
         )}
         {result && !hasValidSessions && (
           <Text size="normal">No longest session</Text>

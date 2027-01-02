@@ -120,7 +120,7 @@ function weeklyDefaults(): TlSettings["weekly"] {
 }
 
 function releasesDefaults(): TlSettings["releases"] {
-  return { intervalHours: 24, lastSyncAt: null };
+  return { intervalHours: 24, lastSyncAt: null, lastAttemptAt: null };
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -280,7 +280,18 @@ export async function setReleasesSyncedAt(
   userId: UserId,
   at: Date,
 ): Promise<void> {
-  await setFields(userId, { "releases.lastSyncAt": at });
+  await setFields(userId, {
+    "releases.lastSyncAt": at,
+    "releases.lastAttemptAt": null,
+  });
+}
+
+/** A release sync that missed some artists; the lookback stays. */
+export async function setReleasesAttemptedAt(
+  userId: UserId,
+  at: Date,
+): Promise<void> {
+  await setFields(userId, { "releases.lastAttemptAt": at });
 }
 
 export async function setWeeklyState(

@@ -651,6 +651,17 @@ describe("fetchJambaseEvents", () => {
     expect((await getGlobal()).jambaseCount).toBe(5);
   });
 
+  it("stops on 429", async () => {
+    process.env.JAMBASE_API_KEY = "jb_test_key";
+    const f = stubFetch(() => new Response("", { status: 429 }));
+    await fetchJambaseEvents([
+      { id: "a1", name: "Radiohead" },
+      { id: "a2", name: "Portishead" },
+    ]);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect((await getGlobal()).jambaseCount).toBe(1);
+  });
+
   it("skips failed artist and continues with remaining", async () => {
     process.env.JAMBASE_API_KEY = "jb_test_key";
     let n = 0;
@@ -1038,6 +1049,7 @@ describe("fetchEventimEvents", () => {
       { id: "b", name: "B" },
     ]);
     expect(r.hadError).toBe(true);
+    expect(r.failed.map((a) => a.id)).toEqual(["a", "b"]);
     expect(f).toHaveBeenCalledTimes(1);
   });
 
@@ -1057,6 +1069,7 @@ describe("fetchEventimEvents", () => {
     ]);
     expect(r.hadError).toBe(true);
     expect(r.events.map((e) => e.artistId)).toEqual(["b"]);
+    expect(r.failed.map((a) => a.id)).toEqual(["a"]);
   });
 
   it("does not geo-filter (radius is per user)", async () => {

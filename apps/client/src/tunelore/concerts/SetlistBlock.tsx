@@ -24,7 +24,7 @@ const actKey = (name: string) =>
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
+    .replace(/[^\p{L}\p{N}]+/gu, "") || name.trim();
 
 const songCount = (n: number) => (n === 1 ? "1 song" : `${n} songs`);
 

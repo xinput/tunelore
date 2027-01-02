@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { InfosModel, TrackModel } from "../../src/database/Models";
+import { InfosModel, TrackModel, UserModel } from "../../src/database/Models";
 import type { SpotifyTrack } from "../../src/database/schemas/track";
 import { HttpError } from "../../src/tools/apis/queueHttpClient";
+import { SpotifyLoginError } from "../../src/tools/apis/spotifyApi";
 import { PendingPlayModel } from "../../src/tunelore/models";
 import { searchKey } from "../../src/tunelore/nameMatch";
 import {
@@ -289,6 +290,65 @@ describe("enrichPendingPlays", () => {
     expect(r).toMatchObject({ gone: 1, waiting: 0 });
     expect(await InfosModel.countDocuments()).toBe(0);
   });
+});
+
+describe("enrichPendingPlays owners", () => {
+  const AT = "2020-01-01T09:00:00Z";
+
+  it("goes on through other owners when Spotify refuses one", async () => {
+    const [broken, ok] = [await makeUser(), await makeUser()];
+    const ids = ["a", "b", "c", "d"];
+    await storePlays(
+      broken._id.toString(),
+      [...ids, "own"].map((id) => play(id, AT)),
+    );
+    await storePlays(
+      ok._id.toString(),
+      ids.map((id) => play(id, AT)),
+    );
+    const lookup = vi.fn(async (owner: string, id: string) => {
+      if (owner === broken._id.toString()) throw new SpotifyLoginError("no");
+      return spotifyTrack(id);
+    });
+    const r = await enrichPendingPlays(deps({ lookup }));
+    expect(r).toMatchObject({ looked: 4, added: 8, waiting: 1 });
+    expect(
+      lookup.mock.calls.filter(([o]) => o === broken._id.toString()).length,
+    ).toBeLessThanOrEqual(1);
+    // Not the track's fault: it does not wait longer once the user is back
+    const own = await PendingPlayModel.findOne({ trackId: "own" }).lean();
+    expect(own?.attempts).toBeUndefined();
+  });
+
+  it("adds no plays for a deleted user", async () => {
+    const [gone, stays] = [await makeUser(), await makeUser()];
+    for (const u of [gone, stays]) {
+      await storePlays(u._id.toString(), [play("a", AT)]);
+    }
+    const lookup = vi.fn(async (_o: string, id: string) => {
+      await UserModel.deleteOne({ _id: gone._id });
+      return spotifyTrack(id);
+    });
+    await enrichPendingPlays(deps({ lookup }));
+    expect(await InfosModel.distinct("owner")).toEqual([stays._id]);
+    expect(await PendingPlayModel.countDocuments()).toBe(0);
+  });
+});
+
+it("storePlays marks plays of ignored artists like the poll does", async () => {
+  const user = await makeUser();
+  await UserModel.updateOne(
+    { _id: user._id },
+    { $set: { "settings.blacklistedArtists": ["ar-bad"] } },
+  );
+  await storedTrack("bad");
+  await storedTrack("good");
+  await storePlays(user._id.toString(), [
+    play("bad", "2020-01-01T09:00:00Z"),
+    play("good", "2020-01-01T10:00:00Z"),
+  ]);
+  const infos = await InfosModel.find().sort({ played_at: 1 }).lean();
+  expect(infos.map((i) => i.blacklistedBy)).toEqual([["artist"], undefined]);
 });
 
 describe("enrichPendingPlays search keys", () => {

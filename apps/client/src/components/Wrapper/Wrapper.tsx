@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 
 import { queryToIntervalDetail } from "../../services/intervals";
+import { startLoad } from "../../services/loads";
 import { getAccounts } from "../../services/redux/modules/admin/thunk";
 import { getSettings } from "../../services/redux/modules/settings/thunk";
 import {
@@ -16,6 +17,7 @@ import {
 import { checkLogged } from "../../services/redux/modules/user/thunk";
 import { intervalDetailToRedux } from "../../services/redux/modules/user/utils";
 import { useAppDispatch } from "../../services/redux/tools";
+import { useFreshPresets } from "../../tunelore/useFreshPresets";
 
 const GLOBAL_PREFIX = "g";
 
@@ -26,6 +28,10 @@ export default function Wrapper() {
   const [query, setQuery] = useSearchParams();
 
   const urlToken = query.get("token");
+  /** Bumped to ask for the accounts again after a failure. */
+  const [accountsAttempt, setAccountsAttempt] = useState(0);
+
+  useFreshPresets();
 
   useEffect(() => {
     dispatch(
@@ -64,13 +70,16 @@ export default function Wrapper() {
   }, [dispatch, publicToken, urlToken]);
 
   useEffect(() => {
-    async function init() {
-      await dispatch(getAccounts());
-    }
-    if (user) {
-      init().catch(console.error);
-    }
-  }, [dispatch, user]);
+    if (!user) return;
+    // No page shows without the accounts (PrivateRoute)
+    const load = startLoad(() => setAccountsAttempt((a) => a + 1));
+    dispatch(getAccounts())
+      .then((result) =>
+        getAccounts.fulfilled.match(result) ? load.done() : load.fail(),
+      )
+      .catch(console.error);
+    return load.done;
+  }, [dispatch, user, accountsAttempt]);
 
   return null;
 }

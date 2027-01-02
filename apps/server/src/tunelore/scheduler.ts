@@ -276,10 +276,15 @@ export async function startTunelore(): Promise<void> {
     if (dropped > 0) {
       logger.info(`Tunelore: deleted ${dropped} dropped concert entries`);
     }
+  } catch (e) {
+    // Keep scheduling: syncs may recover.
+    logger.error("Tunelore: init failed", e);
+  }
+  try {
+    // On its own: without the keys no push goes out until the next restart.
     await initVapid();
   } catch (e) {
-    // Keep scheduling: syncs may recover, and /push/key inits VAPID lazily.
-    logger.error("Tunelore: init failed", e);
+    logger.error("Tunelore: push setup failed", e);
   }
 
   if (process.env.RELEASE_CRON) {

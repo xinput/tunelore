@@ -277,6 +277,8 @@ export const retryPromise = async <T>(
   fn: () => Promise<T>,
   max: number,
   timeSeconds: number,
+  /** False for errors another try cannot fix; they are thrown at once. */
+  worthRetry: (e: unknown) => boolean = () => true,
 ): Promise<T> => {
   if (max <= 0) {
     throw new Error("Cannot retry 0 times");
@@ -290,6 +292,7 @@ export const retryPromise = async <T>(
       return res;
     } catch (e) {
       lastError = e;
+      if (!worthRetry(e)) break;
       logger.error(
         `Retrying crashed promise, ${i + 1}/${max}${
           isLastTry ? "" : `, retrying in ${timeSeconds} seconds...`
@@ -362,3 +365,7 @@ export function uniqBy<T>(source: T[], getId: (item: T) => string): T[] {
 
   return final;
 }
+
+/** The text as a regular expression that matches it literally. */
+export const escapeRegExp = (s: string) =>
+  s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

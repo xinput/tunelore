@@ -72,6 +72,8 @@ export type EventFeedItem = DisplayEvent & {
   distanceKm: number;
   /** The user tracks this concert ("I'm going"). */
   going?: boolean;
+  /** Last day ("YYYY-MM-DD") of a tracked concert that lasts several days. */
+  endDate?: string | null;
 };
 
 export type { IntervalHours };

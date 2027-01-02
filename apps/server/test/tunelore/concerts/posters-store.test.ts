@@ -195,15 +195,25 @@ describe("storePosterFromUrl", () => {
     expect(await storePosterFromUrl("eventim:1", EVENTIM_IMG)).toBe(false);
   });
 
+  it("an automatic save does not replace a poster picked meanwhile", async () => {
+    await ConcertEventModel.create(eventDoc("eventim:1"));
+    stubFetch(async () => {
+      await savePoster("eventim:1", await toWebp(await jpeg(100, 100)), "");
+      return imageResponse(await jpeg(300, 400));
+    });
+    await storePosterFromUrl("eventim:1", EVENTIM_IMG, { replaces: null });
+    const e = (await ConcertEventModel.findOne({ key: "eventim:1" }).lean())!;
+    expect((await readPoster(String(e.posterId)))?.width).toBe(100);
+    expect(await ConcertPosterModel.countDocuments()).toBe(1);
+  });
+
   it("lets accept() reject an image by shape", async () => {
     await ConcertEventModel.create(eventDoc("eventim:1"));
     stubFetch(async () => imageResponse(await jpeg(400, 200)));
     expect(
-      await storePosterFromUrl(
-        "eventim:1",
-        EVENTIM_IMG,
-        (w, h) => h >= w * 0.95,
-      ),
+      await storePosterFromUrl("eventim:1", EVENTIM_IMG, {
+        accept: (w, h) => h >= w * 0.95,
+      }),
     ).toBe(false);
     expect(await ConcertPosterModel.countDocuments()).toBe(0);
   });

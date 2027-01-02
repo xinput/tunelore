@@ -267,6 +267,7 @@ export default function HealthCard() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
@@ -275,10 +276,14 @@ export default function HealthCard() {
       } catch {
         setFailed(true);
       }
+      if (cancelled) return;
       timer = setTimeout(load, REFRESH_MS);
     };
     void load();
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   if (!report) {
@@ -294,6 +299,11 @@ export default function HealthCard() {
   return (
     <TitleCard title="Health">
       <div className={s.root}>
+        {failed && (
+          <span className={s.error}>
+            Could not refresh. This is the last report.
+          </span>
+        )}
         <div className={`${s.banner} ${s[`banner_${status.tone}`]}`}>
           <span className={DOT[status.tone]} aria-hidden="true" />
           <span className={s.bannerTitle}>{status.title}</span>

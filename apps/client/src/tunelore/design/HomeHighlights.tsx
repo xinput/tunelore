@@ -30,7 +30,8 @@ export function HomeHighlights() {
 
   return (
     <TitleCard title="Highlights" className={s.card}>
-      {!a && !t && !al && (
+      {/* Empty, not still loading or failed */}
+      {artist && song && album && !a && !t && !al && (
         <p className={s.empty}>Nothing played in this period yet.</p>
       )}
       {a && (

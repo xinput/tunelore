@@ -40,6 +40,7 @@ vi.mock("web-push", () => ({
 // The ntfy hosts below do not resolve here; publicUrl.test.ts covers the check.
 vi.mock("../../src/tunelore/publicUrl", () => ({
   ntfyUrlError: vi.fn(async () => null),
+  isPublicUrl: vi.fn(async (url: string) => !url.includes("192.168.")),
 }));
 vi.mock("../../src/tools/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -282,6 +283,12 @@ describe("notify", () => {
     ).resolves.toBeUndefined();
     expect(f).toHaveBeenCalledTimes(1);
   });
+});
+
+it("sendPush never posts to an address on the LAN", async () => {
+  const u = await userWithSub("https://192.168.1.5/push");
+  expect(await sendPush(u._id, summaryPayload("release", 6))).toBe(0);
+  expect(webpush.sendNotification).not.toHaveBeenCalled();
 });
 
 describe("notify delivery", () => {

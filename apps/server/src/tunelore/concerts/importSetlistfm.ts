@@ -47,7 +47,10 @@ function groups(
   return [...out.values()];
 }
 
-type Tracked = Pick<ConcertEvent, "key" | "venueName" | "city" | "isFestival">;
+export type Tracked = Pick<
+  ConcertEvent,
+  "key" | "venueName" | "city" | "isFestival"
+>;
 
 /**
  * Whether a tracked event on the same date and in the same city is the same
@@ -56,7 +59,7 @@ type Tracked = Pick<ConcertEvent, "key" | "venueName" | "city" | "isFestival">;
  * vs "Underground Club") count as the same, so a show is rather skipped
  * with a warning than tracked twice.
  */
-function sameShow(a: Tracked, b: Tracked): boolean {
+export function sameShow(a: Tracked, b: Tracked): boolean {
   if (a.isFestival || b.isFestival) return true;
   const [va] = venueKey(a.venueName, a.city);
   const [vb] = venueKey(b.venueName, b.city);

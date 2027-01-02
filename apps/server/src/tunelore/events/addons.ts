@@ -1,3 +1,5 @@
+import { escapeRegExp } from "../../tools/misc";
+
 /**
  * Eventim sells parking, VIP, meet & greet and similar extras as separate
  * products named after the show. They are never the concert itself.
@@ -15,10 +17,6 @@ const TOURISH_RE =
 // same show ("Loge / Premiumbereich - koRn - EURO TOUR 2026").
 const SEATING_RE =
   /\b(logen?\w*|premium\w*|sitzpl(atz|ätze)|stehpl(atz|ätze)|innenraum|tribüne|business[\s-]*seats?|golden[\s-]*circle|front[\s-]*of[\s-]*stage)/i;
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 function withoutNames(
   eventName: string | null | undefined,

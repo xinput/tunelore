@@ -83,7 +83,12 @@ export interface TlSettings {
     lastSyncAt: Date | null;
   };
   scope: { playThreshold: number; windowDays: number };
-  releases: { intervalHours: IntervalHours; lastSyncAt: Date | null };
+  releases: {
+    intervalHours: IntervalHours;
+    lastSyncAt: Date | null;
+    /** The last sync that missed some artists; null after a complete one. */
+    lastAttemptAt?: Date | null;
+  };
   baselineAt: { releases: Date | null; events: Date | null };
   weekly: {
     enabled: boolean;
@@ -186,6 +191,8 @@ export interface WrappedCache {
   version: number;
   /** Plays of that year when computed. */
   playCount: number;
+  /** All plays up to the end of that year; first listens depend on them. */
+  playCountUntil?: number;
   data: WrappedYear;
   computedAt: Date;
   /** Timezone the year was computed in; another timezone makes it stale. */
@@ -318,6 +325,7 @@ const settingsSchema = new Schema<TlSettings>(
     releases: {
       intervalHours: { type: Number, enum: [...INTERVAL_HOURS], default: 24 },
       lastSyncAt: { type: Date, default: null },
+      lastAttemptAt: { type: Date, default: null },
     },
     baselineAt: {
       releases: { type: Date, default: null },
@@ -430,6 +438,7 @@ const wrappedCacheSchema = new Schema<WrappedCache>({
   year: { type: Number, required: true },
   version: { type: Number, required: true },
   playCount: { type: Number, required: true },
+  playCountUntil: { type: Number },
   data: { type: Schema.Types.Mixed, required: true },
   computedAt: { type: Date, required: true },
   timezone: { type: String },

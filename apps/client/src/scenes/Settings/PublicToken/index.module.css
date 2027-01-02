@@ -4,6 +4,12 @@
 
 .link {
   cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  overflow-wrap: anywhere;
 }
 
 .row {

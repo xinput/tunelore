@@ -134,6 +134,8 @@ export default function ArtistListeningRepartition({
               stackId={-1}
               stroke={getColor(idx)}
               fill={getColor(idx)}
+              // An area needs two points; a single one would show nothing
+              dot={data.length === 1}
             />
           ))}
         </AreaChart>

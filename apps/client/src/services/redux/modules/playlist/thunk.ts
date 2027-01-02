@@ -1,18 +1,11 @@
 import { api } from "../../../apis/api";
 import { myAsyncThunk } from "../../tools";
+import { alertMessage } from "../message/reducer";
 import { Playlist, PlaylistContext } from "./types";
 
-export const fetchPlaylists = myAsyncThunk<Playlist[] | null, void>(
+export const fetchPlaylists = myAsyncThunk<Playlist[], void>(
   "@playlist/fetch",
-  async () => {
-    try {
-      const { data } = await api.getPlaylists();
-      return data;
-    } catch (e) {
-      console.error(e);
-    }
-    return null;
-  },
+  async () => (await api.getPlaylists()).data,
 );
 
 type AddToPlaylistPayload =
@@ -28,9 +21,26 @@ export const addToPlaylist = myAsyncThunk<void, AddToPlaylistPayload>(
         "name" in payload ? payload.name : undefined,
         payload.context,
       );
+      tapi.dispatch(
+        alertMessage({
+          level: "success",
+          message: payload.id
+            ? "Songs added to the playlist"
+            : "Playlist created",
+        }),
+      );
       tapi.dispatch(fetchPlaylists()).catch(console.error);
     } catch (e) {
       console.error(e);
+      tapi.dispatch(
+        alertMessage({
+          level: "error",
+          message: payload.id
+            ? "Could not add the songs to the playlist"
+            : "Could not create the playlist",
+        }),
+      );
+      throw e;
     }
   },
 );

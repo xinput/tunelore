@@ -1,14 +1,9 @@
 import { MoreHoriz, MoreVert } from "@mui/icons-material";
-import {
-  Button,
-  ClickAwayListener,
-  Fade,
-  IconButton,
-  Popper,
-  Tooltip,
-} from "@mui/material";
+import { IconButton, Menu, MenuItem } from "@mui/material";
 import clsx from "clsx";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+
+import { useBooleanState } from "../../services/hooks/hooks";
 
 import s from "./index.module.css";
 
@@ -17,7 +12,6 @@ export interface ThreePointItem {
   onClick: () => void;
   style?: "normal" | "destructive";
   disabled?: boolean;
-  disabledTooltip?: string;
 }
 
 interface ThreePointsProps {
@@ -26,62 +20,41 @@ interface ThreePointsProps {
 }
 
 export default function ThreePoints({ items, horizontal }: ThreePointsProps) {
-  const [open, setOpen] = useState(false);
+  const [isOpen, open, close] = useBooleanState();
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
-  const internClick = (index: number) => {
-    items[index]?.onClick();
-    setOpen(false);
-  };
-
   return (
-    <ClickAwayListener onClickAway={() => setOpen(false)}>
-      <div>
-        <IconButton
-          size="small"
-          ref={buttonRef}
-          onClick={() => setOpen((v) => !v)}>
-          {horizontal ? (
-            <MoreHoriz fontSize="small" />
-          ) : (
-            <MoreVert fontSize="small" />
-          )}
-        </IconButton>
-        <Popper
-          open={open}
-          anchorEl={buttonRef.current}
-          popperOptions={{ placement: "auto-start" }}
-          transition>
-          {({ TransitionProps }) => (
-            <Fade {...TransitionProps}>
-              <div className={s.popper}>
-                {items.map((item, index) => (
-                  <Tooltip
-                    key={item.label}
-                    title={(item.disabled && item.disabledTooltip) || ""}>
-                    <Button
-                      key={index}
-                      variant="text"
-                      disabled={item.disabled}
-                      className={clsx({
-                        [s.item]: true,
-                        [s[item.style ?? "normal"]]: true,
-                      })}
-                      onClick={() => internClick(index)}>
-                      {item.label}
-                    </Button>
-                  </Tooltip>
-                ))}
-                {items.length === 0 && (
-                  <Button variant="text" disabled>
-                    No action available
-                  </Button>
-                )}
-              </div>
-            </Fade>
-          )}
-        </Popper>
-      </div>
-    </ClickAwayListener>
+    <>
+      <IconButton
+        size="small"
+        ref={buttonRef}
+        aria-label="More actions"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={open}>
+        {horizontal ? (
+          <MoreHoriz fontSize="small" />
+        ) : (
+          <MoreVert fontSize="small" />
+        )}
+      </IconButton>
+      <Menu open={isOpen} onClose={close} anchorEl={() => buttonRef.current}>
+        {items.map((item) => (
+          <MenuItem
+            key={item.label}
+            disabled={item.disabled}
+            className={clsx(item.style === "destructive" && s.destructive)}
+            onClick={() => {
+              close();
+              item.onClick();
+            }}>
+            {item.label}
+          </MenuItem>
+        ))}
+        {items.length === 0 && (
+          <MenuItem disabled>No action available</MenuItem>
+        )}
+      </Menu>
+    </>
   );
 }

@@ -80,7 +80,8 @@ export function IntervalSelector({
       className={upmd ? s.segments : `${s.segments} ${s.full}`}
       value={existingInterval}
       onChange={(_, index: number | null) => {
-        if (index !== null) internOnChange(index);
+        // null: the selected period again, which computes its dates as of now
+        internOnChange(index ?? existingInterval);
       }}>
       {allIntervals.map((inter, index) => (
         <ToggleButton key={inter.name} value={index}>

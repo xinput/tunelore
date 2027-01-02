@@ -49,6 +49,17 @@ describe("getWrapped", () => {
     expect(doc?.data).not.toHaveProperty("concerts");
   });
 
+  it("recomputes a year after plays were added before it", async () => {
+    const u = await user();
+    await play(u, "2025-03-01T10:00:00Z");
+    await getWrapped(u, 2025, NOW);
+    await play(u, "2024-03-01T10:00:00Z");
+    const later = new Date(NOW.getTime() + HOUR);
+    await getWrapped(u, 2025, later);
+    const doc = await WrappedCacheModel.findOne({ userId: u._id }).lean();
+    expect(doc?.computedAt).toEqual(later);
+  });
+
   it("reuses a past year", async () => {
     const u = await user();
     await play(u, "2025-03-01T10:00:00Z");

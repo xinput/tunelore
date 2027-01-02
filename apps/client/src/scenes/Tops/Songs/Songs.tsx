@@ -6,6 +6,7 @@ import { GridWrapper } from "../../../components/Grid";
 import Header from "../../../components/Header";
 import { TrackSelectionPopup } from "../../../components/History/Track/TrackSelectionPopup";
 import Loader from "../../../components/Loader";
+import { PendingLoad } from "../../../components/LoadError";
 import { DEFAULT_PLAYLIST_NB } from "../../../components/PlaylistDialog/PlaylistDialog";
 import { RightClickable } from "../../../components/RightClickable/RightClickable";
 import {
@@ -61,7 +62,11 @@ export default function Songs() {
                 next={onNext}
                 hasMore={hasMore}
                 dataLength={items.length}
-                loader={<Loader />}>
+                loader={
+                  <PendingLoad>
+                    <Loader />
+                  </PendingLoad>
+                }>
                 <GridWrapper>
                   <TrackHeader />
                   {items.map((item, index) => (

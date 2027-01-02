@@ -61,8 +61,12 @@ export default function WrappedPage() {
   const [sharing, setSharing] = useState(false);
   /** A slide (the musical-age quiz) is waiting for the user. */
   const [slideHold, setSlideHold] = useState(false);
-  /** An image the browser refused to share without a fresh tap, by slide slug. */
-  const [ready, setReady] = useState<{ slug: string; blob: Blob } | null>(null);
+  /** An image the browser refused to share without a fresh tap, by year and slide. */
+  const [ready, setReady] = useState<{
+    year: number;
+    slug: string;
+    blob: Blob;
+  } | null>(null);
   /** Earlier years for the time machine; empty until loaded or on failure. */
   const [timeMachine, setTimeMachine] = useState<TimeMachineYear[]>([]);
   const [playlist, setPlaylist] = useState<WrappedPlaylistDto | null>(null);
@@ -89,6 +93,9 @@ export default function WrappedPage() {
   }, [attempt]);
 
   const year = years ? parseYearParam(param, years.current) : undefined;
+  /** The year on screen, for answers that arrive after a switch. */
+  const shownYear = useRef(year);
+  shownYear.current = year;
 
   useEffect(() => {
     if (!year) return;
@@ -215,7 +222,7 @@ export default function WrappedPage() {
     setSharing(true);
     try {
       const blob =
-        ready?.slug === slideSlug(current)
+        ready?.year === load.data.year && ready.slug === slideSlug(current)
           ? ready.blob
           : await exportSlide(slideRef.current);
       const result = await shareOrDownload(
@@ -224,7 +231,9 @@ export default function WrappedPage() {
         `My ${load.data.year} on Tunelore`,
       );
       setReady(
-        result === "blocked" ? { slug: slideSlug(current), blob } : null,
+        result === "blocked"
+          ? { year: load.data.year, slug: slideSlug(current), blob }
+          : null,
       );
       if (result === "blocked") {
         dispatch(
@@ -251,7 +260,7 @@ export default function WrappedPage() {
     setSaving(true);
     try {
       const { data } = await tuneloreApi.saveWrappedPlaylist(year);
-      setPlaylist(data);
+      if (shownYear.current === year) setPlaylist(data);
       dispatch(
         alertMessage({
           level: "success",

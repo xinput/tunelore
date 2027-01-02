@@ -330,6 +330,29 @@ describe("searchConcerts", () => {
     );
     expect(r.upcoming.hits.map((h) => h.tracked)).toEqual([true, false]);
   });
+
+  it("a show at another venue in the city that day is not tracked", async () => {
+    const p = eventimProduct("1", "KoRn", ["KoRn"], { date: "2026-12-01" });
+    providers([p]);
+    await trackConcert(
+      user,
+      {
+        ...fromEventimProduct(p)!,
+        key: "setlistfm:x_2026-12-01",
+        source: "setlistfm",
+        venueName: "Some Other Club",
+      },
+      NOW,
+      TZ,
+    );
+    const r = await searchConcerts(
+      user,
+      { query: "KoRn", nearby: true, page: 1 },
+      NOW,
+      TZ,
+    );
+    expect(r.upcoming.hits.map((h) => h.tracked)).toEqual([false]);
+  });
 });
 
 describe("resolveSnapshot", () => {

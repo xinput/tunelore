@@ -124,7 +124,7 @@ describe("setlist.fm client", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it("finds the act's show in the city, falling back to the only show that day", async () => {
+  it("finds the act's show in the city, or its only show in a town spelled differently", async () => {
     const day = fixture("setlistfm_event_gelsenkirchen.json");
     stubFetch((url) =>
       url.pathname.endsWith("/search/artists")
@@ -132,12 +132,29 @@ describe("setlist.fm client", () => {
         : jsonResponse({ ...day, setlist: day.setlist.slice(0, 1) }),
     );
     const c = client();
+    for (const spelling of ["Gelsenkirchen-Buer", "Gelsenkirchn", ""]) {
+      expect(
+        await c.findEvent("Rammstein", "2024-06-04", spelling),
+      ).toHaveLength(1);
+    }
     expect(
       await c.findEvent("Rammstein", "2024-06-04", "Gelsenkirchen"),
     ).toHaveLength(1);
     expect(
       await c.findEvent("Rammstein", "2024-06-04", "Somewhere Else"),
-    ).toHaveLength(1);
+    ).toEqual([]);
+  });
+
+  it("takes no show of an act that only sounds like the searched one", async () => {
+    const f = stubFetch((url) =>
+      url.pathname.endsWith("/search/artists")
+        ? jsonResponse(fixture("setlistfm_artists_rammstein.json"))
+        : jsonResponse(fixture("setlistfm_event_gelsenkirchen.json")),
+    );
+    expect(
+      await client().findEvent("Rammstain", "2024-06-04", "Gelsenkirchen"),
+    ).toEqual([]);
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it("reads every page of a festival day", async () => {

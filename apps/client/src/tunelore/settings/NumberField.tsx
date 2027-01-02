@@ -22,7 +22,14 @@ export default function NumberField({
     setDraft(toText(value));
   }, [value]);
 
-  const commit = async () => {
+  const commit = async (input: HTMLInputElement | HTMLTextAreaElement) => {
+    // "1,2,3" reads as an empty value; it must not clear the setting
+    if (input.validity.badInput) {
+      input.value = toText(value);
+      setDraft(toText(value));
+      await onCommit(Number.NaN);
+      return;
+    }
     const trimmed = draft.trim();
     let next: number | null;
     if (trimmed === "") {
@@ -53,8 +60,8 @@ export default function NumberField({
       label={label}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        commit().catch(console.error);
+      onBlur={(e) => {
+        commit(e.target).catch(console.error);
       }}
     />
   );

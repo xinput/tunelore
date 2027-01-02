@@ -15,7 +15,14 @@ import {
   localInstant,
   type Snapshot,
 } from "./snapshot";
-import type { ConcertEntry, ConcertEvent, Setlists } from "./types";
+import { actName } from "./stats";
+import { venueKey } from "./text";
+import type {
+  ConcertEntry,
+  ConcertEvent,
+  ParsedSetlist,
+  Setlists,
+} from "./types";
 
 export type ConcertListItem = {
   entry: ConcertEntry;
@@ -174,8 +181,37 @@ function filterSetlists(keep: object) {
   };
 }
 
-/** "Not part of this event": hide a festival stage and drop its setlists. */
+/**
+ * Acts that are on the bill only because of setlists that now go (`drops`).
+ * The setlist sync stores the acts it adds with their setlist.fm id, never
+ * as headliner. Acts from a user or Eventim have no id, and those of a
+ * setlist.fm event played at the venue the event is keyed by; they stay.
+ */
+function actsOnlyIn(
+  e: ConcertEvent,
+  drops: (s: ParsedSetlist) => boolean,
+): string[] {
+  const listed = (s: ParsedSetlist) =>
+    e.source === "setlistfm" && e.sourceId.startsWith(`${s.venue_id}_`);
+  return e.artists
+    .filter((a) => {
+      if (!a.mbid || a.headliner) return false;
+      const own = Object.entries(e.setlists ?? {})
+        .filter(([k]) => actName(k) === a.name)
+        .map(([, s]) => s);
+      return own.length > 0 && own.every((s) => drops(s) && !listed(s));
+    })
+    .map((a) => a.name);
+}
+
+/**
+ * "Not part of this event": hide a festival stage and drop its setlists,
+ * and the acts that only played there.
+ */
 export async function hideStage(key: string, venueId: string): Promise<void> {
+  const event = await ConcertEventModel.findOne({ key }).lean<ConcertEvent>();
+  if (!event) return;
+  const gone = actsOnlyIn(event, (s) => s.venue_id === venueId);
   const id = { $literal: venueId };
   const hidden = { $ifNull: ["$hiddenVenues", []] };
   await ConcertEventModel.updateOne(
@@ -191,6 +227,12 @@ export async function hideStage(key: string, venueId: string): Promise<void> {
             ],
           },
           setlists: filterSetlists({ $ne: ["$$this.v.venue_id", id] }),
+          artists: {
+            $filter: {
+              input: "$artists",
+              cond: { $not: [{ $in: ["$$this.name", { $literal: gone }] }] },
+            },
+          },
         },
       },
     ],
@@ -330,8 +372,10 @@ async function moveEntries(
 }
 
 /**
- * New details for a manual event. Probable setlists of removed acts go;
- * a changed date or venue makes the setlist sync search setlist.fm again.
+ * New details for a manual event. Probable setlists of removed acts go. With
+ * a changed date or venue the setlists found so far are from the wrong show:
+ * they go too, with the acts the sync added from them, and the setlist sync
+ * searches setlist.fm again.
  */
 export async function editManualEvent(
   key: string,
@@ -341,11 +385,22 @@ export async function editManualEvent(
   if (!event) return "not-found";
   if (event.source !== "manual") return "not-manual";
   const next = fromManual(input, key);
-  const acts = next.artists.map((a) => a.name);
-  const moved =
+  const otherShow =
     next.date !== event.date ||
-    next.endDate !== event.endDate ||
-    next.venueName !== event.venueName;
+    venueKey(next.venueName, next.city).join("|") !==
+      venueKey(event.venueName, event.city).join("|");
+  const moved = otherShow || next.endDate !== event.endDate;
+  // A shorter event only loses the setlists of the days cut off
+  const end = lastDay(next);
+  const gone = new Set(
+    actsOnlyIn(event, (s) => !s.probable && (otherShow || s.date > end)),
+  );
+  const mbids = new Map(event.artists.map((a) => [a.name, a.mbid]));
+  // The form sends the whole bill, with the acts the sync added
+  const artists = next.artists
+    .filter((a) => a.headliner || !gone.has(a.name))
+    .map((a) => ({ ...a, mbid: mbids.get(a.name) ?? "" }));
+  const acts = artists.map((a) => a.name);
   const fields = {
     title: next.title,
     date: next.date,
@@ -353,8 +408,11 @@ export async function editManualEvent(
     venueName: next.venueName,
     city: next.city,
     isFestival: next.isFestival,
-    artists: next.artists,
+    artists,
     ...(moved ? { setlistfmVenueId: "" } : {}),
+    ...(otherShow
+      ? { setlistsCheckedAt: null, setlistsLastUpdated: null }
+      : {}),
   };
   const updated = (await ConcertEventModel.findOneAndUpdate(
     { key },
@@ -365,9 +423,10 @@ export async function editManualEvent(
             Object.entries(fields).map(([k, v]) => [k, { $literal: v }]),
           ),
           setlists: filterSetlists({
-            $or: [
-              { $ne: ["$$this.v.probable", true] },
+            $cond: [
+              { $eq: ["$$this.v.probable", true] },
               { $in: ["$$this.k", { $literal: acts }] },
+              otherShow ? false : { $lte: ["$$this.v.date", end] },
             ],
           }),
         },

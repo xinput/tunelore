@@ -17,6 +17,7 @@ import {
   type TlEvent,
 } from "../models";
 import { getSettings } from "../settings";
+import { sameShow, type Tracked } from "./importSetlistfm";
 import {
   getSetlistfmClient,
   RESULTS_PER_PAGE,
@@ -238,19 +239,26 @@ async function section(
   }
 }
 
-/** The user's tracked events by key and by date + city (the other source's id). */
+/** The user's tracked events by key and as the same show (the other source's id). */
 async function trackedLookup(
   userId: Types.ObjectId,
 ): Promise<(s: Snapshot) => boolean> {
   const keys = await ConcertModel.distinct("eventKey", { userId });
   const events = await ConcertEventModel.find(
     { key: { $in: keys } },
-    { date: 1, city: 1 },
+    { key: 1, date: 1, city: 1, venueName: 1, isFestival: 1 },
   ).lean();
-  const byDateCity = new Set(events.map((e) => `${e.date}|${cityKey(e.city)}`));
+  const byDateCity = new Map<string, Tracked[]>();
+  for (const e of events) {
+    const at = `${e.date}|${cityKey(e.city)}`;
+    byDateCity.set(at, [...(byDateCity.get(at) ?? []), e]);
+  }
   const byKey = new Set<string>(keys);
   return (s) =>
-    byKey.has(s.key) || byDateCity.has(`${s.date}|${cityKey(s.city)}`);
+    byKey.has(s.key) ||
+    (byDateCity.get(`${s.date}|${cityKey(s.city)}`) ?? []).some((e) =>
+      sameShow(e, s),
+    );
 }
 
 export async function searchConcerts(

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { presetLabel, presetShortLabel, presetStart } from "./presetRanges";
+import {
+  presetLabel,
+  presetsAreOld,
+  presetShortLabel,
+  presetStart,
+} from "./presetRanges";
 
 const now = new Date(2026, 10, 1, 9, 0); // Sunday 1 November
 
@@ -16,6 +21,15 @@ describe("presetStart", () => {
 
   it("starts the year on 1 January", () => {
     expect(presetStart("This year", now)).toEqual(new Date(2026, 0, 1));
+  });
+});
+
+describe("presetsAreOld", () => {
+  it("is true on another day or after an hour", () => {
+    const at = (h: number, mi = 0) => new Date(2026, 10, 1, h, mi);
+    expect(presetsAreOld(at(9), at(9, 59))).toBe(false);
+    expect(presetsAreOld(at(9), at(10, 1))).toBe(true);
+    expect(presetsAreOld(at(23, 50), at(24, 5))).toBe(true);
   });
 });
 

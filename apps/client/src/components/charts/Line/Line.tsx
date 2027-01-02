@@ -32,7 +32,8 @@ export default function Line<
           fill="var(--accent)"
           stroke="var(--accent)"
           strokeWidth={2}
-          dot={false}
+          // A line needs two points; a single one would show nothing
+          dot={data.length === 1}
         />
         <XAxis
           name="X"

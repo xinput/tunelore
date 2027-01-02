@@ -16,9 +16,7 @@ export const setPlaylistContext =
 
 export default createReducer(initialState, (builder) => {
   builder.addCase(fetchPlaylists.fulfilled, (state, { payload }) => {
-    if (payload) {
-      state.playlists = payload;
-    }
+    state.playlists = payload;
   });
 
   builder.addCase(addToPlaylist.fulfilled, (state) => {

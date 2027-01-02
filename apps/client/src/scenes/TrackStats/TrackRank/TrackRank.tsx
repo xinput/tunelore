@@ -2,6 +2,7 @@ import { CircularProgress } from "@mui/material";
 import clsx from "clsx";
 
 import InlineTrack from "../../../components/InlineTrack";
+import { PendingLoad } from "../../../components/LoadError";
 import Text from "../../../components/Text";
 import { api } from "../../../services/apis/api";
 import { useAPI } from "../../../services/hooks/hooks";
@@ -24,8 +25,10 @@ export default function TrackRank({ trackId }: TrackRankProps) {
   if (!trackRank || !loaded) {
     return (
       <div className={s.loading}>
-        <CircularProgress size={24} />
-        <Text size="normal">Song rank is loading</Text>
+        <PendingLoad>
+          <CircularProgress size={24} />
+          <Text size="normal">Song rank is loading</Text>
+        </PendingLoad>
       </div>
     );
   }

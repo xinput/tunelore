@@ -312,7 +312,7 @@ router.post("/manual", logged, async (req, res) => {
 
 async function storePosterIfMissing(key: string, url: string): Promise<void> {
   const e = await ConcertEventModel.findOne({ key }, { posterId: 1 }).lean();
-  if (e && !e.posterId) await storePosterFromUrl(key, url);
+  if (e && !e.posterId) await storePosterFromUrl(key, url, { replaces: null });
 }
 
 router.patch("/entries/:id", logged, async (req, res) => {
@@ -472,10 +472,7 @@ router.post(
   async (req, res) => {
     const key = eventKey(req, res);
     if (!key) return;
-    if (!(await tracks(req, key))) {
-      res.status(404).end();
-      return;
-    }
+    if (!(await mayEdit(req, res, key))) return;
     const file = (req as Request & { file?: Express.Multer.File }).file;
     if (file) {
       try {

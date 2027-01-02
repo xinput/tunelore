@@ -1,6 +1,7 @@
 import { Skeleton } from "@mui/material";
 
 import ChartCard from "../../ChartCard";
+import { PendingLoad } from "../../LoadError";
 
 interface LoadingImplementedChartProps {
   title: string;
@@ -13,7 +14,9 @@ export default function LoadingImplementedChart({
 }: LoadingImplementedChartProps) {
   return (
     <ChartCard title={title} className={className}>
-      <Skeleton variant="rectangular" height="100%" width="100%" />
+      <PendingLoad>
+        <Skeleton variant="rectangular" height="100%" width="100%" />
+      </PendingLoad>
     </ChartCard>
   );
 }

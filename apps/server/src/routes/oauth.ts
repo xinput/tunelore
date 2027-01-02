@@ -61,9 +61,15 @@ router.get("/spotify", async (req, res) => {
 });
 
 const spotifyCallback = z.object({ code: z.string(), state: z.string() });
+/** Spotify's answer when the user presses Cancel. */
+const spotifyRefusal = z.object({ error: z.string() });
 
 router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
   const { query, globalPreferences } = req as GlobalPreferencesRequest;
+  if (spotifyRefusal.safeParse(query).success) {
+    res.clearCookie(OAUTH_COOKIE_NAME);
+    return res.redirect(get("CLIENT_ENDPOINT"));
+  }
   const { code, state } = validate(query, spotifyCallback);
   let target = get("CLIENT_ENDPOINT");
 

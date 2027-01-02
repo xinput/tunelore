@@ -119,12 +119,19 @@ const TRIBUTE_RE =
 
 export async function fetchEventimEvents(
   artists: WatchedArtist[],
-): Promise<{ events: TlEvent[]; hadError: boolean; searched: string[] }> {
+): Promise<{
+  events: TlEvent[];
+  hadError: boolean;
+  searched: string[];
+  failed: WatchedArtist[];
+}> {
   const allEvents: TlEvent[] = [];
   /** Artist ids whose search finished without errors; their stored rows can be replaced. */
   const searched: string[] = [];
+  /** Artists whose search failed or was not made; the fallbacks look for them. */
+  const failed: WatchedArtist[] = [];
   let hadError = false;
-  for (const artist of artists) {
+  for (const [i, artist] of artists.entries()) {
     let artistFailed = false;
     try {
       const artistEvents: TlEvent[] = [];
@@ -156,7 +163,8 @@ export async function fetchEventimEvents(
         if (res.status === 429) {
           logger.warn("[tunelore] Eventim rate limited, stopping");
           hadError = true;
-          return { events: allEvents, hadError, searched };
+          failed.push(...artists.slice(i));
+          return { events: allEvents, hadError, searched, failed };
         }
         if (!res.ok) {
           logger.warn(
@@ -230,12 +238,14 @@ export async function fetchEventimEvents(
       allEvents.push(...byDate.values());
       // An empty answer may be an API glitch: only a real result replaces stored rows
       if (!artistFailed && sawProducts) searched.push(artist.id);
+      if (artistFailed) failed.push(artist);
     } catch (err) {
       logger.error(
         `[tunelore] Eventim fetch failed for ${artist.name}: ${(err as Error).message}`,
       );
       hadError = true;
+      failed.push(artist);
     }
   }
-  return { events: allEvents, hadError, searched };
+  return { events: allEvents, hadError, searched, failed };
 }

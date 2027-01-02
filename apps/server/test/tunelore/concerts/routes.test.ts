@@ -669,6 +669,14 @@ describe("manual concerts", () => {
         .set("Cookie", c)
         .send({ venueId: "v" }),
     ];
+    const poster = (c: string, image: Buffer) =>
+      request(app)
+        .post(`${events}/poster`)
+        .set("Cookie", c)
+        .attach("file", image, "p.png");
+    const image = await png(300, 400);
+    expect((await poster(b.cookie, image)).status).toBe(403);
+    expect((await poster(a.cookie, image)).status).toBe(200);
     for (const r of await Promise.all(tries(b.cookie)))
       expect(r.status).toBe(403);
     expect((await ConcertEventModel.findOne({ key: KEY }).lean())!.title).toBe(

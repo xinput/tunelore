@@ -54,6 +54,8 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
   const navigate = useNavigate();
   // Each search gets a number; an answer for an older one is dropped
   const searchId = useRef(0);
+  /** What the shown result was searched with; the fields may have changed since. */
+  const searched = useRef<ReturnType<typeof params>>(undefined);
 
   const yearNumber = Number(year);
   const yearValid =
@@ -77,11 +79,14 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
       return;
     }
     const id = ++searchId.current;
+    const search = params(nextNearby);
     setLoading(true);
     setMore(null);
     try {
-      const { data } = await concertsApi.search(params(nextNearby));
-      if (id === searchId.current) setResult(data);
+      const { data } = await concertsApi.search(search);
+      if (id !== searchId.current) return;
+      searched.current = search;
+      setResult(data);
     } catch {
       if (id !== searchId.current) return;
       dispatch(
@@ -94,12 +99,12 @@ export default function AddConcertDialog({ open, onClose, onTracked }: Props) {
 
   // Next page of one section, appended; the other source is not asked again.
   const loadMore = async (name: SectionName) => {
-    if (!result) return;
+    if (!result || !searched.current) return;
     const id = searchId.current;
     setMore(name);
     try {
       const { data } = await concertsApi.search({
-        ...params(nearby),
+        ...searched.current,
         page: result[name].page + 1,
         only: name,
       });

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { GridWrapper } from "../../../components/Grid";
 import Header from "../../../components/Header";
 import Loader from "../../../components/Loader";
+import { PendingLoad } from "../../../components/LoadError";
 import TitleCard from "../../../components/TitleCard";
 import { api } from "../../../services/apis/api";
 import { useInfiniteScroll } from "../../../services/hooks/scrolling";
@@ -34,7 +35,11 @@ export default function Artists() {
             next={onNext}
             hasMore={hasMore}
             dataLength={items.length}
-            loader={<Loader />}>
+            loader={
+              <PendingLoad>
+                <Loader />
+              </PendingLoad>
+            }>
             <GridWrapper>
               <ArtistHeader />
               {items.map((item, rank) => (
