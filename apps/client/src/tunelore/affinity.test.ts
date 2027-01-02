@@ -106,7 +106,7 @@ describe("affinityErrorMessage", () => {
       "This playlist is already updating",
     );
     expect(affinityErrorMessage(httpError(400, { spotifyStatus: 403 }))).toBe(
-      "Spotify refused the change. Try Settings → Account → Relog.",
+      "Spotify refused the change. Try Settings → Account → Log in again.",
     );
   });
 
@@ -138,7 +138,7 @@ describe("affinitySummary", () => {
   it("shows mode and preset", () => {
     expect(
       affinitySummary("minima", { type: "preset", name: "This year" }),
-    ).toBe("Minima · This year");
+    ).toBe("In common · This year");
   });
 
   it("names rolling presets by their days", () => {

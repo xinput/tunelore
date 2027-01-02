@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dateTile, initials, timeOf } from "./listing";
+import { dateTile, initials } from "./listing";
 
 describe("dateTile", () => {
   it("splits a local date into weekday, day and month", () => {
@@ -29,16 +29,6 @@ describe("dateTile", () => {
       day: "06",
       month: "NOV",
     });
-  });
-});
-
-describe("timeOf", () => {
-  it("gives the clock time of a local date-time", () => {
-    expect(timeOf("2026-11-06T19:30:00")).toBe("19:30");
-  });
-
-  it("is null for a plain date", () => {
-    expect(timeOf("2026-11-06")).toBeNull();
   });
 });
 

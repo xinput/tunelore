@@ -12,7 +12,7 @@ import { DateFormatter } from "../../../services/date";
 import { useLoadArtists } from "../../../services/hooks/artist";
 import { getAtLeastImage } from "../../../services/tools";
 import { Track, TrackInfo } from "../../../services/types";
-import { dateTile, timeOf } from "../../../tunelore/concerts/listing";
+import { dateTile } from "../../../tunelore/concerts/listing";
 import { hoursMinutes } from "../../../tunelore/hoursMinutes";
 
 import tl from "../../../tunelore/concerts/index.module.css";
@@ -57,9 +57,7 @@ export default function LongestSession({
   const lastTrack = tracks[tracks.length - 1];
   const lastEnd =
     lastTrack &&
-    new Date(
-      new Date(lastTrack.played_at).getTime() + lastTrack.durationMs,
-    ).toISOString();
+    new Date(new Date(lastTrack.played_at).getTime() + lastTrack.durationMs);
   const tile = dateTile(firstTrack?.played_at ?? "", DateFormatter.locale());
   const covers = [
     ...new Set(
@@ -90,8 +88,11 @@ export default function LongestSession({
           <span className={s.texts}>
             <span className={s.length}>{totalDuration}</span>
             <span className={s.meta}>
-              {tracks.length} songs · {timeOf(firstTrack.played_at)} –{" "}
-              {lastEnd ? timeOf(lastEnd) : ""}
+              {tracks.length} songs ·{" "}
+              <span className={s.times}>
+                {DateFormatter.toTime(new Date(firstTrack.played_at))} –{" "}
+                {lastEnd ? DateFormatter.toTime(lastEnd) : ""}
+              </span>
             </span>
           </span>
           <span className={s.side}>
@@ -114,6 +115,7 @@ export default function LongestSession({
               <ImageTwoLines
                 image={
                   <PlayButton
+                    name={fullTrack?.name}
                     id={track.id}
                     covers={artists[track.primaryArtistId]?.images ?? []}
                   />

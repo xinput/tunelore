@@ -12,11 +12,18 @@ import s from "./index.module.css";
 
 interface PlayButtonProps {
   id: string;
+  /** Song title, for the button's accessible name. */
+  name?: string;
   covers: SpotifyImage[];
   className?: string;
 }
 
-export default function PlayButton({ id, covers, className }: PlayButtonProps) {
+export default function PlayButton({
+  id,
+  name,
+  covers,
+  className,
+}: PlayButtonProps) {
   const dispatch = useAppDispatch();
   // Playing needs a login: on a share link only the cover is shown
   const isGuest = useIsGuest();
@@ -33,7 +40,10 @@ export default function PlayButton({ id, covers, className }: PlayButtonProps) {
         className={clsx(!isGuest && "play-image", s.image)}
       />
       {!isGuest && (
-        <IconButton onClick={play} className="play-button">
+        <IconButton
+          onClick={play}
+          className="play-button"
+          aria-label={name ? `Play ${name}` : "Play"}>
           <PlayArrow className={s.icon} />
         </IconButton>
       )}

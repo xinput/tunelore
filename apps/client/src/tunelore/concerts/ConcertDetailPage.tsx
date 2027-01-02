@@ -35,6 +35,7 @@ import { apiAsset, concertsApi } from "../api";
 import RadarEmpty from "../common/RadarEmpty";
 import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import { formatEventDateTime } from "../dates";
+import { usePageTitle } from "../design/usePageTitle";
 import { downloadIcs } from "../ics";
 import ShareConcertDialog from "../shareConcert/ShareConcertDialog";
 import type { ConcertEntryDto } from "../types";
@@ -71,6 +72,7 @@ export default function ConcertDetailPage() {
     status: loadStatus,
     reload,
   } = useTuneloreFeed(() => concertsApi.detail(key), [key]);
+  usePageTitle(data?.event.title);
   const { data: status } = useTuneloreFeed(concertsApi.status);
   const [picker, setPicker] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

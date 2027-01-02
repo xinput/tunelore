@@ -6,6 +6,7 @@ import { setDataInterval } from "../../services/redux/modules/user/reducer";
 import { selectIntervalDetail } from "../../services/redux/modules/user/selector";
 import { intervalDetailToRedux } from "../../services/redux/modules/user/utils";
 import { useAppDispatch } from "../../services/redux/tools";
+import { usePageTitle } from "../../tunelore/design/usePageTitle";
 import { presetLabel } from "../../tunelore/presetRanges";
 import { IntervalSelector } from "../IntervalSelector";
 import { useSider } from "../Layout/useSider";
@@ -17,6 +18,8 @@ interface HeaderProps {
   right?: React.ReactNode;
   title: React.ReactNode;
   tinyTitle?: string;
+  /** Name of the browser tab; needed when `title` is not the page's name. */
+  pageTitle?: string;
   subtitle: ReactNode;
   hideInterval?: boolean;
 }
@@ -26,9 +29,11 @@ export default function Header({
   right,
   title,
   tinyTitle,
+  pageTitle,
   subtitle,
   hideInterval,
 }: HeaderProps) {
+  usePageTitle(pageTitle ?? (typeof title === "string" ? title : undefined));
   const dispatch = useAppDispatch();
   const { siderIsDrawer } = useSider();
   const intervalDetail = useSelector(selectIntervalDetail);

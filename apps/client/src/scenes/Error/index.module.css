@@ -9,6 +9,10 @@
   text-align: center;
 }
 
+.root .action {
+  margin-top: 20px;
+}
+
 .explain {
   display: block;
   margin-top: 8px;

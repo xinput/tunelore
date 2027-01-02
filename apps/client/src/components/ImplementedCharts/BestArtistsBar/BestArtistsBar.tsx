@@ -98,6 +98,7 @@ export default function BestArtistsBar({ className }: BestArtistsBarProps) {
     <ChartCard ref={ref} title="Best artists" className={className}>
       <Bar
         data={data}
+        xAxisHeight={svgImgSize + 12}
         customTooltip={<Tooltip title={tooltipTitle} value={tooltipValue} />}
         // @ts-expect-error this is fine
         customXTick={<ImageAxisTick artists={result.map((r) => r.artist)} />}

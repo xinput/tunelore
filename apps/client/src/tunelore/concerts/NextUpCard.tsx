@@ -1,4 +1,4 @@
-import { IosShare } from "@mui/icons-material";
+import { IosShare, MusicNoteOutlined } from "@mui/icons-material";
 import { Button, IconButton } from "@mui/material";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -23,7 +23,9 @@ export default function NextUpCard({ item }: { item: ConcertListItemDto }) {
       {poster ? (
         <img className={s.nextUpPoster} src={poster} alt="" />
       ) : (
-        <span className={s.nextUpPoster} />
+        <span className={s.nextUpPoster}>
+          <MusicNoteOutlined aria-hidden />
+        </span>
       )}
       <div className={s.nextUpTexts}>
         <span className={s.nextUpChip}>

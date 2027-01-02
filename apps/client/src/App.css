@@ -10,6 +10,12 @@
   white-space: nowrap;
 }
 
+/* A block inside clips on its own, so it needs its own ellipsis. */
+.otext > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .subtitle {
   color: var(--text-grey);
 }

@@ -64,15 +64,15 @@ export default function Affinity() {
           thus ranking higher than A 12%, B 12% and C 12%.
         </li>
         <li>
-          <strong>Minima</strong>: bases the ranking on the minimal proportion
-          of each people listening to a specific element. If A listens to a song
-          50% of his time, B 25% and C 0%, the minima will be 0%, thus ranking
-          lower than A 100% B 5% and C 1%.
+          <strong>In common</strong>: bases the ranking on the minimal
+          proportion of each people listening to a specific element. If A
+          listens to a song 50% of his time, B 25% and C 0%, the result will be
+          0%, thus ranking lower than A 100% B 5% and C 1%.
         </li>
       </ul>
       <p>
         Average can mean that the top songs will satisfy a lot some people while
-        minima means that the top songs will be known by everyone but not
+        “In common” means that the top songs will be known by everyone but not
         enjoyed as much for everyone.
       </p>
     </div>
@@ -82,12 +82,13 @@ export default function Affinity() {
     <div className={s.root}>
       <Header
         hideInterval
+        pageTitle="Affinity"
         title={
           <div className={s.title}>
             Affinity <ITooltip content={content} />
           </div>
         }
-        subtitle="Compute the affinity you have with somebody using YourSpotify"
+        subtitle="Compare your taste with other people on this server"
       />
       <div className={s.content}>
         <div className={s.card}>
@@ -141,7 +142,7 @@ export default function Affinity() {
                 Average
               </ToggleButton>
               <ToggleButton value={CollaborativeMode.MINIMA}>
-                Minima
+                In common
               </ToggleButton>
             </ToggleButtonGroup>
           </section>

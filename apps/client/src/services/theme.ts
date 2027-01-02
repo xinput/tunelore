@@ -57,6 +57,10 @@ const theme = createTheme({
                   filter: "brightness(1.08)",
                   boxShadow: "none",
                 },
+                "&.Mui-disabled": {
+                  background: tokens.surfaceHover,
+                  color: tokens.textFaint,
+                },
               },
             },
             {

@@ -37,7 +37,14 @@ export default function TrackOptions({
 
   return (
     <>
-      <IconButton ref={ref} size="small" onClick={handleClick} disableRipple>
+      <IconButton
+        ref={ref}
+        size="small"
+        aria-label={`Options for ${track.name}`}
+        aria-haspopup="true"
+        aria-expanded={isOpen}
+        onClick={handleClick}
+        disableRipple>
         <MoreVert fontSize="small" />
       </IconButton>
       <Popover

@@ -40,6 +40,8 @@ export default function Line<
           domain={["dataMin", "dataMax"]}
           dataKey="x"
           tickFormatter={xFormat}
+          interval="equidistantPreserveStart"
+          minTickGap={12}
         />
         <YAxis
           domain={["dataMin", "dataMax"]}

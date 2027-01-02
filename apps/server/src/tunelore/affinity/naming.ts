@@ -46,7 +46,8 @@ export function affinityDescription(
   spec: AffinityInterval,
   now: Date,
 ): string {
-  const modeLabel = mode === CollaborativeMode.AVERAGE ? "Average" : "Minima";
+  const modeLabel =
+    mode === CollaborativeMode.AVERAGE ? "Average" : "In common";
   const date = now
     .toLocaleDateString("en-GB", {
       weekday: "short",

@@ -30,7 +30,8 @@ export default function Home() {
       <Header
         title={`Welcome, ${user.username}`}
         tinyTitle="Welcome"
-        subtitle="Here is what happened for the period you chose on the right"
+        pageTitle="Home"
+        subtitle="Your listening in the selected period"
       />
       <div className={s.content}>
         <Grid

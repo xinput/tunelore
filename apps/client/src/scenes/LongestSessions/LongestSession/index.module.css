@@ -13,6 +13,11 @@
   margin-top: 12px;
 }
 
+/* Without this a long row grows past the card and shifts left. */
+.accordion :global(.MuiAccordionSummary-content) {
+  min-width: 0;
+}
+
 .summary {
   display: flex;
   align-items: center;
@@ -80,4 +85,19 @@
 
 .artist {
   color: var(--text-grey);
+}
+
+@media (max-width: 600px) {
+  .meta {
+    white-space: normal;
+  }
+
+  /* Leaves room for the full time range. */
+  .covers img:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+.times {
+  white-space: nowrap;
 }

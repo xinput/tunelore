@@ -6,6 +6,7 @@ import { useNavigate } from "../../../services/hooks/useNavigate";
 import { selectUser } from "../../../services/redux/modules/user/selector";
 import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
 import { getSpotifyLogUrl } from "../../../services/tools";
+import { usePageTitle } from "../../../tunelore/design/usePageTitle";
 import { leaveTo } from "../../../tunelore/session";
 
 import s from "./Login.module.css";
@@ -15,6 +16,7 @@ const BACKGROUND =
   'image-set(url("/brand/background.webp") type("image/webp"), url("/brand/background.png") type("image/png"))';
 
 export default function Login() {
+  usePageTitle("Log in");
   const navigate = useNavigate();
   const user = useSelector(selectUser);
   const [rememberMe, setRememberMe] = useState(

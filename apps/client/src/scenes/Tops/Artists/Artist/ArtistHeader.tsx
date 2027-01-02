@@ -10,6 +10,7 @@ export default function ArtistHeader() {
   const artistGrid = useArtistGrid();
 
   const columns = [
+    { ...artistGrid.rank, node: <div /> },
     { ...artistGrid.cover, node: <div /> },
     { ...artistGrid.title, node: <Text size="normal">Artist name</Text> },
     {

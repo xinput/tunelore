@@ -122,7 +122,9 @@ h6 {
 }
 
 /* Tunelore chart chrome: recessive axes and grid (spec §10). */
-.recharts-cartesian-axis-tick-value {
+/* The visible text is in the tspan, which needs its own fill. */
+.recharts-cartesian-axis-tick-value,
+.recharts-cartesian-axis-tick-value tspan {
   fill: var(--tl-text-faint);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
