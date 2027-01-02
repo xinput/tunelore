@@ -24,11 +24,7 @@ export default function AllStats() {
 
   return (
     <div className={s.root}>
-      <Header
-        title="All stats"
-        subtitle="You can find here all kind of stats based on the time span on the
-          right"
-      />
+      <Header title="All stats" subtitle="Charts for the selected period" />
       <div className={s.content}>
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, md: 12, lg: 6 }}>

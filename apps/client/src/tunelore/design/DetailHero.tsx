@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
 
+import { usePageTitle } from "./usePageTitle";
+
 import s from "./DetailHero.module.css";
 
 interface DetailHeroProps {
@@ -22,6 +24,7 @@ export default function DetailHero({
   lines = [],
   actions,
 }: DetailHeroProps) {
+  usePageTitle(title);
   return (
     <section className={s.hero}>
       {image ? (

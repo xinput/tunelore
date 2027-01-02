@@ -65,7 +65,7 @@ describe("affinityDescription", () => {
         { type: "preset", name: "All" },
         new Date("2026-10-09T10:00:00Z"),
       ),
-    ).toBe("Shared taste · Minima · All · Updated Fri 9 Oct");
+    ).toBe("Shared taste · In common · All · Updated Fri 9 Oct");
   });
 });
 

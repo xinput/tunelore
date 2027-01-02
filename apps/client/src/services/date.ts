@@ -50,6 +50,12 @@ export const DateFormatter = {
       hour: "2-digit",
     }).format(date);
   },
+  toTime(date: Date) {
+    return new Intl.DateTimeFormat(currentUsedDateFormat, {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  },
   toYear(date: Date) {
     return new Intl.DateTimeFormat(currentUsedDateFormat, {
       year: "numeric",

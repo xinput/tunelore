@@ -15,6 +15,7 @@ import { alertMessage } from "../../services/redux/modules/message/reducer";
 import { selectUser } from "../../services/redux/modules/user/selector";
 import { useAppDispatch } from "../../services/redux/tools";
 import { tuneloreApi } from "../api";
+import { usePageTitle } from "../design/usePageTitle";
 import type {
   TimeMachineYear,
   WrappedData,
@@ -26,6 +27,7 @@ import { RENDERABLE, WrappedSlide } from "./slides/slides";
 import StoryPlayer, { storyTrapEnabled } from "./StoryPlayer";
 import {
   closeTarget,
+  defaultWrappedYear,
   parseYearParam,
   shareFileName,
   slideIndexBySlug,
@@ -92,7 +94,14 @@ export default function WrappedPage() {
     };
   }, [attempt]);
 
-  const year = years ? parseYearParam(param, years.current) : undefined;
+  const year = years
+    ? parseYearParam(
+        param,
+        years.current,
+        defaultWrappedYear(years, new Date()),
+      )
+    : undefined;
+  usePageTitle(year ? `Wrapped ${year}` : "Wrapped");
   /** The year on screen, for answers that arrive after a switch. */
   const shownYear = useRef(year);
   shownYear.current = year;

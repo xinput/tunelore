@@ -1,4 +1,4 @@
-import { CheckRounded } from "@mui/icons-material";
+import { CheckRounded, MusicNoteOutlined } from "@mui/icons-material";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -82,7 +82,9 @@ export default function ListRow({
         {posterSrc ? (
           <img src={posterSrc} alt="" loading="lazy" />
         ) : (
-          <span className={s.rowPosterEmpty} />
+          <span className={s.rowPosterEmpty}>
+            <MusicNoteOutlined aria-hidden />
+          </span>
         )}
         {badge && <span className={s.rowFestival}>{badge}</span>}
         {isNew && <span className={s.rowNew}>New</span>}

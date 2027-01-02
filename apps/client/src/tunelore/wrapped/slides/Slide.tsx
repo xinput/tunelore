@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from "react";
 import { useEffect, useState } from "react";
 
+import Wordmark from "../../design/Wordmark";
 import { reducedMotion } from "../StoryPlayer";
 import { countUpValue } from "../wrapped";
 
@@ -48,11 +49,11 @@ export function useCountUp(target: number, still: boolean): number {
 
 export function Brand({ year }: { year?: number }) {
   if (year === undefined) {
-    return <div className={s.brand}>Tunelore</div>;
+    return <Wordmark height={14} className={s.brand} />;
   }
   return (
     <div className={s.brandRow}>
-      <div className={s.brand}>Tunelore</div>
+      <Wordmark height={14} className={s.brand} />
       <div
         className={s.grad}
         style={{ font: "800 22px var(--tl-font-display)" }}>

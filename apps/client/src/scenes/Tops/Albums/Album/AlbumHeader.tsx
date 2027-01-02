@@ -10,6 +10,7 @@ export default function AlbumHeader() {
   const albumGrid = useAlbumGrid();
 
   const columns = [
+    { ...albumGrid.rank, node: <div /> },
     { ...albumGrid.cover, node: <div /> },
     { ...albumGrid.title, node: <Text size="normal">Album name</Text> },
     { ...albumGrid.count, node: <Text size="normal">Count</Text> },

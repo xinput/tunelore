@@ -14,3 +14,19 @@
   display: flex;
   gap: 8px;
 }
+
+/* One compact row on phones: the banner is on every page. */
+@media (max-width: 600px) {
+  .banner {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 6px 6px 12px;
+    line-height: 1.25;
+  }
+
+  .actions {
+    flex: none;
+    gap: 0;
+  }
+}

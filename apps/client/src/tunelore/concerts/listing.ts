@@ -1,7 +1,6 @@
 import { parseLocalDate } from "../dates";
 
 const ABSOLUTE = /(Z|[+-]\d{2}:?\d{2})$/;
-const LOCAL_TIME = /T(\d{2}):(\d{2})/;
 
 function toDate(value: string): Date | null {
   if (ABSOLUTE.test(value)) {
@@ -31,18 +30,6 @@ export function dateTile(value: string, locale?: string): DateTileParts {
     day: String(d.getDate()).padStart(2, "0"),
     month: part({ month: "short" }),
   };
-}
-
-/** "19:30" for a date-time, null for a plain date. */
-export function timeOf(value: string): string | null {
-  if (ABSOLUTE.test(value)) {
-    const d = toDate(value);
-    if (!d) return null;
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-  const m = LOCAL_TIME.exec(value);
-  return m ? `${m[1]}:${m[2]}` : null;
 }
 
 /** "BO" for "Bad Omens", "N" for "Narrator". */

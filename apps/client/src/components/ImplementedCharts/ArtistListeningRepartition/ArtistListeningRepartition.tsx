@@ -111,7 +111,8 @@ export default function ArtistListeningRepartition({
           <XAxis
             dataKey="x"
             tickFormatter={formatX}
-            style={{ fontWeight: "bold" }}
+            interval="equidistantPreserveStart"
+            minTickGap={12}
           />
           <YAxis domain={[0, 1]} tickFormatter={formatYAxis} />
           <ReTooltip

@@ -227,7 +227,10 @@ export default function Benchmarks() {
                   padding="none"
                   align="right"
                   style={{ paddingRight: 12 }}>
-                  <IconButton color="success" onClick={() => run(req)}>
+                  <IconButton
+                    color="success"
+                    aria-label={`Run ${req.title}`}
+                    onClick={() => run(req)}>
                     <PlayArrow />
                   </IconButton>
                 </TableCell>

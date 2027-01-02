@@ -30,12 +30,12 @@ export default function AccountInfos({
   };
 
   return (
-    <TitleCard title="Account infos">
+    <TitleCard title="Account">
       <SettingLine left="Account ID" right={user._id} />
       <SettingLine left="Account name" right={user.username} />
       <SettingLine
-        left="Allow new registrations"
-        right={settings.allowRegistrations.toString()}
+        left="New registrations"
+        right={settings.allowRegistrations ? "Allowed" : "Not allowed"}
       />
       {!isPublic && (
         <form onSubmit={submit} className={s.root}>

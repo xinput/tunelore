@@ -127,6 +127,7 @@ export default function Songs() {
               </Text>
               <PlayButton
                 id={res.track.id}
+                name={res.track.name}
                 covers={res.album.images}
                 className={s.trackimage}
               />

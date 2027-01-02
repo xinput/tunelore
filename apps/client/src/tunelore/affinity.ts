@@ -69,7 +69,7 @@ export function affinityErrorMessage(e: unknown): string {
     return "This playlist is already updating";
   }
   if (response?.status === 400 && response.data?.spotifyStatus === 403) {
-    return "Spotify refused the change. Try Settings → Account → Relog.";
+    return "Spotify refused the change. Try Settings → Account → Log in again.";
   }
   return "Could not update the playlist";
 }
@@ -122,12 +122,12 @@ export function playlistNamePreview(owner: string, others: string[]): string {
 const dayMonth = (d: Date) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** For example "Average · Last 30 days" or "Minima · 12 Mar – 4 Apr 2026". */
+/** For example "Average · Last 30 days" or "In common · 12 Mar – 4 Apr 2026". */
 export function affinitySummary(
   mode: AffinityPlaylist["mode"],
   interval: AffinityIntervalBody,
 ): string {
-  const modeLabel = mode === "average" ? "Average" : "Minima";
+  const modeLabel = mode === "average" ? "Average" : "In common";
   if (interval.type === "preset") {
     return `${modeLabel} · ${presetLabel(interval.name)}`;
   }

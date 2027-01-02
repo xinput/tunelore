@@ -5,6 +5,7 @@ import {
   changeVsPrevious,
   changeLabel,
   closeTarget,
+  defaultWrappedYear,
   durationText,
   isWrappedSeason,
   minutes,
@@ -308,6 +309,33 @@ describe("parseYearParam", () => {
   });
 });
 
+describe("defaultWrappedYear", () => {
+  const years = { years: [2027, 2026, 2025], current: 2027 };
+
+  it("opens the finished year in January", () => {
+    expect(defaultWrappedYear(years, new Date(2027, 0, 2))).toBe(2026);
+    expect(defaultWrappedYear(years, new Date(2027, 0, 31))).toBe(2026);
+  });
+
+  it("opens the current year from February on", () => {
+    expect(defaultWrappedYear(years, new Date(2027, 1, 1))).toBe(2027);
+  });
+
+  it("stays on the current year when last year has no plays", () => {
+    expect(
+      defaultWrappedYear(
+        { years: [2027], current: 2027 },
+        new Date(2027, 0, 2),
+      ),
+    ).toBe(2027);
+  });
+
+  it("is used only without a year in the URL", () => {
+    expect(parseYearParam(undefined, 2027, 2026)).toBe(2026);
+    expect(parseYearParam("2027", 2027, 2026)).toBe(2027);
+  });
+});
+
 describe("wrappedErrorMessage", () => {
   it("explains known failures", () => {
     expect(wrappedErrorMessage({ response: { status: 422 } })).toBe(
@@ -320,7 +348,9 @@ describe("wrappedErrorMessage", () => {
       wrappedErrorMessage({
         response: { status: 400, data: { spotifyStatus: 403 } },
       }),
-    ).toBe("Spotify refused the change. Try Settings → Account → Relog.");
+    ).toBe(
+      "Spotify refused the change. Try Settings → Account → Log in again.",
+    );
     expect(wrappedErrorMessage(new Error("x"))).toBe(
       "Could not update the playlist",
     );

@@ -11,6 +11,7 @@ export default function TrackHeader() {
   const trackGrid = useTrackGrid();
 
   const columns = [
+    { ...trackGrid.rank, node: <div /> },
     { ...trackGrid.cover, node: <div aria-label="cover" /> },
     {
       ...trackGrid.title,

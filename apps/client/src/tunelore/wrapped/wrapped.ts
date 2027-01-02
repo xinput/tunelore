@@ -156,13 +156,26 @@ export function shareFileName(
   return `tunelore-wrapped-${year}-${index}-${slideSlug(entry)}.png`;
 }
 
-/** The year from the URL, the current year without one, null when invalid. */
+/**
+ * The year `/wrapped` opens on. In January the new year has almost no plays,
+ * so the finished one opens if it has any.
+ */
+export function defaultWrappedYear(
+  { years, current }: { years: number[]; current: number },
+  now: Date,
+): number {
+  const last = current - 1;
+  return now.getMonth() === 0 && years.includes(last) ? last : current;
+}
+
+/** The year from the URL, `fallback` without one, null when invalid. */
 export function parseYearParam(
   param: string | undefined,
   current: number,
+  fallback = current,
 ): number | null {
   if (param === undefined) {
-    return current;
+    return fallback;
   }
   if (!/^\d{4}$/.test(param)) {
     return null;
@@ -182,7 +195,7 @@ export function wrappedErrorMessage(e: unknown): string {
     return "This playlist is already updating";
   }
   if (response?.status === 400 && response.data?.spotifyStatus === 403) {
-    return "Spotify refused the change. Try Settings → Account → Relog.";
+    return "Spotify refused the change. Try Settings → Account → Log in again.";
   }
   return "Could not update the playlist";
 }

@@ -17,6 +17,7 @@ import CollaborativeAlbums from "./scenes/Collaborative/Affinity/Albums";
 import CollaborativeArtists from "./scenes/Collaborative/Affinity/Artists";
 import CollaborativeSongs from "./scenes/Collaborative/Affinity/Songs";
 import ApiEndpointSetToFronted from "./scenes/Error/ApiEndpointSetToFronted";
+import NotFound from "./scenes/Error/NotFound";
 import RegistrationsDisabled from "./scenes/Error/RegistrationsDisabled";
 import Home from "./scenes/Home";
 import Logout from "./scenes/Logout";
@@ -240,6 +241,7 @@ function App() {
                     </PrivateRoute>
                   }
                 />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </Layout>
           </BrowserRouter>

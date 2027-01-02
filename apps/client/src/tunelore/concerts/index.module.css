@@ -1023,6 +1023,13 @@ img.avatar {
   background: var(--tl-bg-raised);
 }
 
+.rowPosterEmpty,
+span.nextUpPoster {
+  display: grid;
+  place-items: center;
+  color: var(--tl-text-faint);
+}
+
 .rowFestival {
   position: absolute;
   left: 0;

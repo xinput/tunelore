@@ -1,6 +1,6 @@
 import { CircularProgress } from "@mui/material";
 import { useSelector } from "react-redux";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import ButtonsHeader from "../../components/ButtonsHeader";
 import FullscreenCentered from "../../components/FullscreenCentered";
@@ -39,6 +39,7 @@ export default function Settings() {
   const sme = useAPI(api.sme);
   const user = useSelector(selectUser);
   const isPublic = useSelector(selectIsPublic);
+  const { search } = useLocation();
 
   if (!settings) {
     return (
@@ -131,6 +132,16 @@ export default function Settings() {
                 {!isPublic && <DateFormat />}
                 {!isPublic && <StatMeasurement />}
               </Masonry>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              // Keeps the query: a shared link has its token there
+              <Navigate
+                to={{ pathname: "/settings/account", search }}
+                replace
+              />
             }
           />
         </Routes>

@@ -36,7 +36,14 @@ export default function Bar({
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <XAxis dataKey="x" tickFormatter={xFormat} tick={customXTick} />
+        <XAxis
+          dataKey="x"
+          tickFormatter={xFormat}
+          tick={customXTick}
+          // Evenly spaced labels that never touch; image ticks all show
+          interval={customXTick ? 0 : "equidistantPreserveStart"}
+          minTickGap={12}
+        />
         <YAxis tickFormatter={yFormat} width="auto" />
         {Array.from(allKeys).map((k, index) => (
           <RBar

@@ -7,10 +7,8 @@
   display: flex;
   height: calc(var(--tl-tabbar-height) + env(safe-area-inset-bottom));
   padding: 4px 8px env(safe-area-inset-bottom);
-  background: rgba(15, 20, 26, 0.94);
+  background: var(--tl-bg-raised);
   border-top: 1px solid var(--tl-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 .tab {

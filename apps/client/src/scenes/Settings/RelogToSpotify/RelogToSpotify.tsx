@@ -6,14 +6,10 @@ import SettingLine from "../SettingLine";
 
 export default function RelogToSpotify() {
   return (
-    <TitleCard title="Miscellaneous">
+    <TitleCard title="Spotify login">
       <SettingLine
-        left="Relog to Spotify"
-        right={
-          <Button>
-            <a href={getSpotifyLogUrl()}>Relog</a>
-          </Button>
-        }
+        left="Renew the Spotify login"
+        right={<Button href={getSpotifyLogUrl()}>Log in again</Button>}
       />
     </TitleCard>
   );

@@ -255,13 +255,11 @@
 
 .brand {
   position: relative;
-  color: #f3f4f6;
-  font: 800 15px var(--tl-font-display);
 }
 
 .brandRow {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
 
