@@ -7,10 +7,10 @@ interface EmblemProps {
 export default function Emblem({ size, className }: EmblemProps) {
   return (
     <img
-      src="/brand/emblem.png"
+      src="/brand/emblem.svg"
       alt=""
       width={size}
-      height={Math.round((size * 280) / 270)}
+      height={Math.round((size * 289) / 270)}
       className={className}
       style={{ display: "block", flex: "none" }}
     />

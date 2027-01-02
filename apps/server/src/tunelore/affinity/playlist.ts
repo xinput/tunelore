@@ -7,7 +7,7 @@ import cover from "./cover.jpg?inline";
 import { setAffinityState } from "./store";
 
 /** Bump when cover.jpg changes, so every playlist gets the new cover. */
-export const AFFINITY_COVER_VERSION = 1;
+export const AFFINITY_COVER_VERSION = 2;
 const COVER_BASE64 = cover.slice(cover.indexOf(",") + 1);
 
 export type AffinityPlaylistApi = StoredPlaylistApi;

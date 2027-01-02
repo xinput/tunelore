@@ -6,10 +6,16 @@ artist releases, and concert alerts.
 ## Included
 
 ### Logos
-- `tunelore-logo-full-color-transparent.png` — primary lockup
-- `tunelore-emblem-transparent.png` — standalone emblem
-- `tunelore-wordmark-transparent.png` — wordmark
-- `tunelore-monochrome-transparent.png` — monochrome variant
+The SVG files are the masters. Use them wherever SVG works.
+
+- `tunelore-emblem.svg` — standalone emblem
+- `tunelore-emblem-small.svg` — simplified emblem for 32px and below
+- `tunelore-emblem-light.svg`, `tunelore-emblem-dark.svg` — one colour, for
+  dark and light backgrounds
+- `tunelore-wordmark.svg` — wordmark, for dark backgrounds
+- `tunelore-logo.svg`, `tunelore-logo-light.svg`, `tunelore-logo-dark.svg` —
+  emblem and wordmark together (generated)
+- `*-transparent.png` — PNG exports of the above (generated)
 
 ### Icons
 - `tunelore-app-icon-1024.png` — application icon
@@ -22,7 +28,8 @@ artist releases, and concert alerts.
 ### Brand system
 - `palette.json` — machine-readable color tokens
 - `tunelore.css` — CSS custom properties
-- original generated brand board is included at the package root
+- `tunelore-brand-board.png` at the package root is the original concept. Its
+  logos are superseded by the SVG masters.
 
 ## Color system
 
@@ -39,6 +46,10 @@ data highlights, and the emblem. Keep the application predominantly dark
 and neutral so listening statistics, album artwork, and artist imagery
 remain visually dominant.
 
-The generated logo assets are raster PNG exports intended as the initial
-application branding package. For print or arbitrary-scale use, a dedicated
-vector redraw (SVG) should be produced from the approved mark.
+## Changing a logo
+
+Edit the emblem or wordmark master, then run `node scripts/brand-icons.mjs`. It
+rebuilds the logos, icons, login banner and link preview in this package, the
+client and the server. Raise the `?v=` of the icons in `index.html` and
+`manifest.json` so browsers load the new ones. The playlist covers are rendered
+from `docs/covers`; the weekly cover has no source file and was edited directly.

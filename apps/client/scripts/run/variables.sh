@@ -21,8 +21,8 @@ fi
 echo "Setting API Endpoint to '$API_ENDPOINT'"
 sed -i "s;__API_ENDPOINT__;$API_ENDPOINT;g" "$VAR_PATH/variables.js"
 
-# Editing meta image urls
-sed -i "s;image\" content=\"\(.[^\"]*\);image\" content=\"$API_ENDPOINT/static/tunelore_1200.png;g" "$VAR_PATH/index.html"
+# Editing meta image urls. Matches the file name: the property is on another line.
+sed -i "s;content=\"[^\"]*/brand/logo-full.png\";content=\"$API_ENDPOINT/static/tunelore_1200.png\";g" "$VAR_PATH/index.html"
 
 # Restricting connect-src to API_ENDPOINT with a trailing /, or to * if hostname has an _
 CSP_CONNECT_SRC=$API_ENDPOINT

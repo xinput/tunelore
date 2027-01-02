@@ -9,7 +9,7 @@ import type { WeeklyTrack } from "./types";
 
 export const WEEKLY_PLAYLIST_NAME = "Tunelore Weekly";
 /** Bump when cover.jpg changes, so every playlist gets the new cover. */
-export const WEEKLY_COVER_VERSION = 1;
+export const WEEKLY_COVER_VERSION = 2;
 const COVER_BASE64 = cover.slice(cover.indexOf(",") + 1);
 
 export type PlaylistApi = Pick<
