@@ -21,6 +21,7 @@ import {
   optionalLoggedOrGuest,
   validate,
 } from "../tools/middleware";
+import { isValidTimezone } from "../tools/timezone";
 import { LoggedRequest, OptionalLoggedRequest } from "../tools/types";
 import { deleteUser } from "../tools/user";
 import { Version } from "../tools/version";
@@ -48,6 +49,7 @@ const settingsSchema = z.object({
   darkMode: z.enum(["follow", "dark", "light"]).optional(),
   timezone: z
     .string()
+    .refine(isValidTimezone, "Not a timezone")
     .nullable()
     .transform((e) => e ?? undefined)
     .optional(),

@@ -596,6 +596,23 @@ describe("manual concerts", () => {
         .status,
     ).toBe(400);
     expect((await post(cookie, { ...body, artists: [] })).status).toBe(400);
+    for (const dates of [
+      { date: "2025-13-01" },
+      { date: "2025-02-30" },
+      { date: "2025-01-01", endDate: "9999-12-31" },
+      { date: "2025-06-01", endDate: "2025-06-15" },
+    ]) {
+      expect((await post(cookie, { ...body, ...dates })).status).toBe(400);
+    }
+    expect(
+      (
+        await post(cookie, {
+          ...body,
+          date: "2025-06-01",
+          endDate: "2025-06-14",
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it("PUT /events/:key/manual edits tracked manual events only", async () => {

@@ -30,6 +30,7 @@ import { DateFormatter, intervalToDisplay } from "../tools/date";
 import { logger } from "../tools/logger";
 import {
   affinityAllowed,
+  assertAffinityAllowed,
   isLoggedOrGuest,
   logged,
   validate,
@@ -459,11 +460,13 @@ router.post("/playlist/create", logged, withHttpClient, async (req, res) => {
       )}`;
     }
   } else if (body.type === "affinity") {
+    await assertAffinityAllowed();
     if (!playlistName) {
       playlistName = `Your Spotify Playlist • ${DateFormatter.toDayMonthYear(user.settings.dateFormat, new Date())}`;
     }
     const affinity = await getCollaborativeBestSongs(
-      body.userIds,
+      // Like the affinity pages: always compared with the user's own plays
+      [...new Set([user._id.toString(), ...body.userIds])],
       body.interval.start,
       body.interval.end,
       body.mode,

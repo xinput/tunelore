@@ -266,14 +266,19 @@ class AffinityNotAllowedError extends YourSpotifyError {
   }
 }
 
+/** Throws (403) while the admin has affinity switched off. */
+export async function assertAffinityAllowed(): Promise<void> {
+  const globalPreferences = await getGlobalPreferences();
+  if (!globalPreferences?.allowAffinity) {
+    throw new AffinityNotAllowedError();
+  }
+}
+
 export const affinityAllowed = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  const globalPreferences = await getGlobalPreferences();
-  if (!globalPreferences?.allowAffinity) {
-    throw new AffinityNotAllowedError();
-  }
+  await assertAffinityAllowed();
   next();
 };
