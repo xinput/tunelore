@@ -218,3 +218,16 @@ export function countUpValue(
   const eased = 1 - (1 - p) ** 3;
   return Math.min(target, Math.round(target * eased));
 }
+
+/** First day (in November) the Home card for Wrapped starts showing. */
+export const WRAPPED_SEASON_START_DAY = 20;
+
+/**
+ * Whether the Home card for Wrapped is shown: from late November to the end
+ * of the year. The Wrapped page itself stays reachable from the menu all year.
+ */
+export function isWrappedSeason(date: Date): boolean {
+  const month = date.getMonth();
+  if (month === 11) return true;
+  return month === 10 && date.getDate() >= WRAPPED_SEASON_START_DAY;
+}
