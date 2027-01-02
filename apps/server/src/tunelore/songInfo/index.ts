@@ -1,7 +1,7 @@
 import { AlbumModel, ArtistModel, TrackModel } from "../../database/Models";
 import { logger } from "../../tools/logger";
 import { getTuneloreEnv } from "../env";
-import { SongInfoModel, type TlSongInfo } from "../models";
+import { SongInfoModel, type SongInfoCheck, type TlSongInfo } from "../models";
 import { aboutFromLastfm, aboutFromWikipedia } from "./about";
 import type { Sleep } from "./http";
 import { findLyrics, type SongQuery } from "./lrclib";
@@ -14,27 +14,49 @@ export const FRESH_MS = 90 * DAY_MS;
 export const RETRY_MS = 60 * 60 * 1000;
 
 export type SongInfoDto = {
-  lyrics: { plain: string; synced: boolean; instrumental: boolean } | null;
   credits: TlSongInfo["credits"];
   about: TlSongInfo["about"];
   musicbrainzUrl: string | null;
 };
 
-type Opts = { sleep?: Sleep; now?: () => Date };
+export type SongLyricsDto = {
+  lyrics: { plain: string; synced: boolean; instrumental: boolean } | null;
+  /** The lookup failed, so missing lyrics do not mean the song has none. */
+  failed: boolean;
+};
 
-export function toDto(info: TlSongInfo): SongInfoDto {
+type Opts = { sleep?: Sleep; now?: () => Date };
+type SongDetails = Pick<TlSongInfo, "credits" | "about" | "mbid">;
+
+const nowOf = (opts: Opts) => (opts.now ?? (() => new Date()))();
+
+function toInfoDto(info: SongDetails): SongInfoDto {
   return {
-    lyrics: info.lyrics && {
-      plain: info.lyrics.plain,
-      synced: Boolean(info.lyrics.synced),
-      instrumental: info.lyrics.instrumental,
-    },
     credits: info.credits,
     about: info.about,
     musicbrainzUrl: info.mbid
       ? `https://musicbrainz.org/recording/${info.mbid}`
       : null,
   };
+}
+
+function toLyricsDto(
+  lyrics: TlSongInfo["lyrics"],
+  check: SongInfoCheck,
+): SongLyricsDto {
+  return {
+    lyrics: lyrics && {
+      plain: lyrics.plain,
+      synced: Boolean(lyrics.synced),
+      instrumental: lyrics.instrumental,
+    },
+    failed: !check.ok && !lyrics,
+  };
+}
+
+function isFresh(check: SongInfoCheck, now: Date): boolean {
+  const age = now.getTime() - check.at.getTime();
+  return age < (check.ok ? FRESH_MS : RETRY_MS);
 }
 
 async function songQuery(trackId: string): Promise<SongQuery | null> {
@@ -57,30 +79,32 @@ async function songQuery(trackId: string): Promise<SongQuery | null> {
 }
 
 /**
- * Looks every source up once. A source that fails keeps the value cached
- * before (if any) and marks the result incomplete, so it is retried later.
+ * Credits and background, each source asked once. A source that fails keeps
+ * the value cached before (if any) and makes the result not ok, so it is
+ * retried later.
  */
-async function fetchSongInfo(
+async function fetchDetails(
   trackId: string,
   q: SongQuery,
-  previous: TlSongInfo | null,
+  previous: SongDetails | null,
   opts: Opts,
-): Promise<TlSongInfo> {
-  let complete = true;
+): Promise<SongDetails & { ok: boolean }> {
+  let ok = true;
   const attempt = async <T>(what: string, fn: () => Promise<T>, old: T) => {
     try {
       return await fn();
     } catch (e) {
-      complete = false;
+      ok = false;
       logger.warn(`[songInfo] ${what} failed for ${trackId}: ${e}`);
       return old;
     }
   };
 
-  const [lyrics, song] = await Promise.all([
-    attempt("lyrics", () => findLyrics(q, opts), previous?.lyrics ?? null),
-    attempt("MusicBrainz", () => findSong(q, { sleep: opts.sleep }), undefined),
-  ]);
+  const song = await attempt(
+    "MusicBrainz",
+    () => findSong(q, { sleep: opts.sleep }),
+    undefined,
+  );
 
   let about = previous?.about ?? null;
   if (song?.wikidataId) {
@@ -102,43 +126,78 @@ async function fetchSongInfo(
   }
 
   return {
-    trackId,
-    lyrics,
     credits:
       song === undefined ? (previous?.credits ?? []) : (song?.credits ?? []),
     about,
     mbid: song === undefined ? (previous?.mbid ?? null) : (song?.mbid ?? null),
-    complete,
-    fetchedAt: (opts.now ?? (() => new Date()))(),
+    ok,
   };
 }
 
-const inFlight = new Map<string, Promise<SongInfoDto | null>>();
+/** Requests for the same track share one running lookup. */
+function shared<T>(lookup: (trackId: string, opts: Opts) => Promise<T>) {
+  const inFlight = new Map<string, Promise<T>>();
+  return (trackId: string, opts: Opts = {}): Promise<T> => {
+    const running = inFlight.get(trackId);
+    if (running) return running;
+    const job = lookup(trackId, opts).finally(() => inFlight.delete(trackId));
+    inFlight.set(trackId, job);
+    return job;
+  };
+}
 
 /**
- * Lyrics, credits and background of a stored track, from the cache while it
- * is fresh. Null for a track Tunelore does not know. Requests for the same
- * track share one lookup.
+ * Credits and background of a stored track, from the cache while it is fresh.
+ * Null for a track Tunelore does not know.
  */
-export function getSongInfo(
-  trackId: string,
-  opts: Opts = {},
-): Promise<SongInfoDto | null> {
-  const running = inFlight.get(trackId);
-  if (running) return running;
-  const job = (async () => {
-    const now = (opts.now ?? (() => new Date()))();
+export const getSongInfo = shared(
+  async (trackId, opts): Promise<SongInfoDto | null> => {
+    const now = nowOf(opts);
     const cached = await SongInfoModel.findOne({ trackId }).lean();
-    if (cached) {
-      const age = now.getTime() - cached.fetchedAt.getTime();
-      if (age < (cached.complete ? FRESH_MS : RETRY_MS)) return toDto(cached);
+    // An entry without a check predates the stricter matching: not trusted.
+    const previous = cached?.detailsCheck ? cached : null;
+    if (previous && isFresh(previous.detailsCheck!, now)) {
+      return toInfoDto(previous);
     }
     const q = await songQuery(trackId);
     if (!q) return null;
-    const info = await fetchSongInfo(trackId, q, cached, opts);
-    await SongInfoModel.updateOne({ trackId }, info, { upsert: true });
-    return toDto(info);
-  })().finally(() => inFlight.delete(trackId));
-  inFlight.set(trackId, job);
-  return job;
-}
+    const { ok, ...details } = await fetchDetails(trackId, q, previous, opts);
+    await SongInfoModel.updateOne(
+      { trackId },
+      { $set: { ...details, detailsCheck: { at: now, ok } } },
+      { upsert: true },
+    );
+    return toInfoDto(details);
+  },
+);
+
+/**
+ * Lyrics of a stored track, cached like getSongInfo. Separate from it, so
+ * they do not wait for the slow MusicBrainz lookup.
+ */
+export const getSongLyrics = shared(
+  async (trackId, opts): Promise<SongLyricsDto | null> => {
+    const now = nowOf(opts);
+    const cached = await SongInfoModel.findOne({ trackId }).lean();
+    const previous = cached?.lyricsCheck ? cached : null;
+    if (previous && isFresh(previous.lyricsCheck!, now)) {
+      return toLyricsDto(previous.lyrics, previous.lyricsCheck!);
+    }
+    const q = await songQuery(trackId);
+    if (!q) return null;
+    let lyrics = previous?.lyrics ?? null;
+    const check: SongInfoCheck = { at: now, ok: true };
+    try {
+      lyrics = await findLyrics(q, opts);
+    } catch (e) {
+      check.ok = false;
+      logger.warn(`[songInfo] lyrics failed for ${trackId}: ${e}`);
+    }
+    await SongInfoModel.updateOne(
+      { trackId },
+      { $set: { lyrics, lyricsCheck: check } },
+      { upsert: true },
+    );
+    return toLyricsDto(lyrics, check);
+  },
+);

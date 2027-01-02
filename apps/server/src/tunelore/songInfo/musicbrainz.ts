@@ -1,15 +1,13 @@
 import type { TlSongInfo } from "../models";
-import { normalizeText } from "../weekly/normalize";
 import { getJson, realSleep, type Sleep } from "./http";
 import type { SongQuery } from "./lrclib";
+import { sameTitle, sameVersion, searchTitle } from "./titles";
 
 const API_URL = "https://musicbrainz.org/ws/2";
 /** MusicBrainz allows one request per second per client. */
 const GAP_MS = 1100;
 /** A recording this many seconds longer or shorter is another version. */
 const DURATION_TOLERANCE_MS = 5000;
-const MIN_SCORE = 70;
-const VARIANT = /\b(live|demo|acoustic|instrumental|karaoke|remix)\b/i;
 
 type Credit = { name: string };
 type Relation = {
@@ -24,7 +22,6 @@ type Relation = {
 export type MbSearchRecording = {
   id: string;
   title: string;
-  score: number;
   length?: number | null;
   video?: boolean | null;
   disambiguation?: string;
@@ -51,43 +48,35 @@ export function resetRateGate(): void {
 type Opts = { sleep?: Sleep; now?: () => number };
 
 async function mbGet<T>(path: string, opts: Opts): Promise<T | null> {
-  await rateGate(opts.sleep ?? realSleep, opts.now ?? Date.now);
-  return getJson<T>("MusicBrainz", `${API_URL}${path}`, { sleep: opts.sleep });
+  return getJson<T>("MusicBrainz", `${API_URL}${path}`, {
+    sleep: opts.sleep,
+    beforeAttempt: () =>
+      rateGate(opts.sleep ?? realSleep, opts.now ?? Date.now),
+  });
 }
 
 /** Lucene phrase: quotes and backslashes escaped. */
 const phrase = (s: string) => `"${s.replace(/["\\]/g, (c) => `\\${c}`)}"`;
-
-/** "Karma Police - Remastered 2009" → "Karma Police" (case kept, for search). */
-export function searchTitle(name: string): string {
-  return (
-    name
-      .replace(/\s*[([][^)\]]*[)\]]/g, "")
-      .replace(/\s+[-–—]\s+.*$/, "")
-      .trim() || name
-  );
-}
 
 /**
  * The search result that is this Spotify track: same title, no video, no
  * live/demo/remix version unless the Spotify title is one, and within a few
  * seconds of its length. Among those, the recording on the most releases
  * wins, since that is the canonical studio recording compilations reuse.
+ * The search score is no help: it is relative to the best hit, and a recording
+ * on many releases scores low ("Live Forever": 57, behind live and demo takes).
  */
 export function pickRecording(
   spotifyTitle: string,
   durationMs: number,
   results: MbSearchRecording[],
 ): MbSearchRecording | undefined {
-  const title = normalizeText(spotifyTitle);
-  const wantsVariant = VARIANT.test(spotifyTitle);
   return results
     .filter(
       (r) =>
-        r.score >= MIN_SCORE &&
         !r.video &&
-        normalizeText(r.title) === title &&
-        VARIANT.test(r.disambiguation ?? "") === wantsVariant &&
+        sameTitle(spotifyTitle, r.title) &&
+        sameVersion(spotifyTitle, r.title, r.disambiguation) &&
         r.length != null &&
         Math.abs(r.length - durationMs) <= DURATION_TOLERANCE_MS,
     )
@@ -112,7 +101,7 @@ async function search(
   const params = new URLSearchParams({
     query: parts.join(" AND "),
     fmt: "json",
-    limit: "25",
+    limit: "100",
   });
   const body = await mbGet<{ recordings?: MbSearchRecording[] }>(
     `/recording?${params.toString()}`,

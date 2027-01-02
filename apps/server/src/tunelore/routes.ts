@@ -59,7 +59,7 @@ import {
   updateSettings,
   weeklyCapsError,
 } from "./settings";
-import { getSongInfo } from "./songInfo";
+import { getSongInfo, getSongLyrics } from "./songInfo";
 import {
   listUntrackedArtists,
   retrackArtist,
@@ -156,7 +156,7 @@ router.get("/artist/:id/radar", logged, async (req, res) => {
   res.status(200).send(await artistRadar(user._id, req.params.id));
 });
 
-/** Lyrics, credits and background of a song page; the track is a Spotify id. */
+/** Credits and background of a song page; the track is a Spotify id. */
 router.get("/track/:id/info", logged, async (req, res) => {
   const info = await getSongInfo(req.params.id);
   if (!info) {
@@ -164,6 +164,16 @@ router.get("/track/:id/info", logged, async (req, res) => {
     return;
   }
   res.status(200).send(info);
+});
+
+/** Lyrics of a song page, apart from /info because that one can be slow. */
+router.get("/track/:id/lyrics", logged, async (req, res) => {
+  const lyrics = await getSongLyrics(req.params.id);
+  if (!lyrics) {
+    res.status(404).send({ code: "UNKNOWN_TRACK" });
+    return;
+  }
+  res.status(200).send(lyrics);
 });
 
 router.get("/import/pending", logged, async (req, res) => {

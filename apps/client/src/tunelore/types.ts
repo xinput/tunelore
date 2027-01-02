@@ -507,9 +507,15 @@ export interface LiveDto {
   concerts: LiveConcertDto[];
 }
 
-/** Song page: lyrics, credits and background (GET /tunelore/track/:id/info). */
-export interface SongInfoDto {
+/** Song page: lyrics (GET /tunelore/track/:id/lyrics). */
+export interface SongLyricsDto {
   lyrics: { plain: string; synced: boolean; instrumental: boolean } | null;
+  /** The lookup failed, so missing lyrics do not mean the song has none. */
+  failed: boolean;
+}
+
+/** Song page: credits and background (GET /tunelore/track/:id/info). */
+export interface SongInfoDto {
   credits: { role: string; people: { name: string; detail?: string }[] }[];
   about: { text: string; source: "wikipedia" | "lastfm"; url: string } | null;
   musicbrainzUrl: string | null;

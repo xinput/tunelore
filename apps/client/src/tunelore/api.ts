@@ -26,6 +26,7 @@ import type {
   ReleaseFeedItem,
   SettingsPatch,
   SongInfoDto,
+  SongLyricsDto,
   SettingsResponse,
   UntrackedArtist,
   ArtistHit,
@@ -66,6 +67,8 @@ export const tuneloreApi = {
     axios.get("/tunelore/events"),
   songInfo: (trackId: string): Promise<{ data: SongInfoDto }> =>
     axios.get(`/tunelore/track/${encodeURIComponent(trackId)}/info`),
+  songLyrics: (trackId: string): Promise<{ data: SongLyricsDto }> =>
+    axios.get(`/tunelore/track/${encodeURIComponent(trackId)}/lyrics`),
   artistRadar: (id: string): Promise<{ data: ArtistRadar }> =>
     axios.get(`/tunelore/artist/${encodeURIComponent(id)}/radar`),
   settings: (): Promise<{ data: SettingsResponse }> =>

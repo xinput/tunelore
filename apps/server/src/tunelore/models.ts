@@ -654,6 +654,13 @@ export const ImportRequestsModel = model(
   "tl_import_requests",
 );
 
+/** When a part of a song's info was looked up last. */
+export interface SongInfoCheck {
+  at: Date;
+  /** Every source answered (found or not found); false after an error. */
+  ok: boolean;
+}
+
 /**
  * Lyrics, credits and background of a song, cached per Spotify track id
  * (songInfo/). The fields are null or empty when the source had nothing.
@@ -670,9 +677,9 @@ export interface TlSongInfo {
   about: { text: string; source: "wikipedia" | "lastfm"; url: string } | null;
   /** The MusicBrainz recording the credits come from. */
   mbid: string | null;
-  /** Every source answered (found or not found); false after an error. */
-  complete: boolean;
-  fetchedAt: Date;
+  /** Lyrics and the rest are looked up apart; missing = never looked up. */
+  lyricsCheck?: SongInfoCheck | null;
+  detailsCheck?: SongInfoCheck | null;
 }
 
 const songInfoSchema = new Schema<TlSongInfo>({
@@ -681,8 +688,8 @@ const songInfoSchema = new Schema<TlSongInfo>({
   credits: { type: Schema.Types.Mixed, default: [] },
   about: { type: Schema.Types.Mixed, default: null },
   mbid: { type: String, default: null },
-  complete: { type: Boolean, default: false },
-  fetchedAt: { type: Date, required: true },
+  lyricsCheck: { type: Schema.Types.Mixed, default: null },
+  detailsCheck: { type: Schema.Types.Mixed, default: null },
 });
 
 export const SongInfoModel = model(

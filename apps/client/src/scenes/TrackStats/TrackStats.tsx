@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import TitleCard from "../../components/TitleCard";
 import { api, TrackStatsResponse } from "../../services/apis/api";
 import { DateFormatter } from "../../services/date";
-import { useAPI } from "../../services/hooks/hooks";
+import { useAPI, useIsGuest } from "../../services/hooks/hooks";
 import { msToDuration } from "../../services/stats";
 import { getAtLeastImage } from "../../services/tools";
 import LiveCard, { useLive } from "../../tunelore/concerts/LiveCard";
@@ -33,6 +33,7 @@ export default function TrackStats({ trackId, stats }: TrackStatsProps) {
   const rank = useAPI(api.getTrackRank, trackId);
   const live = useLive("track", trackId);
   const songInfo = useSongInfo(trackId);
+  const isGuest = useIsGuest();
   const external = useExternalLink();
 
   if (!stats) {
@@ -99,7 +100,7 @@ export default function TrackStats({ trackId, stats }: TrackStatsProps) {
       <Grid container spacing={2} sx={{ alignItems: "flex-start" }}>
         <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
           {/* Empty cards render nothing; skip their grid cells too, or the spacing shows a gap */}
-          {songInfo.data?.about && (
+          {songInfo?.about && (
             <Grid size={{ xs: 12 }}>
               <AboutCard info={songInfo} />
             </Grid>
@@ -120,16 +121,18 @@ export default function TrackStats({ trackId, stats }: TrackStatsProps) {
               lastDate={new Date(stats.firstLast.last.played_at)}
             />
           </Grid>
-          {Boolean(songInfo.data?.credits.length) && (
+          {Boolean(songInfo?.credits.length) && (
             <Grid size={{ xs: 12 }}>
               <CreditsCard info={songInfo} />
             </Grid>
           )}
         </Grid>
         <Grid container size={{ xs: 12, lg: 6 }} spacing={2}>
-          <Grid size={{ xs: 12 }}>
-            <LyricsCard info={songInfo} />
-          </Grid>
+          {!isGuest && (
+            <Grid size={{ xs: 12 }}>
+              <LyricsCard trackId={trackId} />
+            </Grid>
+          )}
           <Grid size={{ xs: 12 }}>
             <TitleCard title="Recent plays">
               {stats.recentHistory.map((info) => (

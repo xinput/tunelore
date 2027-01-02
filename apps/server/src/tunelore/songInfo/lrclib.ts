@@ -1,5 +1,12 @@
 import type { TlSongInfo } from "../models";
 import { getJson, type Sleep } from "./http";
+import {
+  creditsArtist,
+  sameTitle,
+  sameVersion,
+  searchTitle,
+  variantWords,
+} from "./titles";
 
 const API_URL = "https://lrclib.net/api";
 /** A lyrics entry this many seconds longer or shorter is another version. */
@@ -40,7 +47,9 @@ export function toLyrics(entry: LrclibEntry): TlSongInfo["lyrics"] {
 
 /**
  * Lyrics from LRCLIB: the exact match on title, artist, album and duration
- * first, then a search that keeps entries within a few seconds of the song.
+ * first, then a search by the title without suffixes like "- Remastered 2009".
+ * The search is a loose text match, so it keeps only entries of the same song,
+ * artist and version, within a few seconds of its length.
  */
 export async function findLyrics(
   q: SongQuery,
@@ -62,12 +71,18 @@ export async function findLyrics(
 
   const search = new URL(`${API_URL}/search`);
   search.search = new URLSearchParams({
-    track_name: q.title,
+    track_name: [searchTitle(q.title), ...variantWords(q.title)].join(" "),
     artist_name: q.artist,
   }).toString();
   const results = (await getJson<LrclibEntry[]>("LRCLIB", search, opts)) ?? [];
   const close = results
-    .filter((r) => Math.abs(r.duration - seconds) <= DURATION_TOLERANCE_S)
+    .filter(
+      (r) =>
+        Math.abs(r.duration - seconds) <= DURATION_TOLERANCE_S &&
+        sameTitle(q.title, r.trackName) &&
+        sameVersion(q.title, r.trackName) &&
+        creditsArtist(r.artistName, q.artist),
+    )
     .sort(
       (a, b) =>
         Number(Boolean(b.syncedLyrics)) - Number(Boolean(a.syncedLyrics)) ||
