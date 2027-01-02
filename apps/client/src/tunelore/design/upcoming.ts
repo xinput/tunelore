@@ -1,7 +1,6 @@
 import { parseLocalDate } from "../dates";
 import type { ConcertListItemDto, EventFeedItem } from "../types";
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const HAS_OFFSET = /(Z|[+-]\d{2}:?\d{2})$/;
 
 /** A concert's start: offset timestamps as instants, anything else as local time. */
@@ -13,12 +12,11 @@ export function eventDate(datetime: string): Date | null {
   return parseLocalDate(datetime);
 }
 
-/** Until when a concert counts as upcoming: date-only values last the whole local day. */
+/** Until when a concert counts as upcoming: the end of its local day. */
 function upcomingUntil(datetime: string): number {
   const d = eventDate(datetime);
   if (!d) return Number.NaN;
-  if (DATE_ONLY.test(datetime)) d.setHours(23, 59, 59, 999);
-  return d.getTime();
+  return d.setHours(23, 59, 59, 999);
 }
 
 /** The next `limit` concerts that are not over yet, soonest first. */

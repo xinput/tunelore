@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { setImporterStateCurrent } from "../../database/queries/importer";
 import { User } from "../../database/schemas/user";
-import { readImportFile } from "../../tunelore/importFile";
+import { readImportEntries } from "../../tunelore/importFile";
 import { findMatch, matchByName, searchKey } from "../../tunelore/nameMatch";
 import { ImportedPlay, storePlays } from "../../tunelore/pendingPlays";
 import { triggerPendingPlays } from "../../tunelore/scheduler";
@@ -56,13 +56,7 @@ export class PrivacyImporter implements HistoryImporter<"privacy"> {
   };
 
   initWithFiles = async (filePaths: string[]) => {
-    const files = await Promise.all(filePaths.map((f) => readImportFile(f)));
-    const filesContent = files.map((f) => JSON.parse(f));
-
-    const totalContent = filesContent.reduce<PrivacyItem[]>((acc, curr) => {
-      acc.push(...curr);
-      return acc;
-    }, []);
+    const totalContent = await readImportEntries(filePaths);
 
     if (!(await this.initWithJSONContent(totalContent))) {
       return false;

@@ -26,7 +26,7 @@ export function concertStart(
 }
 
 /** Whole days from `from` to `to`, both "YYYY-MM-DD". */
-function daysBetween(from: string, to: string): number {
+export function daysBetween(from: string, to: string): number {
   const utc = (d: string) =>
     Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
   return Math.round((utc(to) - utc(from)) / 86_400_000);
@@ -104,6 +104,7 @@ export function toIcsEvent(e: ConcertEventDto): EventFeedItem {
   return {
     id: e.key.replace(":", "-"),
     datetime: concertStart(e),
+    endDate: e.endDate,
     isFestival: false,
     festivalName: null,
     eventName: e.title,

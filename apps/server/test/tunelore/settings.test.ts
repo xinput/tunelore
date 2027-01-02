@@ -84,7 +84,11 @@ it.each([
 describe("release interval setting", () => {
   it("defaults to 24 hours, never synced", async () => {
     const s = await getSettings(new Types.ObjectId());
-    expect(s.releases).toEqual({ intervalHours: 24, lastSyncAt: null });
+    expect(s.releases).toEqual({
+      intervalHours: 24,
+      lastSyncAt: null,
+      lastAttemptAt: null,
+    });
   });
 
   it("fills the release interval for settings saved before it existed", async () => {
@@ -107,6 +111,7 @@ describe("release interval setting", () => {
     expect((await getSettings(id)).releases).toEqual({
       intervalHours: 24,
       lastSyncAt: null,
+      lastAttemptAt: null,
     });
   });
 
@@ -212,6 +217,7 @@ describe("weekly settings", () => {
     expect((await getSettings(id)).releases).toEqual({
       intervalHours: 6,
       lastSyncAt: null,
+      lastAttemptAt: null,
     });
   });
 
@@ -483,7 +489,11 @@ describe("missing settings", () => {
     const raw = await SettingsModel.collection.findOne({ userId: id });
     expect(raw?.events).toMatchObject({ intervalHours: 24, lastSyncAt: null });
     expect(raw?.weekly).toMatchObject({ enabled: true, total: 50, day: 5 });
-    expect(raw?.releases).toEqual({ intervalHours: 24, lastSyncAt: null });
+    expect(raw?.releases).toEqual({
+      intervalHours: 24,
+      lastSyncAt: null,
+      lastAttemptAt: null,
+    });
     // Existing values stay.
     expect(raw?.ntfy).toEqual({ url: "https://ntfy.sh", topic: "t" });
     expect(raw?.scope).toEqual({ playThreshold: 5, windowDays: 30 });

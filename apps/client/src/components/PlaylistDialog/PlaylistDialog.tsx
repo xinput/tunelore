@@ -1,4 +1,5 @@
 import {
+  Button,
   FormControl,
   Input,
   InputLabel,
@@ -44,6 +45,7 @@ export default function PlaylistDialog() {
   const [playlistName, setPlaylistName] = useState("");
   const [selectedPlaylist, setSelectedPlaylist] = useState("");
   const [requested, setRequested] = useState(false);
+  const [fetchFailed, setFetchFailed] = useState(false);
 
   const changeNumber = (newNb: number) => {
     if (
@@ -71,7 +73,10 @@ export default function PlaylistDialog() {
     if (open && !playlists && !requested) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setRequested(true);
-      dispatch(fetchPlaylists()).catch(console.error);
+      setFetchFailed(false);
+      dispatch(fetchPlaylists())
+        .then((result) => setFetchFailed(fetchPlaylists.rejected.match(result)))
+        .catch(console.error);
     }
   }, [dispatch, open, playlists, requested]);
 
@@ -83,14 +88,16 @@ export default function PlaylistDialog() {
       return;
     }
     setLoading(true);
-    await dispatch(
+    const result = await dispatch(
       addToPlaylist({
         id: tab === 1 ? selectedPlaylist : undefined,
         name: playlistName,
         context,
       }),
     );
-    reset();
+    // Keep the dialog open to try again
+    if (addToPlaylist.fulfilled.match(result)) reset();
+    else setLoading(false);
   };
 
   return (
@@ -113,6 +120,14 @@ export default function PlaylistDialog() {
         />
       </TabPanel>
       <TabPanel index={1} value={tab}>
+        {fetchFailed && (
+          <Text element="div" size="normal">
+            Could not load your playlists.{" "}
+            <Button size="small" onClick={() => setRequested(false)}>
+              Retry
+            </Button>
+          </Text>
+        )}
         <FormControl fullWidth>
           <InputLabel id="playlist">Select a playlist</InputLabel>
           <Select

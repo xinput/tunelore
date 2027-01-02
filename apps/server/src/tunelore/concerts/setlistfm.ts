@@ -8,6 +8,7 @@
  */
 import { normName } from "../events/eventim";
 import { concertsEnv } from "./env";
+import { cityKey } from "./text";
 import type { ParsedSetlist } from "./types";
 
 const BASE_URL = "https://api.setlist.fm/rest/1.0";
@@ -90,7 +91,10 @@ export interface SetlistfmClient {
   /** The act's mbid, preferring an exact name match; cached for 7 days. */
   resolveArtist(name: string): Promise<SfmArtist | null>;
   searchSetlists(q: SetlistQuery): Promise<SetlistPage>;
-  /** The act's setlists on that date in that city (or its only show that day). */
+  /**
+   * The act's setlists on that date in that city, or its only show that day
+   * when the town may be the same one spelled differently.
+   */
   findEvent(
     artist: string,
     isoDate: string,
@@ -133,6 +137,15 @@ export function parseLastUpdated(
 /** "Nürburg/Eifel" -> "nurburg". */
 export function sfmCityKey(city: string | null | undefined): string {
   return normName((city ?? "").split("/")[0] ?? "");
+}
+
+/**
+ * Whether two names can be one town spelled differently: one contains the
+ * other ("Frankfurt", "Frankfurt am Main"), they start with the same four
+ * letters ("Luxemburg", "Luxembourg"), or one is unknown.
+ */
+function maybeSameTown(a: string, b: string): boolean {
+  return a.includes(b) || b.includes(a) || a.slice(0, 4) === b.slice(0, 4);
 }
 
 /** One entry of `ConcertEvent.setlists` for a setlist.fm setlist. */
@@ -277,18 +290,22 @@ export function createSetlistfmClient(opts: {
 
     async findEvent(artistName, isoDate, city) {
       const artist = await resolveArtist(artistName);
-      if (!artist) return [];
+      // The best fuzzy hit is another act: its show is not this one
+      if (!artist || normName(artist.name) !== normName(artistName)) return [];
       const { setlists } = await searchSetlists({
         artistMbid: artist.mbid,
         date: isoDate,
       });
-      const wanted = sfmCityKey(city);
+      const wanted = cityKey(city);
       const matches = setlists.filter(
-        (s) => sfmCityKey(s.venue?.city?.name) === wanted,
+        (s) => cityKey(s.venue?.city?.name) === wanted,
       );
       if (matches.length > 0) return matches;
       // Eventim and setlist.fm spell some towns differently
-      return setlists.length === 1 ? setlists : [];
+      return setlists.length === 1 &&
+        maybeSameTown(cityKey(setlists[0]!.venue?.city?.name), wanted)
+        ? setlists
+        : [];
     },
 
     async festivalDay(city, isoDate) {

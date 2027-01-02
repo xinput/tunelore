@@ -12,6 +12,7 @@ import {
 import CheckboxWithText from "../CheckboxWithText";
 import { GridWrapper } from "../Grid";
 import Loader from "../Loader";
+import { PendingLoad } from "../LoadError";
 import { RightClickable } from "../RightClickable/RightClickable";
 import {
   Selectable,
@@ -57,7 +58,11 @@ export default function History() {
             dataLength={items.length}
             next={onNext}
             hasMore={hasMore}
-            loader={<Loader />}>
+            loader={
+              <PendingLoad>
+                <Loader />
+              </PendingLoad>
+            }>
             <GridWrapper>
               <TrackHeader />
               {items.map((item, index) => (

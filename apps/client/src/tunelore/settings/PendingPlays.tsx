@@ -13,6 +13,7 @@ export default function PendingPlays() {
   const [plays, setPlays] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
@@ -20,10 +21,14 @@ export default function PendingPlays() {
       } catch {
         // Not shown on errors.
       }
+      if (cancelled) return;
       timer = setTimeout(load, REFRESH_MS);
     };
     void load();
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   if (plays === 0) return null;

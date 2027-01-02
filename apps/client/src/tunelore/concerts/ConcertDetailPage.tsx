@@ -23,7 +23,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { isAxiosError } from "axios";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -185,7 +185,7 @@ export default function ConcertDetailPage() {
             ) : (
               <div className={s.posterPlaceholder}>No poster</div>
             )}
-            {tracked && (
+            {canEdit && (
               <button
                 type="button"
                 className={s.posterButton}
@@ -485,7 +485,13 @@ function EntryEditor({
 }) {
   const [answering, setAnswering] = useState(false);
   const [notes, setNotes] = useState(entry.notes);
-  useEffect(() => setNotes(entry.notes), [entry.notes]);
+  const savedNotes = useRef(entry.notes);
+  useEffect(() => {
+    // Text typed since the last save stays
+    const before = savedNotes.current;
+    savedNotes.current = entry.notes;
+    setNotes((typed) => (typed === before ? entry.notes : typed));
+  }, [entry.notes]);
   const save = async (patch: Parameters<typeof concertsApi.updateEntry>[1]) => {
     try {
       await concertsApi.updateEntry(entry._id, patch);

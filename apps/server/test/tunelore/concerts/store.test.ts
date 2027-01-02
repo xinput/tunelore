@@ -164,6 +164,51 @@ describe("concert store", () => {
     expect(Object.keys(e.setlists)).toEqual(["Rammstein"]);
   });
 
+  it("hideStage removes the acts the sync added from that stage only", async () => {
+    const s = snap("eventim:f", "2026-06-05", { isFestival: true });
+    const on = (venue_id: string) => ({
+      ...s.setlists["Rammstein"]!,
+      venue_id,
+    });
+    const act = (name: string, mbid: string) => ({
+      name,
+      mbid,
+      headliner: false,
+    });
+    await upsertEvent({
+      ...s,
+      artists: [
+        act("Listed", ""),
+        act("Added", "m1"),
+        act("Two Stages", "m2"),
+        act("No Setlist", "m3"),
+      ],
+      setlists: {
+        Listed: on("stage2"),
+        Added: on("stage2"),
+        "Two Stages": on("stage2"),
+        "Two Stages · 2026-06-06": on("stage1"),
+      },
+    });
+    await hideStage("eventim:f", "stage2");
+    const e = (await ConcertEventModel.findOne({ key: "eventim:f" }).lean())!;
+    expect(e.artists.map((a) => a.name)).toEqual([
+      "Listed",
+      "Two Stages",
+      "No Setlist",
+    ]);
+  });
+
+  it("hideStage keeps the bill a setlist.fm event was made from", async () => {
+    const s = snap("setlistfm:v1_2026-06-05", "2026-06-05");
+    for (const k of Object.keys(s.setlists))
+      s.setlists[k] = { ...s.setlists[k]!, venue_id: "v1" };
+    await upsertEvent(s);
+    await hideStage(s.key, "v1");
+    const e = (await ConcertEventModel.findOne({ key: s.key }).lean())!;
+    expect(e.artists.map((a) => a.name)).toEqual(["Rammstein", "ABÉLARD"]);
+  });
+
   it("hideStage handles act names with dots and dollars, and hides once", async () => {
     const s = snap("eventim:f", "2026-06-05", { isFestival: true });
     const rammstein = s.setlists["Rammstein"]!;

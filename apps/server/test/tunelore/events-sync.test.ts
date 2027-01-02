@@ -233,6 +233,24 @@ describe("syncUserEvents", () => {
       expect(hosts(f)).not.toContain("app.ticketmaster.com");
     });
 
+    it("asks JamBase only for the artists Eventim failed on", async () => {
+      process.env.JAMBASE_API_KEY = "jb_key";
+      const u = await userWithWatchlist({ a: "Artist A", b: "Artist B" }, true);
+      const f = stubFetch((url) => {
+        if (url.hostname !== "public-api.eventim.com")
+          return jsonResponse({ events: [], pagination: { totalPages: 1 } });
+        return url.searchParams.get("search_term") === "Artist A"
+          ? jsonResponse({ totalPages: 1, products: [] })
+          : jsonResponse({}, 500);
+      });
+      await syncUserEvents(u._id, { notifier: vi.fn(), now: () => NOW });
+      expect(
+        f.mock.calls
+          .map((c) => new URL(String(c[0])).searchParams.get("artistId"))
+          .filter(Boolean),
+      ).toEqual(["spotify:b"]);
+    });
+
     it("skips fallbacks when Eventim succeeds", async () => {
       process.env.TICKETMASTER_API_KEY = "tm_key";
       process.env.JAMBASE_API_KEY = "jb_key";

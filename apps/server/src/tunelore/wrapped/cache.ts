@@ -28,8 +28,8 @@ export async function getWrapped(
 
 /**
  * The play-based part of a Wrapped year, from `tl_wrapped` when still valid. A past year
- * stays valid while its play count is unchanged (an import into an old year
- * makes it stale); the current year for 6 hours. A timezone change makes
+ * stays valid while the plays in it and before it are unchanged (an import
+ * into an old year makes it stale, and changes first listens of later years); the current year for 6 hours. A timezone change makes
  * either stale: the year's bounds and every local time move. A year without
  * plays throws NoPlaysError and is not stored.
  */
@@ -58,12 +58,22 @@ export async function getWrappedYear(
     return cached.data;
   }
   // Same filter as basicMatch in the Wrapped queries.
-  const playCount = await InfosModel.countDocuments({
-    owner: user._id,
-    blacklistedBy: { $exists: false },
-    played_at: { $gt: start, $lt: end },
-  });
-  if (usable && !partial && cached.playCount === playCount) {
+  const plays = (played_at: { $gt?: Date; $lt: Date }) =>
+    InfosModel.countDocuments({
+      owner: user._id,
+      blacklistedBy: { $exists: false },
+      played_at,
+    });
+  const [playCount, playCountUntil] = await Promise.all([
+    plays({ $gt: start, $lt: end }),
+    plays({ $lt: end }),
+  ]);
+  if (
+    usable &&
+    !partial &&
+    cached.playCount === playCount &&
+    cached.playCountUntil === playCountUntil
+  ) {
     return cached.data;
   }
   const data = await buildWrapped(user, year, now);
@@ -73,6 +83,7 @@ export async function getWrappedYear(
       $set: {
         version: WRAPPED_DATA_VERSION,
         playCount,
+        playCountUntil,
         data,
         computedAt: now,
         timezone,

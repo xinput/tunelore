@@ -16,6 +16,7 @@ import { FormEvent, useState } from "react";
 
 import type { ManualConcertDraft } from "./concertArchives";
 import { NOT_OWNER } from "./editError";
+import { daysBetween } from "./status";
 
 import s from "./index.module.css";
 
@@ -28,6 +29,9 @@ const EMPTY: ManualConcertDraft = {
   artists: [{ name: "", headliner: true }],
   probableSetlists: [],
 };
+
+/** The server refuses longer concerts (MAX_EVENT_DAYS). */
+const MAX_DAYS = 14;
 
 /** Stable keys for act rows, which can be moved and removed. */
 let actSeq = 0;
@@ -68,6 +72,18 @@ export default function ManualConcertForm({
         artists.some((a) => a.name === p.act),
       ),
     });
+  const rename = (i: number, name: string) => {
+    const before = d.artists[i]!.name;
+    set({
+      artists: d.artists.map((x, j) => (j === i ? { ...x, name } : x)),
+      // Its setlist goes with it, unless another act has the same name
+      probableSetlists: d.artists.some((x, j) => j !== i && x.name === before)
+        ? d.probableSetlists
+        : d.probableSetlists.map((p) =>
+            p.act === before ? { ...p, act: name } : p,
+          ),
+    });
+  };
   const move = (i: number, by: number) => {
     const next = [...d.artists];
     const [act] = next.splice(i, 1);
@@ -80,10 +96,14 @@ export default function ManualConcertForm({
   };
 
   const acts = d.artists.filter((a) => a.name.trim());
+  const endsEarly = Boolean(d.endDate && d.date && d.endDate < d.date);
+  const tooLong = Boolean(
+    d.endDate && d.date && daysBetween(d.date, d.endDate) >= MAX_DAYS,
+  );
   const missing: Record<Field, boolean> = {
     title: !d.title.trim(),
     date: !d.date,
-    endDate: Boolean(d.endDate && d.date && d.endDate < d.date),
+    endDate: endsEarly || tooLong,
     venueName: !d.venueName.trim(),
     acts: acts.length === 0,
   };
@@ -103,6 +123,9 @@ export default function ManualConcertForm({
         ...d,
         endDate: d.endDate || undefined,
         artists: acts.map((a) => ({ ...a, name: a.name.trim() })),
+        probableSetlists: d.probableSetlists
+          .map((p) => ({ ...p, act: p.act.trim() }))
+          .filter((p) => acts.some((a) => a.name.trim() === p.act)),
       });
     } catch (err) {
       setError(
@@ -146,7 +169,13 @@ export default function ManualConcertForm({
           onChange={(e) => set({ endDate: e.target.value || undefined })}
           onBlur={() => touch("endDate")}
           error={invalid("endDate")}
-          helperText={invalid("endDate") ? "Ends before it starts." : undefined}
+          helperText={
+            !invalid("endDate")
+              ? undefined
+              : endsEarly
+                ? "Ends before it starts."
+                : `A concert can last ${MAX_DAYS} days at most.`
+          }
           slotProps={{
             inputLabel: { shrink: true },
             htmlInput: { min: d.date },
@@ -198,13 +227,7 @@ export default function ManualConcertForm({
             helperText={
               i === 0 && invalid("acts") ? "Add at least one act." : undefined
             }
-            onChange={(e) =>
-              setActs(
-                d.artists.map((x, j) =>
-                  j === i ? { ...x, name: e.target.value } : x,
-                ),
-              )
-            }
+            onChange={(e) => rename(i, e.target.value)}
           />
           <IconButton
             size="small"

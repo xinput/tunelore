@@ -2,6 +2,7 @@ import { CircularProgress } from "@mui/material";
 import clsx from "clsx";
 
 import InlineAlbum from "../../../components/InlineAlbum";
+import { PendingLoad } from "../../../components/LoadError";
 import Text from "../../../components/Text";
 import { api } from "../../../services/apis/api";
 import { useLoadAlbums } from "../../../services/hooks/artist";
@@ -23,8 +24,10 @@ export default function AlbumRank({ albumId }: AlbumRankProps) {
   if (!albumRank || !loaded) {
     return (
       <div className={s.loading}>
-        <CircularProgress size={24} />
-        <Text size="normal">Album rank is loading</Text>
+        <PendingLoad>
+          <CircularProgress size={24} />
+          <Text size="normal">Album rank is loading</Text>
+        </PendingLoad>
       </div>
     );
   }

@@ -56,6 +56,13 @@ describe("eventDate", () => {
 });
 
 describe("mergeUpcoming", () => {
+  it("keeps a tracked concert until the end of its day", () => {
+    const at = (day: number, h: number) => new Date(2026, 9, day, h);
+    const show = [tracked("manual:1", "2026-10-05", "20:00")];
+    expect(mergeUpcoming(show, [], at(5, 21))).toHaveLength(1);
+    expect(mergeUpcoming(show, [], at(6, 1))).toHaveLength(0);
+  });
+
   const tracked = (key: string, date: string, time: string | null = null) =>
     ({
       entry: { _id: key, status: "planning" },

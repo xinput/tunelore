@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import Header from "../../../../components/Header";
 import InlineArtist from "../../../../components/InlineArtist";
 import InlineTrack from "../../../../components/InlineTrack";
+import { PendingLoad } from "../../../../components/LoadError";
 import PlayButton from "../../../../components/PlayButton";
 import { DEFAULT_PLAYLIST_NB } from "../../../../components/PlaylistDialog/PlaylistDialog";
 import Text from "../../../../components/Text";
@@ -60,10 +61,12 @@ export default function Songs() {
   if (!result || !user) {
     return (
       <div className={s.loading}>
-        <CircularProgress size={18} />
-        <Text element="div" size="normal">
-          Loading your data
-        </Text>
+        <PendingLoad>
+          <CircularProgress size={18} />
+          <Text element="div" size="normal">
+            Loading your data
+          </Text>
+        </PendingLoad>
       </div>
     );
   }

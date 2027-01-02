@@ -2,6 +2,7 @@ import { CircularProgress } from "@mui/material";
 import { useParams } from "react-router-dom";
 
 import FullscreenCentered from "../../components/FullscreenCentered";
+import { PendingLoad } from "../../components/LoadError";
 import Text from "../../components/Text";
 import { api } from "../../services/apis/api";
 import { useAPI } from "../../services/hooks/hooks";
@@ -14,12 +15,14 @@ export default function ArtistStatsWrapper() {
   if (stats === null) {
     return (
       <FullscreenCentered>
-        <CircularProgress />
-        <div>
-          <Text element="h3" size="normal">
-            Loading your stats
-          </Text>
-        </div>
+        <PendingLoad>
+          <CircularProgress />
+          <div>
+            <Text element="h3" size="normal">
+              Loading your stats
+            </Text>
+          </div>
+        </PendingLoad>
       </FullscreenCentered>
     );
   }

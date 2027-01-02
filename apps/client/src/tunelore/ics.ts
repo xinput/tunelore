@@ -34,6 +34,22 @@ export function icsTimes(datetime: string): { start: string; end: string } {
   return { start: floating(wall), end: floating(wall + SHOW_MS) };
 }
 
+/** A concert over several days: an all-day event, whose DTEND is the day after. */
+function icsDates(e: EventFeedItem): string[] {
+  const first = e.datetime.slice(0, 10);
+  if (e.endDate && e.endDate > first) {
+    const after = new Date(`${e.endDate}T00:00:00Z`);
+    after.setUTCDate(after.getUTCDate() + 1);
+    const day = (iso: string) => iso.slice(0, 10).replaceAll("-", "");
+    return [
+      `DTSTART;VALUE=DATE:${day(first)}`,
+      `DTEND;VALUE=DATE:${day(after.toISOString())}`,
+    ];
+  }
+  const { start, end } = icsTimes(e.datetime);
+  return [`DTSTART:${start}`, `DTEND:${end}`];
+}
+
 const encoder = new TextEncoder();
 
 /**
@@ -71,7 +87,6 @@ function esc(text: string): string {
 }
 
 export function buildIcs(e: EventFeedItem): string {
-  const { start, end } = icsTimes(e.datetime);
   const performers = e.isFestival ? e.artistName : e.performers.join(", ");
   const description = [
     performers ? `Artists: ${performers}` : null,
@@ -95,8 +110,7 @@ export function buildIcs(e: EventFeedItem): string {
     "BEGIN:VEVENT",
     `UID:${e.id}@tunelore`,
     `DTSTAMP:${fmtIcs(new Date())}`,
-    `DTSTART:${start}`,
-    `DTEND:${end}`,
+    ...icsDates(e),
     `SUMMARY:${esc(getEventTitle(e))}`,
     location ? `LOCATION:${esc(location)}` : null,
     description ? `DESCRIPTION:${description}` : null,

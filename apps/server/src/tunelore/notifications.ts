@@ -14,7 +14,7 @@ import {
   type TlSettings,
   type PushSubscription,
 } from "./models";
-import { ntfyUrlError } from "./publicUrl";
+import { isPublicUrl, ntfyUrlError } from "./publicUrl";
 import { getSettings } from "./settings";
 
 // Consumed by the client service worker (sw.js); keep the shape stable.
@@ -147,6 +147,10 @@ async function pushToDevices(
   let failed = 0;
   for (const sub of subs) {
     try {
+      // Checked again: the host may resolve to another address by now
+      if (!(await isPublicUrl(sub.endpoint))) {
+        throw new Error("push endpoint is not a public address");
+      }
       await sendWithin(sub, body);
       delivered += 1;
     } catch (e) {

@@ -2,6 +2,7 @@ import { CircularProgress } from "@mui/material";
 import clsx from "clsx";
 
 import InlineArtist from "../../../components/InlineArtist";
+import { PendingLoad } from "../../../components/LoadError";
 import Text from "../../../components/Text";
 import { api } from "../../../services/apis/api";
 import { useLoadArtists } from "../../../services/hooks/artist";
@@ -24,8 +25,10 @@ export default function ArtistRank({ artistId }: ArtistRankProps) {
   if (!artistRank || !loaded) {
     return (
       <div className={s.loading}>
-        <CircularProgress size={24} />
-        <Text size="normal">Artist rank is loading</Text>
+        <PendingLoad>
+          <CircularProgress size={24} />
+          <Text size="normal">Artist rank is loading</Text>
+        </PendingLoad>
       </div>
     );
   }

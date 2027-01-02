@@ -536,6 +536,65 @@ describe("release interval", () => {
     );
   });
 
+  it("records stored releases from before the lookback without an alert", async () => {
+    const u = await makeUser();
+    await setReleasesSyncedAt(u._id, new Date("2026-09-30T08:00:00Z"));
+    await setBaseline(u._id, "release", new Date("2026-08-01"));
+    // Stored earlier for somebody else who follows the artist
+    await ReleaseModel.create(
+      toRelease(album("old", { release_date: "2026-08-15" }), {
+        id: "a",
+        name: "A",
+      }),
+    );
+    const notifier = vi.fn(async () => {});
+    await runReleaseSync({
+      spotifyFor: () =>
+        ({
+          followedArtists: async () => [{ id: "a", name: "A" }],
+          artistAlbums: async () => [album("new")],
+        }) as unknown as ReleaseSpotify,
+      notifier,
+      now: () => NOW,
+    });
+    expect(notifier).toHaveBeenCalledTimes(1);
+    expect(notifier).toHaveBeenCalledWith(u._id, "release", [
+      expect.objectContaining({ id: "new" }),
+    ]);
+    expect((await AlertModel.findOne({ itemId: "old" }))?.status).toBe(
+      "baseline",
+    );
+  });
+
+  it("waits before it retries an artist that fails, and keeps the lookback", async () => {
+    const u = await makeUser();
+    const before = new Date("2026-09-28T08:00:00Z");
+    await setReleasesSyncedAt(u._id, before);
+    await setBaseline(u._id, "release", before);
+    const artistAlbums = vi.fn(async () => {
+      throw new Error("500");
+    });
+    const sync = (hours: number) =>
+      runReleaseSync(
+        {
+          spotifyFor: () =>
+            ({
+              followedArtists: async () => [{ id: "a", name: "A" }],
+              artistAlbums,
+            }) as unknown as ReleaseSpotify,
+          notifier: vi.fn(),
+          now: () => new Date(NOW.getTime() + hours * 3_600_000),
+        },
+        { onlyDue: true },
+      );
+    await sync(0);
+    await sync(1);
+    expect(artistAlbums).toHaveBeenCalledTimes(1);
+    await sync(6);
+    expect(artistAlbums).toHaveBeenCalledTimes(2);
+    expect((await getSettings(u._id)).releases.lastSyncAt).toEqual(before);
+  });
+
   it("with userIds, syncs those users even when they are not due", async () => {
     const [me, other] = [await makeUser(), await makeUser()];
     await setReleasesSyncedAt(me._id, NOW);

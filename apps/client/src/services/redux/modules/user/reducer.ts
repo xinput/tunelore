@@ -29,6 +29,8 @@ const initialState: UserReducer = {
 export const logout = createAction("@user/logout");
 export const setDataInterval =
   createAction<ReduxIntervalDetail>("@user/set-interval");
+/** Compute the dates of the selected period again, as of now. */
+export const refreshIntervals = createAction("@user/refresh-intervals");
 export const setPublicToken = createAction<string | null>(
   "@user/set-public-token",
 );
@@ -74,6 +76,11 @@ export default createReducer(initialState, (builder) => {
 
   builder.addCase(setDataInterval, (state, { payload }) => {
     state.intervalDetail = payload;
+  });
+
+  builder.addCase(refreshIntervals, (state) => {
+    // A new object: the selectors compute presets when it changes
+    state.intervalDetail = { ...state.intervalDetail };
   });
 
   builder.addCase(setDarkMode.pending, (state, { meta: { arg } }) => {

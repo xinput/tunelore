@@ -127,6 +127,11 @@ export async function fetchJambaseEvents(
           return allEvents;
         }
 
+        if (res.status === 429) {
+          logger.warn("[tunelore] JamBase rate limited, stopping");
+          return allEvents;
+        }
+
         if (!res.ok) throw new Error(`JamBase request failed: ${res.status}`);
 
         const data: any = await res.json();

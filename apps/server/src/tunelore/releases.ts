@@ -17,7 +17,12 @@ import {
   type TlSettings,
 } from "./models";
 import { notify } from "./notifications";
-import { getSettings, isSlotDue, setReleasesSyncedAt } from "./settings";
+import {
+  getSettings,
+  isSlotDue,
+  setReleasesAttemptedAt,
+  setReleasesSyncedAt,
+} from "./settings";
 import { rebuildWatchlist, watchedIds } from "./watchlist";
 import { userTimezone } from "./wrapped/period";
 
@@ -27,6 +32,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * earned a day-long 429 for the whole app on 2026-11-02.
  */
 export const RELEASE_PACE_MS = 3000;
+
+/**
+ * After a sync that could not fetch every artist, the next one waits this long.
+ * An artist that always fails must not refetch the whole watchlist every hour.
+ */
+export const INCOMPLETE_RETRY_MS = 6 * 60 * 60 * 1000;
 
 /** Singles and EPs stored before track credits get looked up, per sync. */
 export const TRACK_BACKFILL_PER_SYNC = 25;
@@ -233,20 +244,25 @@ export async function runReleaseSync(
     userSettings.set(user._id.toString(), await getSettings(user._id));
   }
   if (options.onlyDue) {
-    users = users.filter((u) =>
-      isSlotDue(
-        userSettings.get(u._id.toString())!.releases,
-        now,
-        userTimezone(u),
-      ),
-    );
+    users = users.filter((u) => {
+      const { releases } = userSettings.get(u._id.toString())!;
+      const { lastAttemptAt } = releases;
+      return (
+        isSlotDue(releases, now, userTimezone(u)) &&
+        (!lastAttemptAt ||
+          now.getTime() - lastAttemptAt.getTime() >= INCOMPLETE_RETRY_MS)
+      );
+    });
   }
   if (users.length === 0) {
     logger.debug("[tunelore] release sync: no user due");
     return;
   }
 
-  const watched = new Map<string, { userId: Types.ObjectId; ids: string[] }>();
+  const watched = new Map<
+    string,
+    { userId: Types.ObjectId; ids: string[]; since: string }
+  >();
   const artists = new Map<
     string,
     { name?: string; userId: string; since: string }
@@ -263,7 +279,7 @@ export async function runReleaseSync(
       );
       const wl = await rebuildWatchlist(user._id, deps.spotifyFor(userId), now);
       const ids = watchedIds(wl);
-      watched.set(userId, { userId: user._id, ids });
+      watched.set(userId, { userId: user._id, ids, since });
       for (const id of ids) {
         const known = artists.get(id);
         if (!known) {
@@ -366,7 +382,7 @@ export async function runReleaseSync(
     }
   }
 
-  for (const { userId, ids } of watched.values()) {
+  for (const { userId, ids, since } of watched.values()) {
     try {
       if (
         allFailed &&
@@ -383,10 +399,14 @@ export async function runReleaseSync(
         releases,
         deps.notifier,
         now,
+        // Stored for another user, or before this one followed the artist
+        (r) => releaseDateEnd((r as Release).releaseDate) < since,
       );
       // A skipped or failed artist would fall out of the next lookback.
       if (ids.every((id) => done.has(id))) {
         await setReleasesSyncedAt(userId, now);
+      } else if (!deps.blocked()) {
+        await setReleasesAttemptedAt(userId, now);
       }
       logger.info(
         `[tunelore] release sync for user ${userId}: ${ids.length} artists, ${releases.length} releases, ${baseline ? "baseline written" : `${sent} new`}`,

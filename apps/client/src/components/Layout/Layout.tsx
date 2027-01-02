@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 
+import { useLoadFailed } from "../../services/loads";
 import { getVersion } from "../../services/redux/modules/settings/thunk";
 import {
   selectPublicToken,
@@ -17,6 +18,7 @@ import PullToRefresh from "../../tunelore/design/PullToRefresh";
 import PushBanner from "../../tunelore/design/PushBanner";
 import { useReleaseBadge } from "../../tunelore/design/useReleaseBadge";
 import { usePushRecheck } from "../../tunelore/usePushRecheck";
+import LoadError from "../LoadError";
 import Text from "../Text";
 import { LayoutContext } from "./LayoutContext";
 import Sider from "./Sider";
@@ -39,6 +41,7 @@ export default function Layout({ children }: LayoutProps) {
   const user = useSelector(selectUser);
   const publicToken = useSelector(selectPublicToken);
   const links = useLinks();
+  const loadFailed = useLoadFailed();
   const isGuest = user?.isGuest ?? true;
   const releaseBadge = useReleaseBadge(isGuest);
   // Guests and shared-link viewers have no account to register a device
@@ -82,6 +85,7 @@ export default function Layout({ children }: LayoutProps) {
             onTurnOn={() => void push.turnOn()}
             onNotNow={() => void push.notNow()}
           />
+          {loadFailed && <LoadError text="Some data could not be loaded." />}
           {children}
         </section>
         {mobileNav && user && (

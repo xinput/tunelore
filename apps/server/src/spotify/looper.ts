@@ -6,7 +6,11 @@ import { RecentlyPlayedTrack } from "../database/schemas/track";
 import { User } from "../database/schemas/user";
 import { spotifyHttpClientFactory } from "../tools/apis/queuedHttpClient.providers";
 import { HttpError, requestBudget } from "../tools/apis/queueHttpClient";
-import { SpotifyAPI } from "../tools/apis/spotifyApi";
+import {
+  isLoginError,
+  SpotifyAPI,
+  SpotifyLoginError,
+} from "../tools/apis/spotifyApi";
 import { logger } from "../tools/logger";
 import { retryPromise, wait } from "../tools/misc";
 import { PAUSED, recordHealth } from "../tunelore/health";
@@ -22,7 +26,9 @@ const loop = async (user: User): Promise<number | undefined> => {
 
   if (!user.accessToken) {
     // Thrown so Settings → Admin → Health shows the user as failing.
-    throw new Error("No access token, the user must log in to Spotify again");
+    throw new SpotifyLoginError(
+      "No access token, the user must log in to Spotify again",
+    );
   }
 
   const url = `/me/player/recently-played?after=${
@@ -38,6 +44,8 @@ const loop = async (user: User): Promise<number | undefined> => {
       () => spotifyApi.raw(nextUrl),
       RETRY,
       30,
+      // Retrying a broken login would hold up everyone else's poll
+      (e) => !isLoginError(e),
     );
     const { data } = response;
     items.push(...data.items);
@@ -143,6 +151,8 @@ export const dbLoop = async () => {
             await recordHealth(`poll:${userId}`, undefined, health);
           } catch (error) {
             logger.error(`[${us.username}]: Error during refresh`, error);
+            // Counts as a poll, so the next one waits for the idle interval
+            if (isLoginError(error)) pollScheduler.polled(userId, undefined);
             // A Spotify block hits every user at once: recorded as paused,
             // not as a failure, so it does not alert once per user.
             await recordHealth(

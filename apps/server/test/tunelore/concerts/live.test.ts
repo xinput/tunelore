@@ -73,6 +73,16 @@ describe("nameKey and songKey", () => {
     expect(songKey("Doomsday - Remastered 2021")).toBe(songKey("Doomsday"));
     expect(songKey("Doomsday (feat. Someone)")).toBe(songKey("doomsday"));
   });
+
+  it("tell names without Latin letters apart", () => {
+    expect(nameKey("Кино")).toBe(nameKey("КИНО"));
+    expect(nameKey("Кино")).not.toBe(nameKey("Алиса"));
+    expect(nameKey("ガガガSP")).not.toBe(nameKey("SP"));
+    expect(nameKey("!!!")).toBe("!!!");
+    expect(nameKey("!!!")).not.toBe(nameKey("+/-"));
+    expect(songKey("紅")).not.toBe(songKey("桜"));
+    expect(songKey("(Untitled)")).toBe("untitled");
+  });
 });
 
 describe("probable setlists", () => {

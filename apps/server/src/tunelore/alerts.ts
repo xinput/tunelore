@@ -45,6 +45,8 @@ export async function deliverNew(
   items: (Release | TlEvent)[],
   notifier: Notifier,
   now = new Date(),
+  /** New to the user but too old to alert; recorded as known. */
+  tooOld: (item: Release | TlEvent) => boolean = () => false,
 ): Promise<{ baseline: boolean; sent: number }> {
   const known = await AlertModel.find({
     userId,
@@ -52,16 +54,18 @@ export async function deliverNew(
     itemId: { $in: items.map((i) => i.id) },
   }).lean();
   const knownIds = new Set(known.map((a) => a.itemId));
-  const fresh = items.filter((i) => !knownIds.has(i.id));
+  const unknown = items.filter((i) => !knownIds.has(i.id));
 
   const settings = await getSettings(userId);
   const key = kind === "release" ? "releases" : "events";
 
   if (settings.baselineAt[key] === null) {
-    await writeLedger(userId, kind, fresh, "baseline", now);
+    await writeLedger(userId, kind, unknown, "baseline", now);
     await setBaseline(userId, kind, now);
     return { baseline: true, sent: 0 };
   }
+  await writeLedger(userId, kind, unknown.filter(tooOld), "baseline", now);
+  const fresh = unknown.filter((i) => !tooOld(i));
 
   let sent = 0;
   if (settings.notify[key] && fresh.length > 0) {

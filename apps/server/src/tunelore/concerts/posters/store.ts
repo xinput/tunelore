@@ -142,18 +142,23 @@ export async function downloadPoster(url: string): Promise<Buffer> {
   return readLimited(res);
 }
 
-/** Store a new poster for the event; the old one is removed. */
+/**
+ * Store a new poster for the event; the old one is removed. Automatic saves
+ * pass the poster the event had when they started (null = none): if it has
+ * another one by now, a user picked it and it stays.
+ */
 export async function savePoster(
   key: string,
   webp: Webp,
   sourceUrl: string,
+  replaces?: Types.ObjectId | null,
 ): Promise<void> {
   const poster = await ConcertPosterModel.create({
     ...webp,
     updatedAt: new Date(),
   });
   const old = await ConcertEventModel.findOneAndUpdate(
-    { key },
+    { key, ...(replaces === undefined ? {} : { posterId: replaces }) },
     { $set: { posterId: poster._id, posterSourceUrl: sourceUrl } },
   ).lean();
   if (!old) {
@@ -173,17 +178,24 @@ export async function readPoster(id: string): Promise<ConcertPoster | null> {
 /**
  * Download, convert and store a poster; false on any problem. Never throws:
  * the concert is tracked either way and the poster can be retried later.
- * `accept(width, height)` can reject an image (wrong shape) before it is stored.
+ * `accept(width, height)` can reject an image (wrong shape) before it is stored;
+ * `replaces` is for automatic saves, see savePoster.
  */
 export async function storePosterFromUrl(
   key: string,
   url: string,
-  accept?: (width: number, height: number) => boolean,
+  {
+    accept,
+    replaces,
+  }: {
+    accept?: (width: number, height: number) => boolean;
+    replaces?: Types.ObjectId | null;
+  } = {},
 ): Promise<boolean> {
   try {
     const webp = await toWebp(await downloadPoster(url));
     if (accept && !accept(webp.width, webp.height)) return false;
-    await savePoster(key, webp, url);
+    await savePoster(key, webp, url, replaces);
     return true;
   } catch (e) {
     logger.warn(`[tunelore] Concert poster ${url}: ${(e as Error).message}`);

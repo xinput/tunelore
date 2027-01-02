@@ -57,7 +57,7 @@ beforeEach(() => {
 
 const ALBUM = "spotify:album:4aawyAB9vmqN3uQ7FjRGTy";
 const SUB = {
-  endpoint: "https://push.example/abc",
+  endpoint: "https://203.0.113.9/abc",
   keys: { p256dh: "p", auth: "a" },
 };
 
@@ -260,6 +260,19 @@ describe("push", () => {
     expect(own.status).toBe(204);
     expect(await PushSubscriptionModel.countDocuments()).toBe(0);
   });
+
+  it.each(["http://push.example/abc", "https://192.168.1.5/abc", "nope"])(
+    "refuses to post to %s",
+    async (endpoint) => {
+      const { cookie } = await login();
+      const res = await request(app)
+        .post("/tunelore/push/subscribe")
+        .set("Cookie", cookie)
+        .send({ ...SUB, endpoint });
+      expect(res.status).toBe(400);
+      expect(await PushSubscriptionModel.countDocuments()).toBe(0);
+    },
+  );
 
   it("subscribing the same endpoint again updates user and keys", async () => {
     const a = await login();

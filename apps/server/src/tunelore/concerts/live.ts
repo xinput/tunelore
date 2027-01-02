@@ -23,21 +23,25 @@ export type LiveConcert = {
   slot?: string;
 };
 
-/** "Beyoncé", "BEYONCE" and "beyonce!" are one name. */
+/**
+ * "Beyoncé", "BEYONCE" and "beyonce!" are one name. Letters of every script
+ * count, and a name of symbols only ("!!!") stands for itself: an empty key
+ * would make all such names the same.
+ */
 export function nameKey(name: string): string {
-  return name
+  const key = name
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .trim();
+  return key || name.trim().toLowerCase();
 }
 
 /** A song name without Spotify's " - Remastered 2021" or "(feat. X)". */
 export function songKey(name: string): string {
-  return nameKey(
-    name.replace(/\s+-\s+.*$/, "").replace(/\s*[([].*?[)\]]/g, ""),
-  );
+  const plain = name.replace(/\s+-\s+.*$/, "").replace(/\s*[([].*?[)\]]/g, "");
+  return nameKey(plain) || nameKey(name);
 }
 
 function liveConcert(

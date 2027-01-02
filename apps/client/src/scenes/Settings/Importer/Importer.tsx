@@ -1,4 +1,5 @@
 import {
+  Button,
   CircularProgress,
   FormControl,
   InputLabel,
@@ -39,9 +40,14 @@ export default function Importer() {
     ImporterStateType.privacy,
   );
 
+  const [failed, setFailed] = useState(false);
+
   // eslint-disable-next-line react-no-manual-memo/no-hook-memo
   const fetch = useCallback(
-    (force = false) => dispatch(getImports(force)).catch(console.error),
+    async (force = false) => {
+      const result = await dispatch(getImports(force));
+      setFailed(getImports.rejected.match(result));
+    },
     [dispatch],
   );
 
@@ -62,8 +68,10 @@ export default function Importer() {
     if (!isAtLeastOneImportRunning) {
       return;
     }
+    let cancelled = false;
     async function refresh() {
       await fetch(true).catch(console.error);
+      if (cancelled) return;
       timeout.current = setTimeout(refresh, REFRESH_IF_RUNNING_INTERVAL);
     }
 
@@ -71,11 +79,23 @@ export default function Importer() {
       await refresh();
     }, REFRESH_IF_RUNNING_INTERVAL);
 
-    return () => clearTimeout(timeout.current);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout.current);
+    };
   }, [fetch, isAtLeastOneImportRunning]);
 
   if (!imports) {
-    return <CircularProgress />;
+    return failed ? (
+      <TitleCard title="Import data">
+        <Text size="normal">Could not load your imports.</Text>
+        <Button size="small" onClick={() => void fetch()}>
+          Retry
+        </Button>
+      </TitleCard>
+    ) : (
+      <CircularProgress />
+    );
   }
 
   return (

@@ -64,6 +64,7 @@ export function SearchPaper({
           autoFocus
           className={s.search}
           value={text}
+          maxLength={64}
           onChange={(ev) => onChangeText(ev.target.value)}
           placeholder={`Search for an ${displays.join(", ")}...`}
         />

@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 
 import { detailIntervalToQuery } from "../intervals";
+import { startLoad } from "../loads";
 import {
   selectIntervalDetail,
   selectUser,
@@ -22,21 +23,30 @@ export function useAPI<Fn extends (...ags: any[]) => Promise<{ data: D }>, D>(
   // By value, not identity: callers build arrays (user ids) and dates on every render, and a new
   // identity would refetch, re-render and refetch again forever.
   const key = JSON.stringify(args);
+  /** Bumped to load again after a failure. */
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const load = startLoad(() => setAttempt((a) => a + 1));
     // A slow answer to older arguments must not replace the newer one
     let cancelled = false;
     async function fetch() {
       const result = await call(...args);
-      if (!cancelled) setValue(result.data);
+      if (cancelled) return;
+      setValue(result.data);
+      load.done();
     }
 
     setValue(null);
-    fetch().catch(console.error);
+    fetch().catch((e) => {
+      console.error(e);
+      load.fail();
+    });
     return () => {
       cancelled = true;
+      load.done();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, call]);
+  }, [key, call, attempt]);
 
   return value;
 }

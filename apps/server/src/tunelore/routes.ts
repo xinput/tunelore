@@ -46,7 +46,7 @@ import {
 } from "./models";
 import { initVapid, sendTest } from "./notifications";
 import { pendingPlayCount } from "./pendingPlays";
-import { ntfyUrlError } from "./publicUrl";
+import { isPublicUrl, ntfyUrlError } from "./publicUrl";
 import {
   isSyncRunning,
   isWeeklyBuildRunning,
@@ -81,7 +81,7 @@ export const router = Router();
 router.use("/concerts", concertsRouter);
 
 const subscribeSchema = z.object({
-  endpoint: z.url(),
+  endpoint: z.url({ protocol: /^https$/ }),
   keys: z.object({ p256dh: z.string().min(1), auth: z.string().min(1) }),
 });
 const unsubscribeSchema = z.object({ endpoint: z.string() });
@@ -225,6 +225,11 @@ router.get("/push/key", logged, async (_req, res) => {
 router.post("/push/subscribe", logged, async (req, res) => {
   const { user } = req as LoggedRequest;
   const { endpoint, keys } = validate(req.body, subscribeSchema);
+  // The server posts to this address, so it must not be one on the LAN
+  if (!(await isPublicUrl(endpoint))) {
+    res.status(400).send({ error: "PUSH_ENDPOINT_NOT_PUBLIC" });
+    return;
+  }
   await PushSubscriptionModel.updateOne(
     { endpoint },
     {

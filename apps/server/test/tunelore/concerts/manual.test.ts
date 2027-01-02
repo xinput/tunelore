@@ -184,9 +184,13 @@ describe("editManualEvent", () => {
       { key: "manual:k" },
       { $set: { "setlists.Dance Gavin Dance": real } },
     );
-    const e = (await editManualEvent("manual:k", edit)) as ConcertEvent;
+    const e = (await editManualEvent("manual:k", {
+      ...edit,
+      date: "2010-04-14",
+      endDate: "2010-04-15",
+    })) as ConcertEvent;
     expect(e.title).toBe("Renamed");
-    expect(e.date).toBe("2010-04-15");
+    expect(e.endDate).toBe("2010-04-15");
     expect(e.city).toBe("Köln");
     expect(e.isFestival).toBe(true);
     expect(e.setlistfmVenueId).toBe("");
@@ -195,6 +199,63 @@ describe("editManualEvent", () => {
       { name: "Dance Gavin Dance", mbid: "", headliner: true },
     ]);
   });
+
+  it.each([
+    ["date", { date: "2010-04-15" }],
+    ["venue", { venueName: "Live Music Hall" }],
+    ["city", { city: "Erlangen" }],
+  ])(
+    "a changed %s drops the setlists and acts of the old show",
+    async (_, change) => {
+      const real = (act: string) => ({
+        ...probableSetlist({
+          act,
+          date: "2010-04-14",
+          url: AA_URL,
+          songs: ["S"],
+        }),
+        probable: undefined,
+        venue_id: "v1",
+      });
+      const base = fromManual(input(), "manual:k");
+      await upsertEvent({
+        ...base,
+        setlistfmVenueId: "v1",
+        artists: [
+          ...base.artists,
+          { name: "Support", mbid: "m1", headliner: false },
+        ],
+        setlists: {
+          ...base.setlists,
+          "Dance Gavin Dance": real("Dance Gavin Dance"),
+          Support: real("Support"),
+        },
+      });
+      await ConcertEventModel.updateOne(
+        { key: "manual:k" },
+        { $set: { setlistsCheckedAt: new Date() } },
+      );
+      const artists = [...base.artists, { name: "Support", headliner: false }];
+      const same = { ...edit, date: "2010-04-14", city: "Cologne", artists };
+
+      // Another title changes nothing, and the added act stays known as such
+      const renamed = (await editManualEvent("manual:k", same)) as ConcertEvent;
+      expect(Object.keys(renamed.setlists)).toHaveLength(3);
+      expect(renamed.artists.map((a) => a.mbid)).toEqual(["", "", "m1"]);
+
+      const e = (await editManualEvent("manual:k", {
+        ...same,
+        ...change,
+      })) as ConcertEvent;
+      expect(Object.keys(e.setlists)).toEqual(["Asking Alexandria"]);
+      expect(e.artists.map((a) => a.name)).toEqual([
+        "Asking Alexandria",
+        "Dance Gavin Dance",
+      ]);
+      expect(e.setlistfmVenueId).toBe("");
+      expect(e.setlistsCheckedAt).toBeNull();
+    },
+  );
 
   it("keeps setlists of acts named with dots or dollars", async () => {
     await upsertEvent(fromManual(input(), "manual:k"));

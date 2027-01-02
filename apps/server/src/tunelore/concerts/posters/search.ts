@@ -126,7 +126,14 @@ export function isConfident(e: Event, title: string): boolean {
   return has(w, year(e)) && place;
 }
 
-async function degoogImages(base: string, query: string): Promise<any[]> {
+/** Called when a provider fails, to tell an outage from an empty result. */
+type OnError = () => void;
+
+async function degoogImages(
+  base: string,
+  query: string,
+  onError?: OnError,
+): Promise<any[]> {
   try {
     const url = new URL(`${base}/api/search`);
     url.searchParams.set("q", query);
@@ -139,6 +146,7 @@ async function degoogImages(base: string, query: string): Promise<any[]> {
     logger.warn(
       `[tunelore] Poster search ${JSON.stringify(query)} failed: ${(e as Error).message}`,
     );
+    onError?.();
     return [];
   }
 }
@@ -193,12 +201,15 @@ function hitImages(base: string, hit: any): [string, string] {
 }
 
 /** Poster candidates from the web, best first; none without degoog. */
-export async function posterCandidates(e: Event): Promise<PosterCandidate[]> {
+export async function posterCandidates(
+  e: Event,
+  onError?: OnError,
+): Promise<PosterCandidate[]> {
   const base = concertsEnv().degoogUrl;
   if (!base) return [];
   const found = new Map<string, PosterCandidate>();
   for (const q of queries(e)) {
-    for (const hit of await degoogImages(base, q)) {
+    for (const hit of await degoogImages(base, q, onError)) {
       const [imageUrl, thumbnail] = hitImages(base, hit);
       if (
         !imageUrl ||
@@ -225,7 +236,10 @@ export async function posterCandidates(e: Event): Promise<PosterCandidate[]> {
 }
 
 /** The act's Deezer picture (exact name, most fans), or "". */
-export async function deezerPicture(name: string): Promise<string> {
+export async function deezerPicture(
+  name: string,
+  onError?: OnError,
+): Promise<string> {
   if (!name) return "";
   try {
     const url = new URL(DEEZER_SEARCH_URL);
@@ -249,6 +263,7 @@ export async function deezerPicture(name: string): Promise<string> {
     logger.warn(
       `[tunelore] Deezer artist search ${JSON.stringify(name)} failed: ${(e as Error).message}`,
     );
+    onError?.();
     return "";
   }
 }
@@ -272,36 +287,56 @@ export async function pickerCandidates(e: Event): Promise<PosterCandidate[]> {
   ];
 }
 
+type PosterSource = "eventim" | "degoog" | "deezer" | "none";
+
 const posterShaped = (w: number, h: number) => h >= w * MIN_POSTER_RATIO;
 
 /**
  * Find and store a poster for an event without one: the Eventim image, a
- * confident web hit, else the headliner's Deezer picture. Searched once.
+ * confident web hit, else the headliner's Deezer picture. Searched once,
+ * unless a search failed: then the next run tries again.
  */
-export async function findPoster(
-  e: Event,
-  now: Date,
-): Promise<"eventim" | "degoog" | "deezer" | "none"> {
+export async function findPoster(e: Event, now: Date): Promise<PosterSource> {
   await ConcertEventModel.updateOne(
     { key: e.key },
     { $set: { posterSearchedAt: now } },
   );
+  let failed = false;
+  const source = await searchAndStore(e, () => {
+    failed = true;
+  });
+  if (source === "none" && failed) {
+    await ConcertEventModel.updateOne(
+      { key: e.key },
+      { $set: { posterSearchedAt: null } },
+    );
+  }
+  return source;
+}
+
+async function searchAndStore(
+  e: Event,
+  onError: OnError,
+): Promise<PosterSource> {
+  // A poster the user picks during the search stays
+  const replaces = null;
   if (
     e.posterSourceUrl &&
-    (await storePosterFromUrl(e.key, e.posterSourceUrl))
+    (await storePosterFromUrl(e.key, e.posterSourceUrl, { replaces }))
   ) {
     return "eventim";
   }
-  const confident = (await posterCandidates(e)).filter((c) =>
+  const confident = (await posterCandidates(e, onError)).filter((c) =>
     isConfident(e, c.title),
   );
   for (const c of confident.slice(0, MAX_AUTO_TRIES)) {
-    if (await storePosterFromUrl(e.key, c.imageUrl, posterShaped))
-      return "degoog";
+    const opts = { accept: posterShaped, replaces };
+    if (await storePosterFromUrl(e.key, c.imageUrl, opts)) return "degoog";
   }
   if (festivalName(e)) return "none";
-  const picture = await deezerPicture(headliner(e));
-  if (picture && (await storePosterFromUrl(e.key, picture))) return "deezer";
+  const picture = await deezerPicture(headliner(e), onError);
+  if (picture && (await storePosterFromUrl(e.key, picture, { replaces })))
+    return "deezer";
   return "none";
 }
 
@@ -328,11 +363,11 @@ async function repairMissing(): Promise<number> {
     if (
       source &&
       isEventimImage(source) &&
-      (await storePosterFromUrl(e.key, source))
+      (await storePosterFromUrl(e.key, source, { replaces: e.posterId }))
     )
       continue;
     await ConcertEventModel.updateOne(
-      { key: e.key },
+      { key: e.key, posterId: e.posterId },
       { $set: { posterId: null, posterSearchedAt: null, posterSourceUrl: "" } },
     );
   }
