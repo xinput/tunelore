@@ -1,4 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 
@@ -66,7 +74,46 @@ describe("app icons", () => {
 
   it("index.html and the manifest bust the icon cache together", () => {
     const html = readFileSync(join(publicDir, "index.html"), "utf8");
-    expect(html).toContain("apple-touch-icon.png?v=3");
-    for (const icon of manifest.icons) expect(icon.src).toContain("?v=3");
+    expect(html).toContain("apple-touch-icon.png?v=4");
+    for (const icon of manifest.icons) expect(icon.src).toContain("?v=4");
+  });
+});
+
+describe("link preview", () => {
+  // Chat apps only load absolute image URLs. The container writes the API's
+  // address into index.html at start, so the real command is run here.
+  it("points at the API's image once the container has started", () => {
+    const script = readFileSync(
+      join(publicDir, "../scripts/run/variables.sh"),
+      "utf8",
+    );
+    const command = script
+      .split("\n")
+      .filter((l) => l.startsWith("sed") && l.includes("tunelore_1200"));
+    expect(command).toHaveLength(1);
+
+    const dir = mkdtempSync(join(tmpdir(), "tl-preview-"));
+    try {
+      copyFileSync(join(publicDir, "index.html"), join(dir, "index.html"));
+      execFileSync("sh", ["-c", command[0]!], {
+        env: {
+          ...process.env,
+          VAR_PATH: dir,
+          API_ENDPOINT: "https://api.example.com",
+        },
+      });
+      const html = readFileSync(join(dir, "index.html"), "utf8");
+      const image =
+        'content="https://api.example.com/static/tunelore_1200.png"';
+      for (const property of ["og:image", "twitter:image"]) {
+        expect(html).toMatch(
+          new RegExp(
+            `property="${property}"\\s+${image.replace(/\./g, "\\.")}`,
+          ),
+        );
+      }
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });

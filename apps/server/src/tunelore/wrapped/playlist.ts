@@ -13,7 +13,7 @@ import { topSongs } from "./queries";
 import { NoPlaysError } from "./types";
 
 /** Bump when cover.jpg changes, so every playlist gets the new cover. */
-export const WRAPPED_COVER_VERSION = 1;
+export const WRAPPED_COVER_VERSION = 2;
 export const WRAPPED_PLAYLIST_SIZE = 50;
 const COVER_BASE64 = cover.slice(cover.indexOf(",") + 1);
 /** Extra rows fetched so ignored artists can be dropped and the size still met. */

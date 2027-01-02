@@ -18,7 +18,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(data.title || "Tunelore", {
       body: data.body || "",
       icon: "/logo192.png",
-      badge: "/brand/emblem.png",
+      badge: "/brand/badge.png",
       image: data.image,
       tag: data.tag || undefined,
       renotify: Boolean(data.tag),
