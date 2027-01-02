@@ -2,6 +2,7 @@ import { PlayArrow } from "@mui/icons-material";
 import { IconButton } from "@mui/material";
 import clsx from "clsx";
 
+import { useIsGuest } from "../../services/hooks/hooks";
 import { playTrack } from "../../services/redux/modules/user/thunk";
 import { useAppDispatch } from "../../services/redux/tools";
 import { SpotifyImage } from "../../services/types";
@@ -17,6 +18,8 @@ interface PlayButtonProps {
 
 export default function PlayButton({ id, covers, className }: PlayButtonProps) {
   const dispatch = useAppDispatch();
+  // Playing needs a login: on a share link only the cover is shown
+  const isGuest = useIsGuest();
 
   const play = () => {
     dispatch(playTrack(id));
@@ -27,11 +30,13 @@ export default function PlayButton({ id, covers, className }: PlayButtonProps) {
       <IdealImage
         images={covers}
         size={48}
-        className={clsx("play-image", s.image)}
+        className={clsx(!isGuest && "play-image", s.image)}
       />
-      <IconButton onClick={play} className="play-button">
-        <PlayArrow className={s.icon} />
-      </IconButton>
+      {!isGuest && (
+        <IconButton onClick={play} className="play-button">
+          <PlayArrow className={s.icon} />
+        </IconButton>
+      )}
     </div>
   );
 }

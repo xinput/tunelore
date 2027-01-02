@@ -16,7 +16,6 @@ import {
   Dialog,
   DialogActions,
   DialogContent,
-  DialogContentText,
   DialogTitle,
   IconButton,
   Rating,
@@ -45,6 +44,7 @@ import { editErrorMessage } from "./editError";
 import FestivalNameDialog from "./FestivalNameDialog";
 import ManualConcertForm from "./ManualConcertForm";
 import PosterPicker from "./PosterPicker";
+import RemoveConcertDialog from "./RemoveConcertDialog";
 import SetlistBlock from "./SetlistBlock";
 import {
   concertStart,
@@ -428,35 +428,15 @@ export default function ConcertDetailPage() {
         onChanged={reload}
         onError={(m) => notify("error", m)}
       />
-      <Dialog
+      <RemoveConcertDialog
         open={removing !== null}
+        didntGo={removing?.didntGo ?? false}
+        busy={removeBusy}
         onClose={() => setRemoving(null)}
-        aria-labelledby="remove-concert-title">
-        <DialogTitle id="remove-concert-title">
-          {removing?.didntGo ? "Didn't go?" : "Remove from My concerts?"}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {removing?.didntGo
-              ? "Tunelore removes this concert from My concerts. Your notes for it are deleted."
-              : "Your rating and notes for this concert are deleted."}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" onClick={() => setRemoving(null)}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            disabled={removeBusy}
-            onClick={() =>
-              removing && void remove(removing.entry, removing.didntGo)
-            }>
-            Remove
-          </Button>
-        </DialogActions>
-      </Dialog>
+        onConfirm={() =>
+          removing && void remove(removing.entry, removing.didntGo)
+        }
+      />
     </div>
   );
 }

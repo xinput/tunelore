@@ -1,6 +1,10 @@
 import { cloneElement, ReactElement } from "react";
 
-import { useBooleanState, useLongPress } from "../../services/hooks/hooks";
+import {
+  useBooleanState,
+  useIsGuest,
+  useLongPress,
+} from "../../services/hooks/hooks";
 import { Album, Artist, Track } from "../../services/types";
 import Dialog from "../Dialog";
 import TrackOptionsContent from "../TrackOptionsContent";
@@ -20,6 +24,10 @@ export default function LongClickableTrack({
 }: LongClickableTrackProps) {
   const [isOpen, open, close] = useBooleanState();
   const divProps = useLongPress(open);
+  const isGuest = useIsGuest();
+
+  // The options need a login, like in TrackOptions
+  if (isGuest) return children;
 
   return (
     <>
