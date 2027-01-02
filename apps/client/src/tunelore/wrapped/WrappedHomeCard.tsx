@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 
 import { selectUser } from "../../services/redux/modules/user/selector";
 import { tuneloreApi } from "../api";
+import { isWrappedSeason } from "./wrapped";
 
 import s from "./index.module.css";
 
@@ -42,9 +43,13 @@ function Card() {
   );
 }
 
-/** Home row linking to the current year's Wrapped; nothing for guests or without plays. */
+/**
+ * Home row linking to the current year's Wrapped; only from late November to
+ * the end of the year, and nothing for guests or without plays.
+ */
 export default function WrappedHomeCard() {
   const user = useSelector(selectUser);
   if (!user || user.isGuest) return null;
+  if (!isWrappedSeason(new Date())) return null;
   return <Card />;
 }

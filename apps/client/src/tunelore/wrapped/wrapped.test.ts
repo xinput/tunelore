@@ -6,6 +6,7 @@ import {
   changeLabel,
   closeTarget,
   durationText,
+  isWrappedSeason,
   minutes,
   parseYearParam,
   peakLabel,
@@ -357,5 +358,19 @@ describe("slideIndexBySlug", () => {
 
   it("returns -1 for a slug that is not in the list", () => {
     expect(slideIndexBySlug(entries, "time-machine-2019")).toBe(-1);
+  });
+});
+
+describe("isWrappedSeason", () => {
+  it("is off from January to mid November", () => {
+    expect(isWrappedSeason(new Date(2027, 0, 2))).toBe(false);
+    expect(isWrappedSeason(new Date(2027, 5, 15))).toBe(false);
+    expect(isWrappedSeason(new Date(2027, 10, 19, 23, 59))).toBe(false);
+  });
+
+  it("is on from November 20 to December 31", () => {
+    expect(isWrappedSeason(new Date(2027, 10, 20))).toBe(true);
+    expect(isWrappedSeason(new Date(2027, 10, 30))).toBe(true);
+    expect(isWrappedSeason(new Date(2027, 11, 31, 23, 59))).toBe(true);
   });
 });
