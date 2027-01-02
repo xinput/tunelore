@@ -2,11 +2,12 @@ import { Button } from "@mui/material";
 import { useState } from "react";
 
 import TitleCard from "../../components/TitleCard";
+import { useIsGuest } from "../../services/hooks/hooks";
 import { tuneloreApi } from "../api";
-import { useTuneloreFeed, type TuneloreFeed } from "../common/useTuneloreFeed";
+import { useTuneloreFeed } from "../common/useTuneloreFeed";
 import { useExternalLink } from "../links";
 import type { SongInfoDto } from "../types";
-import { lyricsPreview } from "./lyrics";
+import { lyricsNote, lyricsPreview } from "./lyrics";
 
 import s from "./index.module.css";
 
@@ -15,8 +16,15 @@ const PREVIEW_LINES = 16;
 /** People listed per role before "+N more". */
 const PEOPLE_SHOWN = 6;
 
-export function useSongInfo(trackId: string): TuneloreFeed<SongInfoDto> {
-  return useTuneloreFeed(() => tuneloreApi.songInfo(trackId), [trackId]);
+/** Credits and background; null while loading and for guests, who get a 401. */
+export function useSongInfo(trackId: string): SongInfoDto | null {
+  const isGuest = useIsGuest();
+  const { data } = useTuneloreFeed<SongInfoDto | null>(
+    () =>
+      isGuest ? Promise.resolve({ data: null }) : tuneloreApi.songInfo(trackId),
+    [trackId, isGuest],
+  );
+  return data;
 }
 
 function Source({ href, children }: { href: string; children: string }) {
@@ -29,8 +37,8 @@ function Source({ href, children }: { href: string; children: string }) {
 }
 
 /** A few lines of background; nothing when no source has any. */
-export function AboutCard({ info }: { info: TuneloreFeed<SongInfoDto> }) {
-  const about = info.data?.about;
+export function AboutCard({ info }: { info: SongInfoDto | null }) {
+  const about = info?.about;
   if (!about) return null;
   return (
     <TitleCard title="About this song">
@@ -47,14 +55,13 @@ export function AboutCard({ info }: { info: TuneloreFeed<SongInfoDto> }) {
 }
 
 /** Who wrote, produced and played on the song; nothing without credits. */
-export function CreditsCard({ info }: { info: TuneloreFeed<SongInfoDto> }) {
+export function CreditsCard({ info }: { info: SongInfoDto | null }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const data = info.data;
-  if (!data || data.credits.length === 0) return null;
+  if (!info || info.credits.length === 0) return null;
   return (
     <TitleCard title="Credits">
       <dl className={s.credits}>
-        {data.credits.map(({ role, people }) => {
+        {info.credits.map(({ role, people }) => {
           const shown = open[role] ? people : people.slice(0, PEOPLE_SHOWN);
           const hidden = people.length - shown.length;
           return (
@@ -82,39 +89,39 @@ export function CreditsCard({ info }: { info: TuneloreFeed<SongInfoDto> }) {
           );
         })}
       </dl>
-      {data.musicbrainzUrl && (
-        <Source href={data.musicbrainzUrl}>Credits from MusicBrainz</Source>
+      {info.musicbrainzUrl && (
+        <Source href={info.musicbrainzUrl}>Credits from MusicBrainz</Source>
       )}
     </TitleCard>
   );
 }
 
-export function LyricsCard({ info }: { info: TuneloreFeed<SongInfoDto> }) {
+/** Not for guests: the lyrics route needs a login. */
+export function LyricsCard({ trackId }: { trackId: string }) {
   const [all, setAll] = useState(false);
-  const lyrics = info.data?.lyrics;
+  const feed = useTuneloreFeed(
+    () => tuneloreApi.songLyrics(trackId),
+    [trackId],
+  );
+  const note = lyricsNote(feed);
+  const plain = feed.data?.lyrics?.plain ?? "";
+  const preview = lyricsPreview(plain, PREVIEW_LINES);
 
-  let body: React.ReactNode;
-  if (info.loading && !info.data) {
-    body = <p className={s.muted}>Looking up lyrics…</p>;
-  } else if (info.error) {
-    body = <p className={s.muted}>Lyrics could not be loaded right now.</p>;
-  } else if (!lyrics) {
-    body = <p className={s.muted}>No lyrics found for this song.</p>;
-  } else if (lyrics.instrumental && !lyrics.plain) {
-    body = <p className={s.muted}>Instrumental</p>;
-  } else {
-    const preview = lyricsPreview(lyrics.plain, PREVIEW_LINES);
-    body = (
-      <>
-        <p className={s.lyrics}>{all ? lyrics.plain : preview.text}</p>
-        {preview.cut && (
-          <Button size="small" onClick={() => setAll((a) => !a)}>
-            {all ? "Show less" : "Show all lyrics"}
-          </Button>
-        )}
-        <Source href="https://lrclib.net">Lyrics from LRCLIB</Source>
-      </>
-    );
-  }
-  return <TitleCard title="Lyrics">{body}</TitleCard>;
+  return (
+    <TitleCard title="Lyrics">
+      {note ? (
+        <p className={s.muted}>{note}</p>
+      ) : (
+        <>
+          <p className={s.lyrics}>{all ? plain : preview.text}</p>
+          {preview.cut && (
+            <Button size="small" onClick={() => setAll((a) => !a)}>
+              {all ? "Show less" : "Show all lyrics"}
+            </Button>
+          )}
+          <Source href="https://lrclib.net">Lyrics from LRCLIB</Source>
+        </>
+      )}
+    </TitleCard>
+  );
 }

@@ -1,5 +1,5 @@
 import type { TlSongInfo } from "../models";
-import { getJson, type Sleep } from "./http";
+import { getJson, SourceError, type Sleep } from "./http";
 
 type Opts = { sleep?: Sleep };
 
@@ -76,9 +76,18 @@ export async function aboutFromLastfm(
   }).toString();
   const body = await getJson<{
     error?: number;
+    message?: string;
     track?: { url?: string; wiki?: { summary?: string } };
   }>("Last.fm", url, opts);
-  // Error 6: track not found; Last.fm answers it with HTTP 200
+  // Last.fm can answer errors with HTTP 200. Only 6 means "track not found";
+  // the others (rate limit, service offline) must be retried.
+  if (body?.error && body.error !== 6) {
+    throw new SourceError(
+      "Last.fm",
+      200,
+      `error ${body.error}: ${body.message ?? "unknown"}`,
+    );
+  }
   if (!body?.track) return null;
   const text = cleanLastfmWiki(body.track.wiki?.summary ?? "");
   if (text.length < 40) return null;
