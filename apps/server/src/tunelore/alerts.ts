@@ -1,6 +1,7 @@
 import type { Types } from "mongoose";
 
 import { logger } from "../tools/logger";
+import { isOnlyDuplicateKeys } from "../tools/mongoErrors";
 import {
   AlertModel,
   type AlertKind,
@@ -9,32 +10,12 @@ import {
 } from "./models";
 import { getSettings, setBaseline } from "./settings";
 
+/** Throws when nothing could be delivered, so the items are sent again. */
 export type Notifier = (
   userId: Types.ObjectId,
   kind: AlertKind,
   items: (Release | TlEvent)[],
 ) => Promise<void>;
-
-const DUPLICATE_KEY = 11000;
-
-type WriteErrorLike = { code?: number; err?: { code?: number } };
-
-/**
- * Matches by name rather than instanceof: mongoose may bundle its own copy of
- * the mongodb driver, so the class identity is not reliable.
- */
-function isOnlyDuplicateKeys(e: unknown): boolean {
-  if (!(e instanceof Error) || e.name !== "MongoBulkWriteError") {
-    return false;
-  }
-  const raw = (e as { writeErrors?: WriteErrorLike | WriteErrorLike[] })
-    .writeErrors;
-  const errors = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  return (
-    errors.length > 0 &&
-    errors.every((w) => (w.code ?? w.err?.code) === DUPLICATE_KEY)
-  );
-}
 
 async function writeLedger(
   userId: Types.ObjectId,

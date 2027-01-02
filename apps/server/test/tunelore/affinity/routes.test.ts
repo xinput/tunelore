@@ -7,6 +7,7 @@ import {
   AlbumModel,
   ArtistModel,
   GlobalPreferencesModel,
+  InfosModel,
   TrackModel,
 } from "../../../src/database/Models";
 import { HttpError } from "../../../src/tools/apis/queueHttpClient";
@@ -459,5 +460,33 @@ describe("affinity playlist routes", () => {
       });
     // 403, not 401: a 401 makes the client log the user out.
     expect(res.status).toBe(403);
+  });
+
+  it("POST /spotify/playlist/create follows the same switch and includes the user", async () => {
+    const { owner, other, cookie } = await setup();
+    await sharedPlay([owner._id, other._id]);
+    const add = vi
+      .spyOn(SpotifyAPI.prototype, "createPlaylist")
+      .mockResolvedValue();
+    const create = () =>
+      request(app)
+        .post("/spotify/playlist/create")
+        .set("Cookie", cookie)
+        .send({
+          type: "affinity",
+          name: "Ours",
+          nb: 10,
+          userIds: [other._id.toString()],
+          interval: { start: Date.now() - 86_400_000, end: Date.now() },
+          mode: "average",
+        });
+    const plays = vi.spyOn(InfosModel, "aggregate");
+    expect((await create()).status).toBe(204);
+    expect(add).toHaveBeenCalledWith("Ours", ["t1"]);
+    expect(JSON.stringify(plays.mock.calls[0])).toContain(owner._id.toString());
+    add.mockClear();
+    await GlobalPreferencesModel.updateMany({}, { allowAffinity: false });
+    expect((await create()).status).toBe(403);
+    expect(add).not.toHaveBeenCalled();
   });
 });

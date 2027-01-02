@@ -12,6 +12,7 @@ import {
   type Release,
   type TlEvent,
   type TlSettings,
+  type PushSubscription,
 } from "./models";
 import { ntfyUrlError } from "./publicUrl";
 import { getSettings } from "./settings";
@@ -103,30 +104,70 @@ export function summaryPayload(kind: AlertKind, n: number): PushPayload {
   };
 }
 
-export async function sendPush(
+/** A hung push service must not hold the sync lock forever. */
+const PUSH_TIMEOUT_MS = 10_000;
+
+/**
+ * web-push only times out an idle socket; an answer that trickles in would
+ * still take forever, so the whole request has a limit as well.
+ */
+async function sendWithin(
+  sub: PushSubscription,
+  body: string,
+  ms = PUSH_TIMEOUT_MS,
+): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: sub.keys },
+        body,
+        { timeout: ms },
+      ),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`push service gave no answer in ${ms} ms`)),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Devices reached and not reached; subscriptions that are gone do not count. */
+async function pushToDevices(
   userId: Types.ObjectId | string,
   payload: PushPayload,
-): Promise<number> {
+): Promise<{ delivered: number; failed: number }> {
   const subs = await PushSubscriptionModel.find({ userId }).lean();
   const body = JSON.stringify(payload);
   let delivered = 0;
+  let failed = 0;
   for (const sub of subs) {
     try {
-      await webpush.sendNotification(
-        { endpoint: sub.endpoint, keys: sub.keys },
-        body,
-      );
+      await sendWithin(sub, body);
       delivered += 1;
     } catch (e) {
       const status = (e as { statusCode?: number }).statusCode;
       if (status === 410 || status === 404) {
         await PushSubscriptionModel.deleteOne({ endpoint: sub.endpoint });
       } else {
+        failed += 1;
         logger.error(`Tunelore: web push failed for ${userId}`, e);
       }
     }
   }
-  return delivered;
+  return { delivered, failed };
+}
+
+/** The number of devices reached. */
+export async function sendPush(
+  userId: Types.ObjectId | string,
+  payload: PushPayload,
+): Promise<number> {
+  return (await pushToDevices(userId, payload)).delivered;
 }
 
 /**
@@ -194,33 +235,45 @@ export async function sendNtfy(
   }
 }
 
+/**
+ * Sends the items over every channel the user has. Throws when channels were
+ * tried and none took any item, so the caller sends them again later. After a
+ * partial success it does not: a retry would repeat what did arrive.
+ */
 export const notify: Notifier = async (userId, kind, items) => {
-  try {
-    const settings = await getSettings(userId);
-    const payloads =
-      items.length > BURST_LIMIT
-        ? [summaryPayload(kind, items.length)]
-        : items.map((i) =>
-            kind === "release"
-              ? releasePayload(i as Release)
-              : eventPayload(i as TlEvent),
-          );
-    for (const payload of payloads) {
-      const results = await Promise.allSettled([
-        sendPush(userId, payload),
-        sendNtfy(settings, payload, kind),
-      ]);
-      results.forEach((r, idx) => {
-        if (r.status === "rejected") {
-          logger.error(
-            `Tunelore: ${idx === 0 ? "push" : "ntfy"} failed for ${userId}`,
-            r.reason,
-          );
-        }
-      });
+  const settings = await getSettings(userId);
+  const hasNtfy = Boolean(settings.ntfy.url && settings.ntfy.topic);
+  const payloads =
+    items.length > BURST_LIMIT
+      ? [summaryPayload(kind, items.length)]
+      : items.map((i) =>
+          kind === "release"
+            ? releasePayload(i as Release)
+            : eventPayload(i as TlEvent),
+        );
+  let delivered = 0;
+  let failed = 0;
+  for (const payload of payloads) {
+    const [push, ntfy] = await Promise.allSettled([
+      pushToDevices(userId, payload),
+      sendNtfy(settings, payload, kind),
+    ]);
+    if (push.status === "fulfilled") {
+      delivered += push.value.delivered;
+      failed += push.value.failed;
+    } else {
+      failed += 1;
+      logger.error(`Tunelore: push failed for ${userId}`, push.reason);
     }
-  } catch (e) {
-    logger.error(`Tunelore: notify failed for ${userId}`, e);
+    if (ntfy.status === "rejected") {
+      failed += 1;
+      logger.error(`Tunelore: ntfy failed for ${userId}`, ntfy.reason);
+    } else if (hasNtfy) {
+      delivered += 1;
+    }
+  }
+  if (failed > 0 && delivered === 0) {
+    throw new Error(`no ${kind} alert reached ${userId}`);
   }
 };
 

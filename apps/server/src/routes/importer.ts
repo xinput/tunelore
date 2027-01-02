@@ -34,6 +34,16 @@ const upload = multer({
   },
 });
 
+async function removeFiles(paths: string[]) {
+  await Promise.all(
+    paths.map((f) =>
+      unlink(f).catch((e) =>
+        logger.warn(`Could not remove import file ${f}`, e),
+      ),
+    ),
+  );
+}
+
 /**
  * Starts an import and answers once it is initialised. Files of a new upload
  * are removed when the import does not start: no import state keeps them for
@@ -49,14 +59,7 @@ function startImport<T extends ImporterStateType>(
 ) {
   let initDone = false;
   const removeUpload = async () => {
-    if (!newUpload) return;
-    await Promise.all(
-      (metadata as string[]).map((f) =>
-        unlink(f).catch((e) =>
-          logger.warn(`Could not remove import file ${f}`, e),
-        ),
-      ),
-    );
+    if (newUpload) await removeFiles(metadata as string[]);
   };
   runImporter(existingStateId, type, userId, metadata, (success) => {
     initDone = true;
@@ -90,6 +93,7 @@ router.post(
     }
 
     if (!canUserImport(user._id.toString())) {
+      await removeFiles((files as Express.Multer.File[]).map((f) => f.path));
       res.status(400).send({ code: "ALREADY_IMPORTING" });
       return;
     }
@@ -119,6 +123,7 @@ router.post(
     }
 
     if (!canUserImport(user._id.toString())) {
+      await removeFiles((files as Express.Multer.File[]).map((f) => f.path));
       res.status(400).send({ code: "ALREADY_IMPORTING" });
       return;
     }

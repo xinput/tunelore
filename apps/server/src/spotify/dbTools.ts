@@ -15,6 +15,7 @@ import { longWriteDbLock } from "../tools/lock";
 import { logger } from "../tools/logger";
 import { Metrics } from "../tools/metrics";
 import { minOfArray, uniqBy } from "../tools/misc";
+import { isOnlyDuplicateKeys } from "../tools/mongoErrors";
 import { compact } from "../tools/utils";
 
 const toTrack = (track: SpotifyTrack): Track => {
@@ -133,6 +134,10 @@ export const getTracksAlbumsArtists = async (
   return { tracks, albums, artists };
 };
 
+function ignoreDuplicates(e: unknown) {
+  if (!isOnlyDuplicateKeys(e)) throw e;
+}
+
 export async function storeTrackAlbumArtist({
   tracks,
   albums,
@@ -142,14 +147,26 @@ export async function storeTrackAlbumArtist({
   albums?: Album[];
   artists?: Artist[];
 }) {
-  if (tracks) {
-    await TrackModel.create(uniqBy(tracks, (item) => item.id));
+  // The poll and the import look items up at the same time, so one may have
+  // been stored since it was found missing. That copy stays.
+  const options = { ordered: false, throwOnValidationError: true } as const;
+  if (tracks?.length) {
+    await TrackModel.insertMany(
+      uniqBy(tracks, (item) => item.id),
+      options,
+    ).catch(ignoreDuplicates);
   }
-  if (albums) {
-    await AlbumModel.create(uniqBy(albums, (item) => item.id));
+  if (albums?.length) {
+    await AlbumModel.insertMany(
+      uniqBy(albums, (item) => item.id),
+      options,
+    ).catch(ignoreDuplicates);
   }
-  if (artists) {
-    await ArtistModel.create(uniqBy(artists, (item) => item.id));
+  if (artists?.length) {
+    await ArtistModel.insertMany(
+      uniqBy(artists, (item) => item.id),
+      options,
+    ).catch(ignoreDuplicates);
   }
 }
 
@@ -161,24 +178,22 @@ export async function storeIterationOfLoop(
   artists: Artist[],
   infos: Omit<Infos, "owner">[],
 ) {
-  await longWriteDbLock.lock();
+  await longWriteDbLock.run(async () => {
+    await storeTrackAlbumArtist({ tracks, albums, artists });
 
-  await storeTrackAlbumArtist({ tracks, albums, artists });
+    await addTrackIdsToUser(userId, infos);
 
-  await addTrackIdsToUser(userId, infos);
+    await storeInUser("_id", new mongoose.Types.ObjectId(userId), {
+      lastTimestamp: iterationTimestamp,
+    });
 
-  await storeInUser("_id", new mongoose.Types.ObjectId(userId), {
-    lastTimestamp: iterationTimestamp,
-  });
+    const min = minOfArray(infos, (item) => item.played_at.getTime());
 
-  const min = minOfArray(infos, (item) => item.played_at.getTime());
-
-  if (min) {
-    const minInfo = infos[min.minIndex]?.played_at;
-    if (minInfo) {
-      await storeFirstListenedAtIfLess(userId, minInfo);
+    if (min) {
+      const minInfo = infos[min.minIndex]?.played_at;
+      if (minInfo) {
+        await storeFirstListenedAtIfLess(userId, minInfo);
+      }
     }
-  }
-
-  longWriteDbLock.unlock();
+  });
 }

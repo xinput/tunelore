@@ -23,6 +23,8 @@ import type { ConcertArtist, ConcertEvent, ParsedSetlist } from "./types";
 
 /** Days after the last day on which setlist.fm is checked again. */
 export const CHECK_OFFSETS = [1, 3, 7, 14, 30];
+/** The longest event; a manual one may not be longer (routes.ts). */
+export const MAX_EVENT_DAYS = 14;
 const REFRESH_GAP_MS = 5 * 60 * 1000;
 
 function addDays(isoDate: string, count: number): string {
@@ -47,7 +49,14 @@ export function isDue(
 
 function days(e: ConcertEvent): string[] {
   const out: string[] = [];
-  for (let d = e.date; d <= lastDay(e); d = addDays(d, 1)) out.push(d);
+  // Capped: each day costs setlist.fm requests, and past the year 9999 the
+  // string comparison would never end.
+  for (
+    let d = e.date;
+    d <= lastDay(e) && out.length < MAX_EVENT_DAYS;
+    d = addDays(d, 1)
+  )
+    out.push(d);
   return out;
 }
 
@@ -167,7 +176,8 @@ function applyVenue(e: ConcertEvent, raw: SfmSetlist): string {
 
 async function collect(client: SetlistfmClient, e: ConcertEvent, city: string) {
   // A festival named by hand sits at one venue; the city has other shows that day
-  if (e.isFestival && !e.originalTitle) {
+  // Without a city the search would match every show in the world that day
+  if (e.isFestival && !e.originalTitle && city.trim()) {
     const raws: SfmSetlist[] = [];
     for (const day of days(e))
       raws.push(...(await client.festivalDay(city, day)));
@@ -240,11 +250,17 @@ export async function runSetlistSync(
     date: { $lte: today },
   }).lean<ConcertEvent[]>();
   for (const e of events) {
-    if (!isDue(e, today, tz)) continue;
-    result.checked++;
-    const r = await syncEvent(e, now);
-    if (r === "updated") result.updated++;
-    if (r === "error") result.errors++;
+    try {
+      if (!isDue(e, today, tz)) continue;
+      result.checked++;
+      const r = await syncEvent(e, now);
+      if (r === "updated") result.updated++;
+      if (r === "error") result.errors++;
+    } catch (err) {
+      // One broken event must not stop the others
+      result.errors++;
+      logger.error(`[tunelore] Setlist check failed for ${e.key}`, err);
+    }
   }
   return result;
 }

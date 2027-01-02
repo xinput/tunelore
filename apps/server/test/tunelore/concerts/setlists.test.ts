@@ -186,6 +186,32 @@ describe("syncEvent for a festival named by hand", () => {
   });
 });
 
+describe("manual festivals", () => {
+  const empty = { setlist: [], total: 0, page: 1, itemsPerPage: 20 };
+  const festival = (o: Partial<ConcertEvent>) =>
+    stored({
+      key: "manual:f",
+      isFestival: true,
+      setlistfmVenueId: "",
+      artists: [],
+      ...o,
+    });
+
+  it("ends for a festival without a real last day", async () => {
+    const f = stubFetch(() => jsonResponse(empty));
+    const e = await festival({ date: "9999-12-20", endDate: "9999-12-31" });
+    expect(await syncEvent(e, new Date())).toBe("unchanged");
+    expect(f.mock.calls.length).toBeLessThanOrEqual(14);
+  });
+
+  it("does not search the whole world without a city", async () => {
+    const f = stubFetch(() => jsonResponse(DAY));
+    const e = await festival({ city: "" });
+    expect(await syncEvent(e, new Date())).toBe("unchanged");
+    expect(f).not.toHaveBeenCalled();
+  });
+});
+
 describe("runSetlistSync", () => {
   it("checks due events with a planning or completed entry only", async () => {
     stubFetch(() => jsonResponse(DAY));
@@ -193,6 +219,18 @@ describe("runSetlistSync", () => {
     await ConcertEventModel.create(ev({ key: "eventim:orphan" }));
     const r = await runSetlistSync(new Date("2024-08-05T10:00:00Z"));
     expect(r).toEqual({ checked: 1, updated: 1, errors: 0 });
+  });
+
+  it("goes on after an event with an impossible date", async () => {
+    stubFetch(() => jsonResponse(DAY));
+    await stored({ key: "manual:bad", date: "2024-13-01", endDate: null });
+    await stored();
+    await ConcertEventModel.updateOne(
+      { key: "manual:bad" },
+      { $set: { date: "2023-13-01" } },
+    );
+    const r = await runSetlistSync(new Date("2024-08-05T10:00:00Z"));
+    expect(r).toEqual({ checked: 1, updated: 1, errors: 1 });
   });
 });
 

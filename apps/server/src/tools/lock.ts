@@ -37,6 +37,16 @@ export class Lock {
       this.check();
     });
 
+  /** Runs `fn` under the lock; released also when it throws. */
+  run = async <T>(fn: () => Promise<T>): Promise<T> => {
+    await this.lock();
+    try {
+      return await fn();
+    } finally {
+      this.unlock();
+    }
+  };
+
   unlock = () => {
     this.locked = false;
     logger.debug(`Unlocking ${this.name}`);

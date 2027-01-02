@@ -85,4 +85,16 @@ describe("POST /import/privacy", () => {
       .slice(3) as [string[]];
     await vi.waitFor(async () => expect(await exists(files[0]!)).toBe(false));
   });
+
+  it("lets the user import again after a file that could not be read", async () => {
+    const user = await makeUser({ accessToken: "a", refreshToken: "r" });
+    const cookie = await authCookie(user._id.toString());
+    for (let i = 0; i < 2; i += 1) {
+      const res = await request(app)
+        .post("/import/privacy")
+        .set("Cookie", cookie)
+        .attach("imports", Buffer.from("not json"), "history.json");
+      expect(res.body).toEqual({ code: "IMPORT_INIT_FAILED" });
+    }
+  });
 });

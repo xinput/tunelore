@@ -1,10 +1,15 @@
 import { InfosModel } from "../../database/Models";
 import type { User } from "../../database/schemas/user";
 import { getWithDefault } from "../../tools/env";
+import { isValidTimezone } from "../../tools/timezone";
 
 /** The timezone the user's stats are grouped in, same as upstream stats. */
 export function userTimezone(user: Pick<User, "settings">): string {
-  return user.settings?.timezone ?? getWithDefault("TIMEZONE", "Europe/Paris");
+  const own = user.settings?.timezone;
+  // A bad zone stored before it was validated must not break the sync jobs.
+  return own && isValidTimezone(own)
+    ? own
+    : getWithDefault("TIMEZONE", "Europe/Paris");
 }
 
 /** Local wall-clock parts of an instant in a timezone. */

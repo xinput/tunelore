@@ -284,6 +284,59 @@ describe("notify", () => {
   });
 });
 
+describe("notify delivery", () => {
+  const broken = Object.assign(new Error("boom"), { statusCode: 500 });
+
+  it("throws when no channel took anything, so the alert is sent again", async () => {
+    const u = await userWithSub();
+    vi.mocked(webpush.sendNotification).mockRejectedValue(broken);
+    await expect(
+      notify(u._id, "release", [releaseFixture("r1")]),
+    ).rejects.toThrow(/no release alert/);
+
+    await setBaseline(u._id, "release", new Date());
+    const items = [releaseFixture("r1")];
+    await deliverNew(u._id, "release", items, notify);
+    expect(await AlertModel.countDocuments()).toBe(0);
+    vi.mocked(webpush.sendNotification).mockResolvedValue({
+      statusCode: 201,
+      body: "",
+      headers: {},
+    });
+    expect((await deliverNew(u._id, "release", items, notify)).sent).toBe(1);
+    expect(await AlertModel.countDocuments()).toBe(1);
+  });
+
+  it("does not throw without channels or with only a gone subscription", async () => {
+    const none = await makeUser();
+    await notify(none._id, "release", [releaseFixture("r1")]);
+    const gone = await userWithSub();
+    vi.mocked(webpush.sendNotification).mockRejectedValue(
+      Object.assign(new Error("gone"), { statusCode: 410 }),
+    );
+    await notify(gone._id, "release", [releaseFixture("r1")]);
+  });
+
+  it("gives up on a push service that never answers", async () => {
+    const u = await userWithSub();
+    vi.mocked(webpush.sendNotification).mockReturnValue(new Promise(() => {}));
+    const timeout = vi
+      .spyOn(globalThis, "setTimeout")
+      .mockImplementation(((fn: () => void, ms?: number) =>
+        ms === 10_000
+          ? setImmediate(fn)
+          : setInterval(() => {}, 1e6).unref()) as never);
+    try {
+      expect(await sendPush(u._id, summaryPayload("release", 6))).toBe(0);
+    } finally {
+      timeout.mockRestore();
+    }
+    expect(vi.mocked(webpush.sendNotification).mock.calls[0]![2]).toMatchObject(
+      { timeout: 10_000 },
+    );
+  });
+});
+
 describe("sendPush", () => {
   it("returns the delivered count", async () => {
     const u = await userWithSub("https://push/1");

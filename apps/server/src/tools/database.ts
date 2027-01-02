@@ -56,13 +56,15 @@ export class Database {
     await setFeatureCompatibilityVersion(`${major}.${minor ?? 0}`, major);
   }
 
-  static async fixMissingTrackData() {
-    await longWriteDbLock.lock();
+  static fixMissingTrackData() {
+    return longWriteDbLock.run(() => this.storeMissingTrackData());
+  }
+
+  private static async storeMissingTrackData() {
     logger.info("Checking database for missing track data...");
     const user = await getAdminUser();
     if (!user) {
       logger.warn("No user is admin, cannot auto fix database");
-      longWriteDbLock.unlock();
       return;
     }
     const allInfos = await getInfosWithoutTracks();
@@ -94,7 +96,6 @@ export class Database {
       const total = allInfos.length + allTracks.length + allAlbums.length;
       logger.info(`Database fixed ${total} missing entries`);
     }
-    longWriteDbLock.unlock();
   }
 
   static async deletePossibleDuplicates() {

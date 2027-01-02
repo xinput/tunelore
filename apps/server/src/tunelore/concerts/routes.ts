@@ -40,7 +40,12 @@ import {
 } from "./posters/store";
 import { resolveSnapshot, searchConcerts } from "./search";
 import { getSetlistfmClient } from "./setlistfm";
-import { promoteFestival, refreshSetlists, syncEvent } from "./setlists";
+import {
+  MAX_EVENT_DAYS,
+  promoteFestival,
+  refreshSetlists,
+  syncEvent,
+} from "./setlists";
 import { fromManual, fromTlEvent } from "./snapshot";
 import { concertStats } from "./stats";
 import {
@@ -102,7 +107,15 @@ const entryPatchSchema = z.object({
 const hideStageSchema = z.object({ venueId: z.string().min(1).max(64) });
 const festivalSchema = z.object({ name: z.string().trim().min(1).max(120) });
 const posterPickSchema = z.object({ imageUrl: z.url().max(2000) });
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A real calendar day in a year a concert can have; "2025-02-30" is none. */
+const isoDate = z
+  .string()
+  .regex(/^(19|20)\d{2}-\d{2}-\d{2}$/)
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+  }, "Not a date");
 const manualFields = {
   title: z.string().trim().min(1).max(200),
   date: isoDate,
@@ -122,6 +135,10 @@ const manualFields = {
 };
 const endNotBefore = (b: { date: string; endDate?: string }) =>
   !b.endDate || b.endDate >= b.date;
+const notTooLong = (b: { date: string; endDate?: string }) =>
+  !b.endDate ||
+  (Date.parse(b.endDate) - Date.parse(b.date)) / DAY_MS < MAX_EVENT_DAYS;
+const TOO_LONG = { message: `An event lasts at most ${MAX_EVENT_DAYS} days` };
 const manualSchema = z
   .object({
     ...manualFields,
@@ -146,6 +163,7 @@ const manualSchema = z
       .optional(),
   })
   .refine(endNotBefore, { message: "End date is before the date" })
+  .refine(notTooLong, TOO_LONG)
   .refine(
     (b) =>
       (b.probableSetlists ?? []).every((p) =>
@@ -155,7 +173,8 @@ const manualSchema = z
   );
 const manualEditSchema = z
   .object(manualFields)
-  .refine(endNotBefore, { message: "End date is before the date" });
+  .refine(endNotBefore, { message: "End date is before the date" })
+  .refine(notTooLong, TOO_LONG);
 const setlistfmImportSchema = z.object({
   username: z
     .string()
