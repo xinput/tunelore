@@ -1,6 +1,7 @@
 import { Popover } from "@mui/material";
 import { useDispatch } from "react-redux";
 
+import { useIsGuest } from "../../../services/hooks/hooks";
 import { setPlaylistContext } from "../../../services/redux/modules/playlist/reducer";
 import { MenuTitle } from "../../MenuTitle/MenuTitle";
 import { VirtualElement } from "../../RightClickable/RightClickable";
@@ -18,11 +19,14 @@ export function TrackSelectionPopup({
   songIds,
 }: TrackSelectionPopupProps) {
   const dispatch = useDispatch();
+  const isGuest = useIsGuest();
 
   const handlePlaylist = () => {
     onClose();
     dispatch(setPlaylistContext({ type: "specific", songIds }));
   };
+
+  if (isGuest) return null;
 
   return (
     <Popover

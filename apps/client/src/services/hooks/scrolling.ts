@@ -17,9 +17,12 @@ export function useInfiniteScroll<T>(
   const [hasMore, setHasMore] = useState(true);
 
   const ref = useRef<(force?: boolean) => void>(() => {});
+  /** Counts the lists; a page of an older list (interval) is dropped. */
+  const list = useRef(0);
 
   ref.current = async (isNew = false) => {
     if (!hasMore && !isNew) return;
+    const current = list.current;
     try {
       const result = await call(
         interval.start,
@@ -27,6 +30,7 @@ export function useInfiniteScroll<T>(
         DEFAULT_ITEMS_TO_LOAD,
         isNew ? 0 : items.length,
       );
+      if (current !== list.current) return;
       const filteredData = filter ? result.data.filter(filter) : result.data;
       if (isNew) {
         setItems([...filteredData]);
@@ -42,7 +46,12 @@ export function useInfiniteScroll<T>(
   useEffect(() => {
     setHasMore(true);
     setItems([]);
-    setTimeout(() => ref.current?.(true), 0);
+    list.current += 1;
+    const timer = setTimeout(() => ref.current?.(true), 0);
+    return () => {
+      clearTimeout(timer);
+      list.current += 1;
+    };
   }, [interval]);
 
   return { items, hasMore, onNext: ref.current };
