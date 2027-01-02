@@ -1,7 +1,7 @@
 import BlacklistArtistDialog from "../../../components/BlacklistArtistDialog";
 import ThreePoints from "../../../components/ThreePoints";
 import { ThreePointItem } from "../../../components/ThreePoints/ThreePoints";
-import { useSheetState } from "../../../services/hooks/hooks";
+import { useIsGuest, useSheetState } from "../../../services/hooks/hooks";
 import { compact, conditionalEntry } from "../../../services/tools";
 import { useArtistTracking } from "../../../tunelore/artist/useArtistTracking";
 
@@ -18,6 +18,9 @@ export default function ArtistContextMenu({
 }: ArtistContextMenuProps) {
   const [open, setOpen, setClosed] = useSheetState();
   const tracking = useArtistTracking(artistId, artistName);
+  const isGuest = useIsGuest();
+
+  if (isGuest) return null;
 
   const items: Array<ThreePointItem> = compact([
     conditionalEntry(

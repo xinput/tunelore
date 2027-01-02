@@ -23,13 +23,18 @@ export function useAPI<Fn extends (...ags: any[]) => Promise<{ data: D }>, D>(
   // identity would refetch, re-render and refetch again forever.
   const key = JSON.stringify(args);
   useEffect(() => {
+    // A slow answer to older arguments must not replace the newer one
+    let cancelled = false;
     async function fetch() {
       const result = await call(...args);
-      setValue(result.data);
+      if (!cancelled) setValue(result.data);
     }
 
     setValue(null);
     fetch().catch(console.error);
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, call]);
 
@@ -50,18 +55,26 @@ export function useConditionalAPI<
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetch() {
-      const result = await call(...args);
-      setLoading(false);
-      setValue(result.data);
+      try {
+        const result = await call(...args);
+        if (!cancelled) setValue(result.data);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
 
     if (condition) {
       setLoading(true);
       fetch().catch(console.error);
     } else {
+      setLoading(false);
       setValue(null);
     }
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...args, condition, call]);
 

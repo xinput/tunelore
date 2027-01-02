@@ -2,9 +2,12 @@ import { Button } from "@mui/material";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { alertMessage } from "../../services/redux/modules/message/reducer";
+import { useAppDispatch } from "../../services/redux/tools";
 import { concertsApi } from "../api";
 import { formatEventDateTime } from "../dates";
 import type { ConcertListItemDto } from "../types";
+import RemoveConcertDialog from "./RemoveConcertDialog";
 import { concertStart } from "./status";
 
 import s from "./index.module.css";
@@ -27,12 +30,22 @@ export default function DidYouGoCard({
   items: ConcertListItemDto[];
   onAnswered: () => void;
 }) {
+  const dispatch = useAppDispatch();
+  const [removing, setRemoving] = useState<ConcertListItemDto | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const answer = async (item: ConcertListItemDto, went: boolean) => {
     setBusy(item.entry._id);
     try {
       await answerDidYouGo(item.entry._id, went);
+      setRemoving(null);
       onAnswered();
+    } catch {
+      dispatch(
+        alertMessage({
+          level: "error",
+          message: "Could not save your answer.",
+        }),
+      );
     } finally {
       setBusy(null);
     }
@@ -66,12 +79,19 @@ export default function DidYouGoCard({
               size="small"
               color="inherit"
               disabled={busy === i.entry._id}
-              onClick={() => void answer(i, false)}>
+              onClick={() => setRemoving(i)}>
               Didn't go
             </Button>
           </div>
         </div>
       ))}
+      <RemoveConcertDialog
+        open={removing !== null}
+        didntGo
+        busy={busy !== null}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => removing && void answer(removing, false)}
+      />
     </section>
   );
 }
